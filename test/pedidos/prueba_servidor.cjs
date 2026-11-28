@@ -39,7 +39,7 @@ const ENC_OBS = ['id_pedido', 'fecha', 'cliente', 'numero', 'orden_obs', 'clave'
   'detalle'];
 
 const ENC_REG = ['fecha_hora', 'id_pedido', 'numero', 'cuenta', 'cant_lineas', 'total_neto', 'fila_cabecera', 'verificacion', 'version', 'duracion_ms'];
-let hojas, registro, inyectar, pausas, props, falloProp, llamadas = 0;
+let hojas, registro, inyectar, pausas, props, falloProp, llamadas = 0, lecturas = [];
 function reiniciar() {
   hojas = {
     pedidos_cabecera: [ENC_CAB.slice()],
@@ -54,6 +54,7 @@ function reiniciar() {
   pausas = [];
   props = {};
   falloProp = false;
+  lecturas = [];      // [hoja, 'getValues', celdas] | [hoja, 'getDataRange'] | [hoja, 'textFinder', rango]
 }
 // Una falla inyectada: escribe=true escribe y despues falla (Google informa error aunque escribio)
 function falla(hoja, op, opc = {}) {
@@ -103,7 +104,7 @@ function hoja(nombre) {
     }
     const filasDe = () => (abierto ? Math.max(filas().length - r + 1, 0) : nr);
     return {
-      getValues: () => { cuenta('getValues');
+      getValues: () => { cuenta('getValues'); lecturas.push([nombre, 'getValues', filasDe() * nc]);
         return Array.from({ length: filasDe() }, (_, i) => Array.from({ length: nc }, (_, j) => {
           const v = filas()[r - 1 + i]?.[c - 1 + j]; return v === undefined ? '' : v;
         })); },
@@ -113,6 +114,7 @@ function hoja(nombre) {
       setValue: v => { cuenta('setValue'); revisarFalla(nombre, 'setValue', () => escribirCelda(r, c, v)); },
       createTextFinder: txt => {
         cuenta('createTextFinder');
+        lecturas.push([nombre, 'textFinder', abierto ? 'A' + r + ':A' : r + ',' + c]);
         const buscar = () => {
           const res = [];
           for (let i = 0; i < filasDe(); i++) {
@@ -133,8 +135,10 @@ function hoja(nombre) {
   return {
     getLastRow: () => { cuenta('getLastRow'); return filas().length; },
     getLastColumn: () => { cuenta('getLastColumn'); return ancho(); },
+    getMaxRows: () => filas().length,
+    getMaxColumns: () => ancho(),
     getRange: (...a) => { cuenta('getRange'); return rango(...a); },
-    getDataRange: () => { cuenta('getDataRange'); return rango(1, 1, filas().length, ancho()); },
+    getDataRange: () => { cuenta('getDataRange'); lecturas.push([nombre, 'getDataRange']); return rango(1, 1, filas().length, ancho()); },
     appendRow: fila => { cuenta('appendRow'); revisarFalla(nombre, 'appendRow', () => filas().push(fila.slice()), fila.length); }
   };
 }
@@ -143,7 +147,7 @@ const ctx = {
   console: { log() {}, warn() {}, error: console.error },
   Logger: { log() {} },
   SpreadsheetApp: {
-    openById: () => { cuenta('openById'); return { getSheetByName: n => {
+    openById: () => { cuenta('openById'); return { getSheets: () => Object.keys(hojas).map(n => hoja(n)), getSheetByName: n => {
       cuenta('getSheetByName'); hojasPedidas.push(n);
       if (n === hojaQueFalla) throw new Error('Exception: Service Spreadsheets failed');
       return hojas[n] ? hoja(n) : null;
@@ -161,8 +165,13 @@ const ctx = {
     newBlob: bytes => ({ bytes }),
     ungzip: blob => ({ getDataAsString: () => require('zlib').gunzipSync(blob.bytes).toString('utf8') }),
     formatDate: (d, zona, formato) => {
-      if (formato !== 'yyyy-MM-dd') throw new Error('formato no simulado: ' + formato);
-      return new Intl.DateTimeFormat('en-CA', { timeZone: zona }).format(d);
+      if (formato === 'yyyy-MM-dd') return new Intl.DateTimeFormat('en-CA', { timeZone: zona }).format(d);
+      if (formato === 'yyyy-MM') return new Intl.DateTimeFormat('en-CA', { timeZone: zona }).format(d).slice(0, 7);
+      // Como Java: 'u' dia de la semana (1 lunes .. 7 domingo), 'd' dia del mes
+      if (formato === 'u') return String(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+        .indexOf(new Intl.DateTimeFormat('en-US', { timeZone: zona, weekday: 'short' }).format(d)) + 1);
+      if (formato === 'd') return String(Number(new Intl.DateTimeFormat('en-US', { timeZone: zona, day: 'numeric' }).format(d)));
+      throw new Error('formato no simulado: ' + formato);
     }
   },
   CacheService: { getScriptCache: () => ({
@@ -1084,7 +1093,7 @@ if (!SOLO_CASO_REAL) {
   ver('P6 semaforo: la promocion queda fuera del descuento sobre el total (655 en verde)', fc[C('verde')] === 655 &&
     fc[C('total_neto')] === 655, `${fc[C('verde')]} ${fc[C('total_neto')]}`);
   const regPP = hojas.registro_guardados.slice(1).find(f => f[1] === pp.id);
-  ver('P7 version del servidor: v45-cambio-cuenta', regPP?.[8] === 'v45-cambio-cuenta', regPP?.[8]);
+  ver('P7 version del servidor: v46-ver-pedidos', regPP?.[8] === 'v46-ver-pedidos', regPP?.[8]);
 
   const bp = ctx.accionPedidosParaImprimir({ token: 'ofi', modo: 'pendientes' });
   const lp = (bp.pedidos.find(x => x.id === pp.id) || {}).lineas || [];
@@ -1706,7 +1715,7 @@ if (!SOLO_CASO_REAL) {
     cb[CB('nombre_nueva')] === 'Cliente 200' && cb[CB('lista_anterior')] === 'D' && cb[CB('lista_nueva')] === 'E' &&
     cb[CB('quien')] === 'V1' && cb[CB('rol')] === 'vendedor_estandar' && cb[CB('estaba_impreso')] === 'NO' &&
     cb[CB('total_anterior')] === 800 && cb[CB('total_nuevo')] === 1010 && cb[CB('lineas_cambiadas')] === 2 &&
-    cb[CB('version')] === 'v45-cambio-cuenta' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
+    cb[CB('version')] === 'v46-ver-pedidos' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
   let det = [];
   try { det = JSON.parse(cb[CB('detalle_lineas')]); } catch (e) {}
   ver('C4 cambios_cuenta: detalle de las lineas que cambiaron (antes -> despues)', det.length === 2 &&
@@ -1820,6 +1829,342 @@ if (!SOLO_CASO_REAL) {
 
   ctx.getFinanzasCliente = finAntes;
   console.log(`Casos del cambio de cuenta: ${ok + fallas - antesC}`);
+}
+
+// ---------- ver pedidos: el pedido entero y los pedidos de un cliente (v46) ----------
+{
+  const antesV = ok + fallas;
+  if (typeof ctx.accionVerPedido !== 'function' || typeof ctx.accionPedidosDeCliente !== 'function') {
+    ver('v46: el servidor tiene ver_pedido y pedidos_de_cliente', false);
+  } else {
+  const finAntes = ctx.getFinanzasCliente, usrAntes = ctx.buscarUsuario, logOrig = ctx.console.log;
+  // 500: cliente nuevo que todavia no esta en finanzas; 600: vendedor vacio en finanzas
+  ctx.getFinanzasCliente = c => ({ 100: { vendedor: 'V1', nombre: 'Cliente 100', cupoMes: 1000, pgProm3M: 5 },
+    200: { vendedor: 'V1', nombre: 'Cliente 200', cupoMes: 0, pgProm3M: 0 },
+    300: { vendedor: 'V2', nombre: 'Cliente 300', cupoMes: 5000, pgProm3M: 2 },
+    600: { vendedor: '', nombre: 'Sin vendedor', cupoMes: 0, pgProm3M: 0 },
+    999: { vendedor: 'V1', nombre: 'Prueba', cupoMes: 500, pgProm3M: 0 },
+    157: { vendedor: 'V1', nombre: 'NUEVO CLIENTE RF', cupoMes: 0, pgProm3M: 0 },
+    158: { vendedor: 'V2', nombre: 'NUEVO CLIENTE JG', cupoMes: 0, pgProm3M: 0 } }[c] || null);
+  tokens.vsc = { rol: 'vendedor_estandar', cod: '', usr: 'VSC' };   // vendedor sin codigo
+  const COLS_V45 = ['cuenta_anterior', 'nombre_anterior', 'impresion_anterior', 'cambio_cuenta', 'cambio_cuenta_por'];
+  const ENC_CAB_V = ENC_CAB.concat(COLS_V45);
+  const preparar = () => { reiniciar(); hojas.pedidos_cabecera[0] = ENC_CAB_V.slice(); };
+  const fila = id => cabDe(id)[0] || [];
+  const haceDias = n => vm.runInContext(`new Date(${Date.now() - n * 86400000})`, ctx);
+  const haceMin = n => vm.runInContext(`new Date(${Date.now() - n * 60000})`, ctx);
+  const L = (o, mec, lista, base, precio, cant, mas = {}) => ({ sku: 'SKU' + o, nombre: 'Art ' + o, cantidad: cant,
+    listaAplicada: lista, mecanismo: mec, precioBase: base, precio, descEfectivo: 0,
+    subtotal: Math.round(precio * cant * 100) / 100, origenLinea: '', descuentoLinea: 0, ...mas });
+  const pedC = (extra = {}) => pedido(4, { lineas: [L(1, 'lista_cliente', 'D', 100, 100, 1), L(2, 'otra_lista', 'F', 100, 90, 2),
+    L(3, 'precio_libre', 'D', 100, 80, 3), L(4, 'promocion', 'D', 100, 70, 4, { precioPromo: 70, promoDesde: 4 })],
+    totalBruto: 800, totalNeto: 800, observaciones: [{ clave: 'PAGA', items: [] }], ...extra });
+  const datosAlta = { comercio: 'Ferretería El Tornillo', apellido: 'Gómez', contacto: 'Juan', domicilio: 'San Martín 123',
+    localidad: 'Rafaela', telefono: '3492 555555', horario: '8 a 12', formula: 'E' };
+  const lista = (t, cuenta, periodo = '3meses') => ctx.accionPedidosDeCliente({ token: t, cuenta, periodo });
+  const verP = (t, id) => ctx.accionVerPedido({ token: t, id });
+  const ids = r => (r.pedidos || []).map(x => x.id);
+  const mismos = (a, b) => JSON.stringify(a.slice().sort()) === JSON.stringify(b.slice().sort());
+  let r;
+  // Un error de JavaScript en el medio no corta todas las pruebas: queda como una FALLA con su mensaje
+  try {
+
+  // VP1. Permisos de la lista: el vendedor ve todo lo de su cliente, lo cargue quien lo cargue
+  preparar();
+  const a1 = pedC(); guardar(a1);                                           // lo cargo V1
+  const a2 = pedC(); guardar(a2, 'admin');                                  // un admin
+  const a3 = pedido(1); guardar(a3, 'cli');                                 // el cliente
+  const a4 = pedC(); guardar(a4); fila(a4.id)[C('vendedor')] = 'V2';        // otro vendedor
+  r = lista('vend', '100');
+  ver('VP1 vendedor del cliente: los cuatro (suyo, del admin, del cliente, de otro vendedor)',
+    r.ok && mismos(ids(r), [a1.id, a2.id, a3.id, a4.id]), JSON.stringify(ids(r)));
+  r = lista('vend2', '100');
+  ver('VP1 otro vendedor: solo el que cargo el', r.ok && mismos(ids(r), [a4.id]), JSON.stringify(ids(r)));
+  ver('VP1 oficina y admin: todos', mismos(ids(lista('ofi', '100')), [a1.id, a2.id, a3.id, a4.id]) &&
+    mismos(ids(lista('admin', '100')), [a1.id, a2.id, a3.id, a4.id]));
+  r = lista('cli', '100');
+  ver('VP1 un cliente: rol_sin_permiso', !r.ok && r.error === 'rol_sin_permiso' && !r.pedidos, JSON.stringify(r));
+  r = lista('vend', '100');
+  ver('VP1 pedido del cliente marcado delCliente', r.pedidos.find(x => x.id === a3.id).delCliente === true &&
+    r.pedidos.find(x => x.id === a1.id).delCliente === false);
+
+  // VP2. Cliente que todavia no esta en finanzas: solo lo que cargo cada uno
+  preparar();
+  const n1 = pedC(); guardar(n1); fila(n1.id)[C('cliente')] = '500';
+  const n2 = pedC(); guardar(n2); fila(n2.id)[C('cliente')] = '500'; fila(n2.id)[C('vendedor')] = 'V2';
+  ver('VP2 sin finanzas: V1 ve el suyo, V2 el suyo, oficina los dos',
+    mismos(ids(lista('vend', '500')), [n1.id]) && mismos(ids(lista('vend2', '500')), [n2.id]) &&
+    mismos(ids(lista('ofi', '500')), [n1.id, n2.id]));
+  ver('VP2 ver_pedido igual: el de otro vendedor, no_autorizado', verP('vend', n1.id).ok && verP('vend', n2.id).error === 'no_autorizado');
+
+  // VP3. Vendedor sin codigo: nada, ni con la columna E vacia ni con el vendedor vacio en finanzas
+  preparar();
+  const s1 = pedC(); guardar(s1); fila(s1.id)[C('cliente')] = '600'; fila(s1.id)[C('vendedor')] = '';
+  r = lista('vsc', '600');
+  ver('VP3 vendedor sin codigo: lista vacia', r.ok && r.pedidos.length === 0, JSON.stringify(ids(r)));
+  ver('VP3 vendedor sin codigo: ver_pedido no_autorizado', verP('vsc', s1.id).error === 'no_autorizado');
+  ver('VP3 vendedor con codigo y vendedor vacio en finanzas: tampoco', lista('vend', '600').pedidos.length === 0);
+
+  // VP4. Pedidos de prueba: solo el admin
+  preparar();
+  const pr = pedC({ cliente: '999' }); guardar(pr);
+  ver('VP4 prueba: ni el vendedor ni la oficina', lista('vend', '999').pedidos.length === 0 && lista('ofi', '999').pedidos.length === 0 &&
+    verP('vend', pr.id).error === 'no_autorizado' && verP('ofi', pr.id).error === 'no_autorizado');
+  r = lista('admin', '999');
+  ver('VP4 admin: la ve, marcada', r.ok && r.pedidos.length === 1 && r.pedidos[0].prueba === true && verP('admin', pr.id).prueba === true,
+    JSON.stringify(r.pedidos));
+
+  // VP5. Anulado, alta sin cuenta y revision (columna P)
+  preparar();
+  const f1 = pedC(); guardar(f1);
+  const f2 = pedC(); guardar(f2); fila(f2.id)[C('estado')] = 'Anulado: repetido';
+  const orig = pedido(1); guardar(orig, 'cli');
+  const rev = pedC({ idOrigen: orig.id, revision: 1 }); guardar(rev);
+  r = lista('vend', '100');
+  ver('VP5 sin el anulado ni el original revisado: va la revision', r.ok && mismos(ids(r), [f1.id, rev.id]), JSON.stringify(ids(r)));
+  const vRev = verP('vend', rev.id), vOrig = verP('vend', orig.id);
+  ver('VP5 el original, por id: dice cual es su revision', vOrig.ok && vOrig.revisadoEn === vRev.numero && /^APP-\d+$/.test(vRev.numero),
+    JSON.stringify([vOrig.revisadoEn, vRev.numero]));
+  ver('VP5 el anulado, por id: anulado', verP('vend', f2.id).error === 'anulado');
+  fila(rev.id)[C('estado')] = 'anulado';
+  r = lista('vend', '100');
+  ver('VP5 revision anulada: vuelve el original, marcado del cliente', mismos(ids(r), [f1.id, orig.id]) &&
+    r.pedidos.find(x => x.id === orig.id).delCliente === true, JSON.stringify(ids(r)));
+  // Un alta en la cuenta puente 157 (en finanzas, de V1) que cargo otro vendedor: se guarda con V1 y
+  // la columna vendedor pasa a V2, como en VP2 (guardar_pedido no deja a V2 usar esa cuenta puente)
+  const al = pedido(1, { cliente: '157', lista: 'E', alta: datosAlta });
+  ver('VP5 (se guarda un alta en la cuenta puente 157)', guardar(al).ok);
+  fila(al.id)[C('vendedor')] = 'V2';
+  ver('VP5 la lista de la cuenta puente no trae el alta', lista('ofi', '157').pedidos.length === 0);
+
+  // VP6. Alta sin cuenta por id: el vendedor de la cuenta puente en finanzas (V1) no la ve
+  ver('VP6 alta de V2: V1 (vendedor de la 157 en finanzas) no_autorizado', verP('vend', al.id).error === 'no_autorizado');
+  ver('VP6 alta de V2: V2, oficina y admin si', verP('vend2', al.id).ok && verP('ofi', al.id).ok && verP('admin', al.id).ok);
+
+  // VP7. Periodos, con la fecha de hoy en Argentina (sirven cualquier dia que se corran)
+  preparar();
+  const ar = o => new Intl.DateTimeFormat('en-US', { timeZone: 'America/Argentina/Buenos_Aires', ...o }).format(new Date());
+  const dowHoy = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(ar({ weekday: 'short' })) + 1;
+  const domHoy = Number(ar({ day: 'numeric' }));
+  const mk = dias => { const x = pedC(); guardar(x); fila(x.id)[1] = haceDias(dias); return x.id; };
+  const hoy = mk(0), lunes = mk(dowHoy - 1), domPas = mk(dowHoy), lunPas = mk(dowHoy + 6), antes = mk(dowHoy + 7),
+    primero = mk(domHoy - 1), finAnt = mk(domHoy), d92 = mk(92), d93 = mk(93);
+  const en = (periodo, id) => ids(lista('vend', '100', periodo)).includes(id);
+  ver('VP7 semana: de este lunes a hoy', en('semana', hoy) && en('semana', lunes) && !en('semana', domPas) && !en('semana', antes));
+  r = ctx.accionPedidosDeCliente({ token: 'vend', cuenta: '100' });
+  ver('VP7 sin periodo: esta semana', r.periodo === 'semana' && ids(r).includes(hoy) && !ids(r).includes(domPas));
+  ver('VP7 semana pasada: de lunes a domingo', en('semana_pasada', domPas) && en('semana_pasada', lunPas) &&
+    !en('semana_pasada', antes) && !en('semana_pasada', hoy) && (dowHoy === 1 || !en('semana_pasada', lunes)));
+  ver('VP7 mes: desde el 1', en('mes', primero) && en('mes', hoy) && !en('mes', finAnt));
+  ver('VP7 3 meses: 92 dias si, 93 no', en('3meses', d92) && !en('3meses', d93) && en('3meses', antes));
+  ver('VP7 periodo desconocido: periodo_invalido', lista('vend', '100', 'año').error === 'periodo_invalido');
+  ver('VP7 sin cuenta: falta_cuenta', ctx.accionPedidosDeCliente({ token: 'vend' }).error === 'falta_cuenta');
+
+  // VP8. Tope de 100: los mas recientes, con total y hayMas
+  preparar();
+  const b0 = pedC(); guardar(b0);
+  const base = fila(b0.id);
+  for (let k = 1; k <= 104; k++) { const c = base.slice(); c[0] = 'cop-' + k; c[1] = haceMin(k); hojas.pedidos_cabecera.push(c); }
+  r = lista('vend', '100');
+  const esperado = [b0.id].concat(Array.from({ length: 99 }, (_, k) => 'cop-' + (k + 1)));
+  ver('VP8 105 pedidos: los 100 mas recientes, en orden', r.ok && JSON.stringify(ids(r)) === JSON.stringify(esperado),
+    JSON.stringify(ids(r).slice(-3)));
+  ver('VP8 marca de que hay mas', r.total === 105 && r.hayMas === true, JSON.stringify([r.total, r.hayMas]));
+  r = lista('vend', '200');
+  ver('VP8 con menos de 100: hayMas false', r.hayMas === false && r.total === 0);
+
+  // VP9. Fechas escritas a mano como texto: nunca llegan al orden con NaN
+  preparar();
+  const t1 = pedC(); guardar(t1); fila(t1.id)[1] = haceDias(0);
+  const t2 = pedC(); guardar(t2); fila(t2.id)[1] = 'escrita a mano';
+  const t3 = pedC(); guardar(t3); fila(t3.id)[1] = '25/11/2026';
+  const t4 = pedC(); guardar(t4); fila(t4.id)[1] = new Date(Date.now() - 3600000).toISOString();   // texto legible
+  const t5 = pedC(); guardar(t5); fila(t5.id)[1] = haceDias(2);
+  const t6 = pedC(); guardar(t6); fila(t6.id)[1] = '';
+  r = lista('vend', '100');
+  ver('VP9 fechas a mano: las ilegibles afuera, el texto legible en su lugar, orden por instante',
+    r.ok && JSON.stringify(ids(r)) === JSON.stringify([t1.id, t4.id, t5.id]) && r.total === 3, JSON.stringify(ids(r)));
+
+  // VP10. Campos de la lista, uno por uno
+  preparar();
+  const c1 = pedC(); guardar(c1);
+  r = lista('vend', '100');
+  ver('VP10 lista: arriba ok, periodo, pedidos, total, hayMas', JSON.stringify(Object.keys(r)) ===
+    JSON.stringify(['ok', 'periodo', 'pedidos', 'total', 'hayMas']), JSON.stringify(Object.keys(r)));
+  ver('VP10 lista: por pedido, solo estos campos', JSON.stringify(Object.keys(r.pedidos[0])) ===
+    JSON.stringify(['id', 'numero', 'fecha', 'cliente', 'nombre', 'total', 'lineas', 'impreso', 'delCliente', 'prueba']),
+    JSON.stringify(Object.keys(r.pedidos[0])));
+
+  // VP11. ver_pedido: campos, lineas y observaciones, nada de finanzas
+  r = verP('vend', c1.id);
+  ver('VP11 cabecera: solo estos campos', JSON.stringify(Object.keys(r)) === JSON.stringify(['ok', 'id', 'numero', 'fecha',
+    'cliente', 'nombre', 'cargadoPor', 'delCliente', 'revisadoEn', 'prueba', 'impreso', 'fechaImpresion', 'cambiado', 'lista',
+    'totalBruto', 'descTotalPct', 'descExtraPct', 'totalNeto', 'obsLibre', 'sePuedeCambiar', 'lineas', 'obsLeidas', 'observaciones']),
+    JSON.stringify(Object.keys(r)));
+  ver('VP11 lineas: en orden, solo estos campos', r.lineas.length === 4 && r.lineas.every((l, k) => l.orden === k + 1 &&
+    JSON.stringify(Object.keys(l)) === JSON.stringify(['orden', 'sku', 'nombre', 'cantidad', 'precio', 'subtotal', 'promo', 'descLinea'])),
+    JSON.stringify(r.lineas));
+  ver('VP11 precio, subtotal y promocion', r.lineas[1].precio === 90 && r.lineas[1].subtotal === 180 && r.lineas[1].promo === false &&
+    r.lineas[3].promo === true && r.lineas[3].descLinea === null, JSON.stringify([r.lineas[1], r.lineas[3]]));
+  ver('VP11 observaciones: texto, sin importes', r.obsLeidas === true && r.observaciones.length === 1 &&
+    r.observaciones[0].texto === 'PAGA TOTAL DE BOLETA' &&
+    JSON.stringify(Object.keys(r.observaciones[0])) === JSON.stringify(['codigo', 'texto', 'detalle', 'efecto', 'items']),
+    JSON.stringify(r.observaciones));
+  ver('VP11 nada de finanzas ni del semaforo', !/cupo|semaforo|excedente|pg_?prom|color|precioBase|precioLista|importe/i.test(JSON.stringify(r)));
+  ver('VP11 totales y "se puede cambiar"', r.totalNeto === 800 && r.totalBruto === 800 && r.lista === 'D' && r.sePuedeCambiar === true);
+  ver('VP11 otro vendedor, cliente ajeno cargado por V1: no_autorizado', verP('vend2', c1.id).error === 'no_autorizado');
+  ver('VP11 id inexistente / sin id', verP('vend', 'no-existe').error === 'no_encontrado' && verP('vend', '').error === 'sin_ids');
+  ver('VP11 un cliente: rol_sin_permiso', verP('cli', c1.id).error === 'rol_sin_permiso');
+
+  // VP12. Quien lo cargo: solo un nombre, nunca la columna F
+  ctx.buscarUsuario = c => (c === 'V1' ? { nombre: 'Vendedor Uno' } : null);
+  ver('VP12 usuario activo: su nombre', verP('vend', c1.id).cargadoPor === 'Vendedor Uno');
+  fila(c1.id)[C('usuario')] = 'CLAVE-BORRADA-77';
+  r = verP('vend', c1.id);
+  ver('VP12 usuario borrado o inactivo: texto neutro, sin la clave', r.cargadoPor === 'usuario que ya no está activo' &&
+    !JSON.stringify(r).includes('CLAVE-BORRADA-77'), r.cargadoPor);
+  fila(c1.id)[C('usuario')] = '';
+  ver('VP12 columna F vacia: sin dato', verP('vend', c1.id).cargadoPor === 'sin dato');
+  const dc = pedido(1); guardar(dc, 'cli');
+  ver('VP12 pedido del cliente: el cliente', verP('vend', dc.id).cargadoPor === 'el cliente');
+  ctx.buscarUsuario = usrAntes;
+
+  // VP13. Lectura acotada: con una historia vieja grande, ver_pedido lee lo mismo
+  preparar();
+  const g1 = pedC(); guardar(g1);
+  const medir = fn => { lecturas = []; const rr = fn(); return { rr, l: lecturas.slice() }; };
+  const celdas = (l, h) => l.filter(x => x[0] === h && x[1] === 'getValues').reduce((a, x) => a + x[2], 0);
+  const m0 = medir(() => verP('vend', g1.id));
+  hojas.pedidos_lineas.splice(1, 0, ...Array.from({ length: 3000 }, (_, k) =>
+    ['viejo-' + (k % 300), k % 10 + 1, 'SKU', 'Art', 1, 'D', 'D', 'lista_cliente', 100, 100, 0, 100, '', '', 0, '', '']));
+  hojas.pedidos_observaciones.splice(1, 0, ...Array.from({ length: 300 }, (_, k) =>
+    ENC_OBS.map((n, j) => (j === 0 ? 'viejo-' + k : ''))));
+  const m1 = medir(() => verP('vend', g1.id));
+  ver('VP13 historia grande: las mismas celdas de lineas y observaciones', m1.rr.ok &&
+    celdas(m1.l, 'pedidos_lineas') === celdas(m0.l, 'pedidos_lineas') &&
+    celdas(m1.l, 'pedidos_observaciones') === celdas(m0.l, 'pedidos_observaciones'),
+    JSON.stringify([celdas(m0.l, 'pedidos_lineas'), celdas(m1.l, 'pedidos_lineas')]));
+  ver('VP13 ninguna hoja entera salvo la cabecera', m1.l.filter(x => x[1] === 'getDataRange').every(x => x[0] === 'pedidos_cabecera'),
+    JSON.stringify(m1.l.filter(x => x[1] === 'getDataRange')));
+  const tfs = m1.l.filter(x => x[1] === 'textFinder');
+  ver('VP13 dos busquedas por id: lineas y observaciones, columna A', tfs.length === 2 &&
+    mismos(tfs.map(x => x[0] + ' ' + x[2]), ['pedidos_lineas A2:A', 'pedidos_observaciones A2:A']), JSON.stringify(tfs));
+  const m2 = medir(() => lista('vend', '100'));
+  ver('VP13 pedidos_de_cliente: solo la cabecera, sin busquedas', m2.rr.ok && m2.l.every(x => x[0] === 'pedidos_cabecera') &&
+    !m2.l.some(x => x[1] === 'textFinder'), JSON.stringify(m2.l));
+
+  // VP14. Columnas corridas: se detectan y no se devuelve nada
+  ver('VP14 la cabecera simulada esta en el orden que lee Codigo.gs', ctx.cabeceraCorrida(ENC_CAB_V) === '' &&
+    ctx.lineasCorridas(ENC_LIN) === '', ctx.cabeceraCorrida(ENC_CAB_V) + ' | ' + ctx.lineasCorridas(ENC_LIN));
+  const insertar = (h, k) => hojas[h].forEach((f, i) => f.splice(k, 0, i === 0 ? 'columna_nueva' : ''));
+  preparar();
+  const h1 = pedC(); guardar(h1);
+  insertar('pedidos_cabecera', 3);
+  ver('VP14 una columna insertada en la cabecera: nombra las corridas',
+    ctx.cabeceraCorrida(hojas.pedidos_cabecera[0]).startsWith('nombre_cliente, vendedor'), ctx.cabeceraCorrida(hojas.pedidos_cabecera[0]));
+  r = lista('vend', '100');
+  ver('VP14 pedidos_de_cliente con la cabecera corrida: columnas_corridas, sin pedidos', !r.ok && r.error === 'columnas_corridas' &&
+    !('pedidos' in r), JSON.stringify(r).slice(0, 200));
+  r = verP('vend', h1.id);
+  ver('VP14 ver_pedido con la cabecera corrida: columnas_corridas, sin datos', !r.ok && r.error === 'columnas_corridas' &&
+    !('lineas' in r), JSON.stringify(r).slice(0, 200));
+  preparar();
+  const h2 = pedC(); guardar(h2);
+  insertar('pedidos_lineas', 5);
+  r = verP('vend', h2.id);
+  ver('VP14 ver_pedido con las lineas corridas: columnas_corridas', !r.ok && r.error === 'columnas_corridas', JSON.stringify(r).slice(0, 200));
+
+  // VP15. Columnas que se leen por nombre: si el nombre no esta, no se lee la posicion a ciegas
+  const soloError = x => JSON.stringify(Object.keys(x)) === JSON.stringify(['ok', 'error']) && x.error === 'columnas_corridas';
+  ['estado', 'rol_creador', 'impreso', 'fecha_impresion'].forEach(n => {
+    preparar();
+    const e1 = pedC(); guardar(e1);
+    hojas.pedidos_cabecera[0][ENC_CAB_V.indexOf(n)] = n.toUpperCase();   // renombrado
+    const rl = lista('vend', '100'), rv = verP('vend', e1.id);
+    ver(`VP15 ${n} renombrado: las dos acciones columnas_corridas, solo { ok, error }`, soloError(rl) && soloError(rv),
+      JSON.stringify([rl, rv]).slice(0, 200));
+    ver(`VP15 ${n} renombrado: la guarda lo nombra`, ctx.cabeceraCorrida(hojas.pedidos_cabecera[0]).includes(n + ' (no esta)'));
+  });
+
+  // VP16. Los numeros escritos a mano en la guarda, contra las constantes de Codigo.gs
+  const enCtx = x => vm.runInContext(x, ctx);
+  ver('VP16 la columna numero de la guarda es COL_NUMERO - 1', enCtx("CAB_POR_POSICION.find(x => x[1] === 'numero')[0] === COL_NUMERO - 1"));
+  ver('VP16 la guarda de la cabecera no pasa de COL_NUMERO (A a AD, lo que escribe guardar_pedido)', enCtx('CAB_POR_POSICION.every(x => x[0] < COL_NUMERO)'));
+  ver('VP16 la guarda de las lineas entra en N_COLS_LIN (el ancho del encabezado que se lee)', enCtx('LIN_POR_POSICION.every(x => x[0] < N_COLS_LIN)'));
+  ver('VP16 usuario en la posicion 5, la que lee el bloque', enCtx("CAB_POR_POSICION.some(x => x[0] === 5 && x[1] === 'usuario')"));
+
+  // VP17. comprobarEncabezados: solo lee la fila 1 y marca cada diferencia
+  preparar();
+  const salida = [], logAntes = ctx.console.log;
+  ctx.console.log = (...a) => salida.push(a.join(' '));
+  const escr0 = registro.length;
+  lecturas = [];
+  ctx.comprobarEncabezados();
+  ver('VP17 planilla en orden: todo coincide', /^Todo coincide/.test(salida[salida.length - 1]), salida.slice(-1)[0]);
+  ver('VP17 solo lee la fila 1: sin escrituras ni hojas enteras', registro.length === escr0 &&
+    !lecturas.some(x => x[1] === 'getDataRange' || x[1] === 'textFinder') &&
+    lecturas.filter(x => x[1] === 'getValues').length === 3, JSON.stringify(lecturas));
+  salida.length = 0;
+  hojas.pedidos_cabecera[0][C('vendedor')] = 'Vendedor';
+  hojas.pedidos_cabecera[0][ENC_CAB_V.indexOf('estado')] = 'estado_';
+  hojas.pedidos_observaciones[0][7] = 'Texto';
+  ctx.comprobarEncabezados();
+  ver('VP17 tres diferencias: la columna E, la que falta por nombre y la H de observaciones',
+    salida.some(l => l.startsWith('DISTINTO E1') && l.includes('"Vendedor"')) &&
+    salida.some(l => l.startsWith('NO ESTA') && l.includes('"estado"')) &&
+    salida.some(l => l.startsWith('DISTINTO H1') && l.includes('"Texto"')) &&
+    /^HAY 3 DIFERENCIAS/.test(salida[salida.length - 1]), JSON.stringify(salida));
+  ctx.console.log = logAntes;
+
+  // VP18. Observaciones: sin, con, o la hoja no se pudo leer (nunca igual que "sin")
+  preparar();
+  const o0 = pedC({ observaciones: [] }); guardar(o0);
+  const o1 = pedC(); guardar(o1);
+  r = verP('vend', o0.id);
+  ver('VP18 sin observaciones: obsLeidas true y lista vacia', r.ok && r.obsLeidas === true && r.observaciones.length === 0, JSON.stringify(r.observaciones));
+  r = verP('vend', o1.id);
+  ver('VP18 con observaciones: obsLeidas true y la lista', r.ok && r.obsLeidas === true && r.observaciones.length === 1);
+  hojas.pedidos_observaciones[0][7] = 'TEXTO';   // encabezado renombrado
+  r = verP('vend', o1.id);
+  ver('VP18 encabezado de observaciones renombrado: obsLeidas false, el pedido igual se ve', r.ok && r.obsLeidas === false &&
+    r.observaciones.length === 0 && r.lineas.length === 4, JSON.stringify({ obsLeidas: r.obsLeidas, n: r.observaciones && r.observaciones.length }));
+  hojas.pedidos_observaciones[0][7] = 'texto';
+  hojaQueFalla = 'pedidos_observaciones';
+  r = verP('vend', o1.id);
+  ver('VP18 Google falla al abrir la hoja de observaciones: obsLeidas false, sin caerse', r.ok && r.obsLeidas === false, JSON.stringify(r).slice(0, 200));
+  hojaQueFalla = null;
+  delete hojas.pedidos_observaciones;
+  r = verP('vend', o1.id);
+  ver('VP18 sin la hoja de observaciones: obsLeidas false', r.ok && r.obsLeidas === false);
+
+  // VP19. medirLecturasPedidos (el paso 0): solo lee, y cada medicion va por separado
+  preparar();
+  for (let k = 0; k < 3; k++) { const x = pedC(); guardar(x); }
+  const sal19 = [], log19 = ctx.console.log;
+  const correr19 = () => { sal19.length = 0; ctx.console.log = (...a) => sal19.push(a.join(' ')); try { ctx.medirLecturasPedidos(); } finally { ctx.console.log = log19; } };
+  const linea19 = p => sal19.find(l => l.startsWith(p)) || '';
+  const escr19 = registro.length, props19 = JSON.stringify(props);
+  correr19();
+  ver('VP19 cada medicion dice su resultado, sin fallas', ['Tamanos', 'M1', 'Crecimiento', 'M2', 'M3', 'M4', 'M5', 'M6', 'M0', 'Total']
+    .every(p => linea19(p)) && !sal19.some(l => l.includes('FALLO')), JSON.stringify(sal19));
+  ver('VP19 solo lee: ninguna escritura ni propiedad', registro.length === escr19 && JSON.stringify(props) === props19);
+  ver('VP19 no muestra nombres de clientes', !sal19.some(l => l.includes('Cliente 100')));
+  delete hojas.pedidos_observaciones;
+  correr19();
+  ver('VP19 una medicion que falla lo dice y las demas siguen', linea19('M6').includes('FALLO') && linea19('M5') &&
+    !linea19('M5').includes('FALLO') && !!linea19('Total'), JSON.stringify(sal19));
+
+  } catch (e) {
+    ver('ver pedidos: la seccion se corto con un error de JavaScript: ' + String((e && e.message) || e).slice(0, 160), false);
+  } finally {
+    delete tokens.vsc;
+    ctx.getFinanzasCliente = finAntes;
+    ctx.buscarUsuario = usrAntes;
+    ctx.console.log = logOrig;
+    hojaQueFalla = null;
+  }
+  }
+  console.log(`Casos de ver pedidos: ${ok + fallas - antesV}`);
 }
 
 console.log(`\n${ok}/${ok + fallas} pruebas bien`);

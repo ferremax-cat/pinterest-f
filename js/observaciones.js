@@ -39,7 +39,7 @@ function esc(s) {
   }[c]));
 }
 
-const sinAcentos = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const sinAcentos = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const nuevoId = () => 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const fmtPesos = n => '$' + Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 });
 
