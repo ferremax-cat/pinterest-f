@@ -355,7 +355,7 @@ const NOMBRES_DIA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'vier
 const MAX_DIAS_ENTREGA = 180;
 
 function normalizarObs(s) {
-  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 }
 
 /**
@@ -624,16 +624,18 @@ function resumenObservaciones(obs) {
 /**
  * Observaciones de los pedidos elegidos, leidas de pedidos_observaciones de
  * una vez. Devuelve id -> [{ orden, clave, codigo, texto, grupo, efecto,
- * items: [{ orden, lado, sku, nombre, cantidad, precioLista }] }]
+ * items: [{ orden, lado, sku, nombre, cantidad, precioLista }] }].
+ * filas (opcional): las filas de esos pedidos ya leidas (valores, A a U), por
+ * ejemplo con filasConId; sin ellas se lee la hoja entera
  */
-function leerObservacionesDe(ss, ids) {
+function leerObservacionesDe(ss, ids, filas) {
   const res = {};
-  const hoja = ss.getSheetByName(HOJA_PED_OBS);
-  if (!hoja || hoja.getLastRow() < 2 || !ids.size) return res;
+  const hoja = filas ? null : ss.getSheetByName(HOJA_PED_OBS);
+  if (!ids.size || (!filas && (!hoja || hoja.getLastRow() < 2))) return res;
 
   const C = {};
   COLS_PED_OBS.forEach((n, k) => { C[n] = k; });
-  const v = hoja.getRange(2, 1, hoja.getLastRow() - 1, COLS_PED_OBS.length).getValues();
+  const v = filas || hoja.getRange(2, 1, hoja.getLastRow() - 1, COLS_PED_OBS.length).getValues();
 
   v.forEach(r => {
     const id = String(r[C.id_pedido]).trim();
@@ -864,7 +866,7 @@ function calcularSemaforo(lineas, cupo, totalNeto) {
 
 // "El servicio Hojas de calculo fallo al acceder al documento" y parecidos:
 // se reintenta dentro del mismo bloqueo, con pausas cortas (3 intentos)
-const VERSION_API = 'v45-cambio-cuenta';
+const VERSION_API = 'v46-ver-pedidos';
 // Registro de cada guardado (solo se agregan filas). Si la hoja no existe se
 // omite: se crea una vez desde el editor con crearRegistroGuardados()
 const HOJA_REGISTRO = 'registro_guardados';
@@ -2307,6 +2309,478 @@ function accionPedidoDetalle(body) {
   return responder({ ok: true, id, cliente, nombre: String(cabecera[3]), lineas });
 }
 
+// ---------- ver pedidos: el pedido entero y los pedidos de un cliente ----------
+
+const ROLES_VER_PEDIDOS = ['admin', 'vendedor_estandar', 'oficina'];
+const MAX_PEDIDOS_CLIENTE = 100;
+const PERIODOS_CLIENTE = ['semana', 'semana_pasada', 'mes', '3meses'];
+
+// Columnas que este bloque lee por posicion. guardar_pedido escribe la cabecera
+// (A a AD) y las lineas (A a Q) por posicion: si alguien inserta o mueve una
+// columna, los datos se corren y se mostraria un dato donde va otro, o el
+// permiso compararia otra columna. Se controla el encabezado antes de leer y,
+// si no coincide, error columnas_corridas sin devolver nada. Solo nombres
+// confirmados (la bandeja los lee por nombre; usuario y estado, vistos en la
+// planilla). El numero va escrito a mano: COL_NUMERO se define mas abajo en el
+// archivo (prueba_servidor, VP16, controla que coincidan)
+const CAB_POR_POSICION = [[0, 'id_pedido'], [1, 'timestamp'], [2, 'cliente'], [3, 'nombre_cliente'],
+  [4, 'vendedor'], [5, 'usuario'], [7, 'cant_lineas'], [8, 'total_bruto'], [9, 'desc_total_pct'],
+  [10, 'total_neto'], [13, 'obs_libre'], [15, 'id_pedido_origen'], [17, 'lista'],
+  [29, 'numero']];   // 29 = COL_NUMERO - 1
+// Columnas que el bloque lee POR NOMBRE con indicesCambio. Si el nombre no
+// esta, indicesCambio lee una posicion a ciegas (estado -> O, rol_creador ->
+// AC) o da -1 (impreso: todo se veria "Pendiente"). De ellas depende si un
+// pedido esta anulado, si es del cliente y si esta impreso: tienen que estar
+// por nombre o no se muestra nada. indicesCambio no se toca: la usa toda la app
+const CAB_POR_NOMBRE = ['estado', 'rol_creador', 'impreso', 'fecha_impresion'];
+const LIN_POR_POSICION = [[0, 'id_pedido'], [1, 'orden'], [2, 'sku'], [3, 'nombre'], [4, 'cantidad'],
+  [7, 'mecanismo'], [9, 'precio_unitario'], [11, 'subtotal'], [14, 'desc_linea_pct']];
+
+/** Nombres de las columnas que no estan donde se leen ('' si todas estan en su lugar) */
+function columnasCorridas(enc, esperadas) {
+  return esperadas.filter(x => String(enc[x[0]] === undefined ? '' : enc[x[0]]).trim() !== x[1])
+    .map(x => x[1]).join(', ');
+}
+function cabeceraCorrida(enc) {
+  const faltan = CAB_POR_NOMBRE.filter(n => enc.indexOf(n) < 0).map(n => n + ' (no esta)');
+  return [columnasCorridas(enc, CAB_POR_POSICION)].concat(faltan).filter(Boolean).join(', ');
+}
+function lineasCorridas(enc) { return columnasCorridas(enc, LIN_POR_POSICION); }
+
+/**
+ * Para correr desde el editor ANTES de publicar: compara la fila 1 de
+ * pedidos_cabecera, pedidos_lineas y pedidos_observaciones con lo que exigen
+ * ver_pedido y pedidos_de_cliente, columna por columna. Solo lee la fila 1 de
+ * cada hoja: no escribe, no usa la cache ni las propiedades. Cada nombre va
+ * entre comillas, asi se ven espacios, mayusculas y acentos
+ */
+function comprobarEncabezados() {
+  const ss = SpreadsheetApp.openById(PLANILLA_ID);
+  const letra = k => { let s = '', n = k + 1; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+  let problemas = 0;
+  [['pedidos_cabecera', CAB_POR_POSICION, CAB_POR_NOMBRE], ['pedidos_lineas', LIN_POR_POSICION, []],
+   [HOJA_PED_OBS, COLS_PED_OBS.map((n, k) => [k, n]), []]].forEach(([nombre, porPos, porNombre]) => {
+    const h = ss.getSheetByName(nombre);
+    if (!h) { problemas++; console.log(nombre + ': NO ESTA LA HOJA'); return; }
+    const enc = h.getRange(1, 1, 1, Math.max(h.getLastColumn(), 1)).getValues()[0].map(x => String(x));
+    const limpios = enc.map(x => x.trim());
+    console.log('--- ' + nombre + ' (' + enc.length + ' columnas) ---');
+    porPos.forEach(([k, esperado]) => {
+      const hay = enc[k] === undefined ? '' : enc[k];
+      const bien = hay.trim() === esperado;
+      const enOtra = limpios.indexOf(esperado);
+      if (!bien) problemas++;
+      console.log((bien ? 'ok       ' : 'DISTINTO ') + letra(k) + '1  esperado ' + JSON.stringify(esperado) + '  hay ' + JSON.stringify(hay) +
+        (!bien && enOtra >= 0 ? '  <- ese nombre esta en ' + letra(enOtra) + '1: la columna se corrio' : ''));
+    });
+    porNombre.forEach(esperado => {
+      const k = limpios.indexOf(esperado);
+      if (k < 0) problemas++;
+      console.log((k >= 0 ? 'ok       ' : 'NO ESTA  ') + 'por nombre ' + JSON.stringify(esperado) + (k >= 0 ? '  en ' + letra(k) + '1' : ''));
+    });
+  });
+  console.log(problemas ? 'HAY ' + problemas + ' DIFERENCIAS: no publicar v46 hasta resolverlas'
+                        : 'Todo coincide: la guarda no va a disparar con esta planilla');
+}
+
+/**
+ * PASO 0, para correr desde el editor antes de la tanda 2 (el aviso): mide en
+ * la planilla real cuanto cuesta cada lectura, para elegir el periodo del aviso
+ * y si va en una llamada aparte. SOLO LEE: no escribe celdas, no crea hojas, no
+ * usa la cache, las propiedades ni bloqueos, y no llama a funciones que los
+ * usen (getConfig, cuentaPrueba, getFinanzasCliente). Cada medicion va por
+ * separado: si una falla, lo dice y sigue con las demas; cada linea se escribe
+ * apenas termina (si Apps Script corta, lo anterior queda en el registro), con
+ * un tope total de 4 min 30 s. Muestra solo cantidades y milisegundos, nunca
+ * cuentas ni nombres. El arranque (M0) se mide desde el navegador: lo explica
+ * la penultima linea
+ */
+function medirLecturasPedidos() {
+  const t0 = Date.now();
+  const TOPE_MS = 270000;
+  const zona = 'America/Argentina/Buenos_Aires';
+  const ss = SpreadsheetApp.openById(PLANILLA_ID);
+  const hCab = ss.getSheetByName('pedidos_cabecera');
+  const hLin = ss.getSheetByName('pedidos_lineas');
+  const hObs = ss.getSheetByName(HOJA_PED_OBS);
+  const mediana = a => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
+  const promedio = a => Math.round(a.reduce((x, y) => x + y, 0) / a.length);
+  // Tres veces y la mediana: { r: el ultimo resultado, ms }
+  const tres = fn => {
+    const ms = [];
+    let r;
+    for (let k = 0; k < 3; k++) { const t = Date.now(); r = fn(); ms.push(Date.now() - t); }
+    return { r, ms: mediana(ms) };
+  };
+  const medir = (nombre, fn) => {
+    if (Date.now() - t0 > TOPE_MS) { console.log(nombre + ': NO CORRIDA (sin tiempo)'); return; }
+    const t = Date.now();
+    try { console.log(nombre + ': ' + fn() + '  [' + (Date.now() - t) + ' ms en total]'); }
+    catch (e) { console.log(nombre + ': FALLO tras ' + (Date.now() - t) + ' ms: ' + String(e).slice(0, 150)); }
+  };
+  let cab = null;
+
+  medir('Tamanos', () => {
+    const celdas = ss.getSheets().reduce((a, h) => a + h.getMaxRows() * h.getMaxColumns(), 0);
+    return 'pedidos_cabecera ' + hCab.getLastRow() + ' filas, pedidos_lineas ' + hLin.getLastRow() + ' filas, ' +
+      HOJA_PED_OBS + ' ' + (hObs ? hObs.getLastRow() : 0) + ' filas; la planilla entera ocupa ' + celdas + ' celdas de 10.000.000';
+  });
+  medir('M1 cabecera entera', () => {
+    const x = tres(() => hCab.getDataRange().getValues());
+    cab = x.r;
+    return x.ms + ' ms (mediana de 3), ' + cab.length + ' filas, ' + cab.length * (cab[0] || []).length + ' celdas';
+  });
+  medir('Crecimiento por mes', () => {
+    if (!cab) return 'sin la cabecera (M1 fallo)';
+    const meses = {};
+    for (let i = 1; i < cab.length; i++) {
+      const t = instanteDe(cab[i][1]);
+      if (!Number.isFinite(t)) continue;
+      const m = Utilities.formatDate(new Date(t), zona, 'yyyy-MM');
+      meses[m] = meses[m] || [0, 0];
+      meses[m][0]++;
+      meses[m][1] += Number(cab[i][7]) || 0;
+    }
+    const claves = Object.keys(meses).sort().slice(-7);
+    const completos = claves.slice(0, -1).slice(-3);   // los 3 meses completos mas recientes (sin el actual)
+    const lineasMes = completos.length ? promedio(completos.map(m => meses[m][1])) : 0;
+    return claves.map(m => m + ': ' + meses[m][0] + ' pedidos, ' + meses[m][1] + ' lineas').join(' | ') +
+      ' || promedio de los ultimos meses completos: ' + lineasMes + ' lineas/mes; al ritmo actual pedidos_lineas duplica en ' +
+      (lineasMes ? Math.round(hLin.getLastRow() / lineasMes) + ' meses' : '?');
+  });
+  medir('M2 pedidos_lineas entera, 17 columnas (lo que hace hoy la bandeja)', () => {
+    const n = hLin.getLastRow();
+    const x = tres(() => hLin.getRange(1, 1, n, N_COLS_LIN).getValues());
+    return x.ms + ' ms (mediana de 3), ' + n * N_COLS_LIN + ' celdas';
+  });
+  medir('M3 pedidos_lineas, solo la columna A', () => {
+    const n = hLin.getLastRow();
+    const x = tres(() => hLin.getRange(1, 1, n, 1).getValues());
+    return x.ms + ' ms (mediana de 3), ' + n + ' celdas';
+  });
+  medir('M4 un TextFinder de un id sobre A2:A', () => {
+    if (!cab || cab.length < 2) return 'sin pedidos';
+    const id = String(cab[cab.length - 1][0]).trim();
+    const x = tres(() => hLin.getRange('A2:A').createTextFinder(id).matchEntireCell(true).matchCase(true).findAll().length);
+    return x.ms + ' ms (mediana de 3), ' + x.r + ' filas encontradas';
+  });
+  medir('M5 aviso por cliente, (a) columna A + bloque y (b) un TextFinder por pedido', () => {
+    if (!cab) return 'sin la cabecera (M1 fallo)';
+    // Los 5 clientes con mas pedidos en los ultimos 30 dias: solo se cuentan, las cuentas no se muestran
+    const porCuenta = {};
+    for (let i = 1; i < cab.length; i++) {
+      const dias = diasDesde(cab[i][1]);
+      if (esAnulado(cab[i][14]) || dias > 30) continue;
+      const c = String(cab[i][2]).trim();
+      (porCuenta[c] = porCuenta[c] || []).push({ id: String(cab[i][0]).trim(), dias });
+    }
+    const top = Object.keys(porCuenta).sort((a, b) => porCuenta[b].length - porCuenta[a].length).slice(0, 5);
+    const salida = [];
+    [7, 15, 30].forEach(periodo => {
+      const ma = [], bloque = [], ca = [], mb = [], cb = [], tf = [];
+      top.forEach(c => {
+        const ids = porCuenta[c].filter(x => x.dias <= periodo).map(x => x.id);
+        if (!ids.length) return;
+        const set = new Set(ids);
+        // (a) la columna A entera, en memoria la primera y la ultima fila de esos ids, y el bloque de 5 columnas
+        let t = Date.now();
+        const n = hLin.getLastRow();
+        const colA = hLin.getRange(2, 1, Math.max(n - 1, 1), 1).getValues();
+        let min = Infinity, max = -1;
+        colA.forEach((r, k) => { if (set.has(String(r[0]).trim())) { if (k < min) min = k; if (k > max) max = k; } });
+        let celdas = colA.length;
+        if (max >= 0) {
+          const tb = Date.now();
+          hLin.getRange(min + 2, 1, max - min + 1, 5).getValues();
+          bloque.push(Date.now() - tb);
+          celdas += (max - min + 1) * 5;
+        }
+        ma.push(Date.now() - t); ca.push(celdas);
+        // (b) un TextFinder por pedido, el minimo y el maximo reales, y el mismo bloque
+        t = Date.now();
+        let mn = Infinity, mx = -1;
+        ids.forEach(id => hLin.getRange('A2:A').createTextFinder(id).matchEntireCell(true).matchCase(true).findAll()
+          .forEach(cel => { const r = cel.getRow(); if (r < mn) mn = r; if (r > mx) mx = r; }));
+        let celdasB = 0;
+        if (mx >= 0) { hLin.getRange(mn, 1, mx - mn + 1, 5).getValues(); celdasB = (mx - mn + 1) * 5; }
+        mb.push(Date.now() - t); cb.push(celdasB); tf.push(ids.length);
+      });
+      if (!ma.length) { salida.push(periodo + ' dias: sin pedidos'); return; }
+      salida.push(periodo + ' dias (' + ma.length + ' clientes): (a) ' + mediana(ma) + ' ms, de eso el bloque ' +
+        (bloque.length ? mediana(bloque) : 0) + ' ms, ' + promedio(ca) + ' celdas; (b) ' + mediana(mb) + ' ms, ' +
+        promedio(tf) + ' TextFinder, ' + promedio(cb) + ' celdas');
+    });
+    return salida.join(' | ');
+  });
+  medir('M6 ' + HOJA_PED_OBS + ', entera contra un TextFinder', () => {
+    const n = hObs.getLastRow();
+    const entera = tres(() => hObs.getRange(1, 1, n, COLS_PED_OBS.length).getValues());
+    const id = String(entera.r[n - 1][0]).trim();
+    const uno = tres(() => hObs.getRange('A2:A').createTextFinder(id).matchEntireCell(true).matchCase(true).findAll().length);
+    return 'entera ' + entera.ms + ' ms (' + n * COLS_PED_OBS.length + ' celdas); un TextFinder ' + uno.ms + ' ms';
+  });
+  console.log('M0 arranque, sin leer nada: no se mide desde el editor. En la consola del navegador, con la app abierta, pegar: ' +
+    "(async () => { const ms = []; for (let k = 0; k < 5; k++) { const t = performance.now(); " +
+    "await fetch(window.Api.URL + '?accion=ping', { cache: 'no-store', mode: 'no-cors' }); ms.push(Math.round(performance.now() - t)); } " +
+    "console.log('ping (ms):', ms.join(', ')); })()");
+  console.log('Total: ' + Math.round((Date.now() - t0) / 1000) + ' s');
+}
+
+/**
+ * Unico control de permiso para ver un pedido. Recibe la cuenta del pedido, el
+ * codigo de vendedor de la cabecera (columna E) y si es de prueba.
+ * - cliente_estandar, o un rol sin permiso: nada.
+ * - pedido de prueba: solo un admin (ni oficina ni vendedores).
+ * - admin y oficina: todos los demas.
+ * - vendedor (sin codigo en el token: nada):
+ *   - lo que cargo el (columna E = su codigo), sea del cliente que sea;
+ *   - todos los pedidos de los clientes que son suyos en finanzas, los haya
+ *     cargado quien sea (la oficina, un admin o el cliente);
+ *   - una cuenta que todavia no esta en finanzas (cliente nuevo, hasta la
+ *     proxima rutina) vale solo por lo que cargo el.
+ * vendedorDe: cuenta -> vendedor en finanzas (null si no esta), compartido
+ * dentro de una misma consulta para no leer finanzas dos veces
+ */
+function puedeVerPedidosDe(p, cuenta, vendedorPedido, esPrueba, vendedorDe) {
+  const rol = String(p.rol || '').trim();
+  if (!ROLES_VER_PEDIDOS.includes(rol)) return false;
+  if (esPrueba) return rol === 'admin';
+  if (rol === 'admin' || rol === 'oficina') return true;
+  // Desde aca, solo vendedor_estandar
+  const cod = String(p.cod || '').trim();
+  if (!cod) return false;   // sin codigo no se compara con nada: '' === '' abriria todo
+  if (String(vendedorPedido || '').trim() === cod) return true;
+  const c = String(cuenta || '').trim();
+  if (!c) return false;
+  if (!(c in vendedorDe)) {
+    const d = getFinanzasCliente(c);
+    vendedorDe[c] = d ? String(d.vendedor || '').trim() : null;
+  }
+  return vendedorDe[c] === cod;
+}
+
+/**
+ * Ids de los pedidos de clientes que tienen una revision vigente: aparecen en
+ * la columna P (id_pedido_origen) de una fila no anulada, igual que en
+ * pedidos_pendientes. Se muestra la revision, no el original
+ */
+function idsRevisados(cab, I) {
+  const s = new Set();
+  for (let i = 1; i < cab.length; i++) {
+    const o = String(cab[i][15] || '').trim();
+    if (o && !esAnulado(cab[i][I.estado])) s.add(o);
+  }
+  return s;
+}
+
+/**
+ * Milisegundos de una celda de fecha (Date, o texto escrito a mano); NaN si no
+ * se puede interpretar. Quien la usa descarta el NaN antes de filtrar u ordenar
+ */
+function instanteDe(v) {
+  return (v instanceof Date ? v : new Date(v)).getTime();
+}
+
+/**
+ * [minimo, maximo] de dias desde hoy (como diasDesde, en la zona de Argentina)
+ * de cada periodo de "Por cliente". El servidor calcula todo: no depende del
+ * reloj ni de la zona del navegador, ni de la zona del proyecto
+ */
+function rangoPeriodo(periodo) {
+  const zona = 'America/Argentina/Buenos_Aires';
+  const hoy = new Date();
+  const dow = Number(Utilities.formatDate(hoy, zona, 'u'));   // 1 lunes .. 7 domingo
+  const dom = Number(Utilities.formatDate(hoy, zona, 'd'));   // dia del mes
+  if (periodo === 'semana_pasada') return [dow, dow + 6];      // de lunes a domingo
+  if (periodo === 'mes') return [0, dom - 1];                  // desde el 1 de este mes
+  if (periodo === '3meses') return [0, 92];
+  return [0, dow - 1];                                         // semana: desde este lunes
+}
+
+/**
+ * Pedidos de un cliente en un periodo (por defecto, esta semana), los haya
+ * cargado quien sea, los mas recientes primero. Sin anulados, sin altas sin
+ * cuenta, sin el original de un pedido revisado (va su revision); un pedido del
+ * cliente sin revisar va marcado (delCliente). Solo lee la cabecera: cualquier
+ * periodo cuesta lo mismo. Mas de MAX_PEDIDOS_CLIENTE: los mas recientes, con
+ * total y hayMas para que la pantalla lo diga
+ */
+function accionPedidosDeCliente(body) {
+  const p = verificarToken(body.token);
+  if (!p) return responder({ ok: false, error: 'token_invalido' });
+  const rol = String(p.rol || '').trim();
+  if (!ROLES_VER_PEDIDOS.includes(rol)) return responder({ ok: false, error: 'rol_sin_permiso' });
+  const cuenta = String(body.cuenta || '').trim();
+  if (!cuenta) return responder({ ok: false, error: 'falta_cuenta' });
+  const periodo = body.periodo === undefined || body.periodo === '' ? 'semana' : String(body.periodo);
+  if (PERIODOS_CLIENTE.indexOf(periodo) < 0) return responder({ ok: false, error: 'periodo_invalido' });
+  const rango = rangoPeriodo(periodo);
+
+  const cab = SpreadsheetApp.openById(PLANILLA_ID).getSheetByName('pedidos_cabecera').getDataRange().getValues();
+  const enc = cab[0].map(x => String(x).trim());
+  const corridas = cabeceraCorrida(enc);
+  if (corridas) {
+    console.warn('pedidos_de_cliente: columnas corridas en pedidos_cabecera: ' + corridas);
+    return responder({ ok: false, error: 'columnas_corridas' });
+  }
+  const I = indicesCambio(enc);
+  const cp = cuentaPrueba();
+  const revisados = idsRevisados(cab, I);
+  const vendedorDe = {};
+  const pedidos = [];
+  for (let i = 1; i < cab.length; i++) {
+    const f = cab[i];
+    const id = String(f[0] || '').trim();
+    if (!id || String(f[2]).trim() !== cuenta) continue;
+    // Una fecha que no se puede leer (texto escrito a mano) queda afuera ANTES
+    // de cualquier otro filtro: ningun NaN llega al orden
+    const t = instanteDe(f[1]);
+    if (!Number.isFinite(t)) continue;
+    if (esAnulado(f[I.estado]) || esFaltaCuenta(f[I.estado]) || revisados.has(id)) continue;
+    const dias = diasDesde(f[1]);
+    if (dias < rango[0] || dias > rango[1]) continue;
+    const prueba = esPedidoPrueba(f[COL_NUMERO - 1], f[2], cp);
+    if (!puedeVerPedidosDe(p, cuenta, f[4], prueba, vendedorDe)) continue;
+    const rc = String(f[I.rolCreador] || '').trim();
+    pedidos.push({
+      _t: t,
+      id,
+      numero: etiquetaGuardada(f[COL_NUMERO - 1], i),
+      fecha: new Date(t).toISOString(),
+      cliente: cuenta,
+      nombre: String(f[3] || ''),
+      total: Number(f[10]) || 0,
+      lineas: Number(f[7]) || 0,
+      impreso: estadoImpresion(f, I),
+      delCliente: !rc || rc === 'cliente_estandar',
+      prueba
+    });
+  }
+  // Los mas recientes primero, por instante (todos finitos: el NaN quedo
+  // afuera arriba). A igual instante, por id, para que el orden sea siempre el mismo
+  pedidos.sort((a, b) => (b._t - a._t) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const total = pedidos.length;
+  const lista = pedidos.slice(0, MAX_PEDIDOS_CLIENTE);
+  lista.forEach(x => { delete x._t; });
+  return responder({ ok: true, periodo, pedidos: lista, total, hayMas: total > MAX_PEDIDOS_CLIENTE });
+}
+
+/**
+ * Un pedido entero para verlo en el celular: cabecera, lineas y observaciones.
+ * Las lineas y las observaciones se buscan por id (filasConId): ninguna de las
+ * dos hojas se lee entera. Campos nombrados uno por uno: ni semaforo, ni cupo,
+ * ni excedente, ni datos de finanzas, ni colores, ni la columna F (es la clave
+ * de ingreso: de quien lo cargo sale solo el nombre). Las observaciones van sin
+ * importes (el precio anterior sigue solo en la hoja de facturacion)
+ */
+function accionVerPedido(body) {
+  const p = verificarToken(body.token);
+  if (!p) return responder({ ok: false, error: 'token_invalido' });
+  const rol = String(p.rol || '').trim();
+  if (!ROLES_VER_PEDIDOS.includes(rol)) return responder({ ok: false, error: 'rol_sin_permiso' });
+  const id = String(body.id || '').trim();
+  if (!id) return responder({ ok: false, error: 'sin_ids' });
+
+  const ss = SpreadsheetApp.openById(PLANILLA_ID);
+  const cab = ss.getSheetByName('pedidos_cabecera').getDataRange().getValues();
+  const enc = cab[0].map(x => String(x).trim());
+  const corridas = cabeceraCorrida(enc);
+  if (corridas) {
+    console.warn('ver_pedido: columnas corridas en pedidos_cabecera: ' + corridas);
+    return responder({ ok: false, error: 'columnas_corridas' });
+  }
+  const I = indicesCambio(enc);
+  let i = 1;
+  while (i < cab.length && String(cab[i][0]).trim() !== id) i++;
+  if (i >= cab.length) return responder({ ok: false, error: 'no_encontrado' });
+  const f = cab[i];
+  const cp = cuentaPrueba();
+  const prueba = esPedidoPrueba(f[COL_NUMERO - 1], f[2], cp);
+  // Un alta sin cuenta (cuenta puente) mezcla comercios distintos: el vendedor
+  // de la cuenta puente en finanzas no vale. Solo quien la cargo, admin y oficina
+  const puente = esFaltaCuenta(f[I.estado]) || esCuentaAlta(f[2]);
+  if (!puedeVerPedidosDe(p, puente ? '' : f[2], f[4], prueba, {})) return responder({ ok: false, error: 'no_autorizado' });
+  if (esAnulado(f[I.estado])) return responder({ ok: false, error: 'anulado' });
+
+  // Un pedido del cliente ya revisado: se avisa cual es su revision
+  let revisadoEn = '';
+  for (let k = 1; k < cab.length && !revisadoEn; k++) {
+    if (String(cab[k][15] || '').trim() === id && !esAnulado(cab[k][I.estado])) {
+      revisadoEn = etiquetaGuardada(cab[k][COL_NUMERO - 1], k);
+    }
+  }
+
+  const hLin = ss.getSheetByName('pedidos_lineas');
+  const corridasL = lineasCorridas(hLin.getRange(1, 1, 1, N_COLS_LIN).getValues()[0].map(x => String(x).trim()));
+  if (corridasL) {
+    console.warn('ver_pedido: columnas corridas en pedidos_lineas: ' + corridasL);
+    return responder({ ok: false, error: 'columnas_corridas' });
+  }
+  const lineas = filasConId(hLin, id, N_COLS_LIN)
+    .map(x => lineaGuardada(x[1])).sort((a, b) => a.orden - b.orden)
+    .map(l => ({ orden: l.orden, sku: l.sku, nombre: l.nombre, cantidad: l.cantidad,
+      precio: l.precio, subtotal: l.subtotal, promo: l.mecanismo === 'promocion',
+      // En promocion desc_linea_pct es el tramo: no se muestra como descuento
+      descLinea: l.mecanismo === 'promocion' ? null : l.descuentoLinea }));
+
+  // Tres casos distintos: sin observaciones (lista vacia), con observaciones, o
+  // la hoja no se pudo leer (no esta, sus encabezados no coinciden o Google
+  // fallo). En el tercero obsLeidas es false: la pantalla lo avisa y nunca se
+  // ve igual que un pedido sin observaciones (la 170 dice que dia y quien entrega)
+  let obs = [], obsLeidas = false;
+  try {
+    const hObs = hojaObsPedidos(ss);
+    if (hObs) {
+      obs = leerObservacionesDe(ss, new Set([id]),
+        filasConId(hObs, id, COLS_PED_OBS.length).map(x => x[1]))[id] || [];
+      obsLeidas = true;
+    } else {
+      console.warn('ver_pedido: la hoja ' + HOJA_PED_OBS + ' no esta o sus encabezados no coinciden');
+    }
+  } catch (e) {
+    console.warn('ver_pedido: no se pudieron leer las observaciones: ' + String(e).slice(0, 120));
+  }
+
+  const rc = String(f[I.rolCreador] || '').trim();
+  const delCliente = !rc || rc === 'cliente_estandar';
+  // De quien lo cargo sale solo el nombre: la columna F es su clave de ingreso
+  // y no sale nunca, ni siquiera si el usuario ya no esta
+  const claveF = String(f[5] || '').trim();
+  const u = delCliente || !claveF ? null : buscarUsuario(claveF);
+  const cargadoPor = delCliente ? 'el cliente'
+    : !claveF ? 'sin dato'
+    : u && u.nombre ? u.nombre : 'usuario que ya no está activo';
+  const imp = estadoImpresion(f, I);
+  const fechaImp = imp === 'si' ? f[I.fechaImp] : imp === 'intento' ? f[I.intento] : '';
+  const t = instanteDe(f[1]);
+  return responder({
+    ok: true,
+    id,
+    numero: etiquetaGuardada(f[COL_NUMERO - 1], i),
+    fecha: Number.isFinite(t) ? new Date(t).toISOString() : '',
+    cliente: String(f[2]).trim(),
+    nombre: String(f[3] || ''),
+    cargadoPor,
+    delCliente,
+    revisadoEn,
+    prueba,
+    impreso: imp,
+    fechaImpresion: fechaImp instanceof Date ? fechaImp.toISOString() : '',
+    cambiado: I.cambio >= 0 && f[I.cambio] !== '' && f[I.cambio] !== null && f[I.cambio] !== undefined,
+    lista: String(f[17] || ''),
+    totalBruto: Number(f[8]) || 0,
+    descTotalPct: Number(f[9]) || 0,
+    descExtraPct: I.extra >= 0 ? Number(f[I.extra]) || 0 : 0,
+    totalNeto: Number(f[10]) || 0,
+    obsLibre: String(f[13] || ''),
+    sePuedeCambiar: ROLES_CAMBIO.includes(rol) && problemaDeCambio(f, I, p, cp) === '',
+    lineas,
+    obsLeidas,
+    observaciones: obs.map(o => ({ codigo: o.codigo, texto: o.texto, detalle: o.detalle, efecto: o.efecto,
+      items: o.items.map(it => ({ lado: it.lado, sku: it.sku, nombre: it.nombre, cantidad: it.cantidad })) }))
+  });
+}
+
 // ---------- historial de compras del cliente ----------
 
 // Una fila por cliente: cuenta, actualizado, articulos y el historial de 12
@@ -2524,6 +2998,8 @@ function doPost(e) {
     if (accion === 'mis_pedidos') return accionMisPedidos(body);
     if (accion === 'pedido_para_cambio') return accionPedidoParaCambio(body);
     if (accion === 'cambiar_cuenta') return accionCambiarCuenta(body);
+    if (accion === 'pedidos_de_cliente') return accionPedidosDeCliente(body);
+    if (accion === 'ver_pedido') return accionVerPedido(body);
 
     return responder({ ok: false, error: 'accion_desconocida' });
   } catch (err) {

@@ -1,0 +1,80 @@
+/* Ver un pedido entero y los pedidos de un cliente (js/ver-pedido.js), dentro
+   de la hoja (css/hoja.css). Usa tambien las clases cc-* de cambio-cuenta.css
+   (tarjetas, chips, buscador, avisos). Pensado primero para 360 px; en la
+   computadora la hoja ya es una ventana de 560 px (hoja.css) */
+
+/* Pestañas de la lista: "Mis pedidos" / "Por cliente" (js/cambio-cuenta.js) */
+.vp-pestanas { display: flex; gap: 6px; margin-bottom: 10px; }
+.vp-pestana {
+  flex: 1; min-height: 40px; padding: 0 10px;
+  border: 1px solid #d1d5db; border-radius: 8px; background: #fff;
+  font-size: 14px; font-weight: 600; color: #374151; cursor: pointer;
+}
+.vp-pestana-act { border-color: #111827; background: #111827; color: #fff; }
+
+/* Cabecera del pedido: lo que lo identifica, el total grande */
+.vp-cab { padding: 10px 12px; border-radius: 8px; background: #f3f4f6; font-size: 14px; }
+.vp-cab .cc-ped-fila + .cc-ped-fila { margin-top: 4px; }
+.vp-cab .cc-nota { margin: 6px 0 0; }
+.vp-total { margin: 6px 0 0; font-size: 22px; font-weight: 800; text-align: right; }
+.vp-chip-cli { background: #fce7f3; color: #9d174d; }
+
+/* Observaciones: sin, con (plegadas) o no se pudieron leer (aviso fuerte) */
+.vp-obs-sin { margin: 10px 0; }
+.vp-obs-libre { margin: 8px 0; color: #374151; font-size: 14px; overflow-wrap: anywhere; }
+.vp-obs { margin-top: 10px; border: 1px solid #e5e7eb; border-radius: 8px; }
+.vp-obs summary { min-height: 40px; padding: 10px 12px; box-sizing: border-box; font-size: 14px; font-weight: 700; cursor: pointer; }
+.vp-obs > ul { margin: 0; padding: 0 12px 8px; list-style: none; }
+.vp-obs > ul > li { padding: 8px 0; border-top: 1px solid #f0f0f0; font-size: 14px; overflow-wrap: anywhere; }
+.vp-obs-det { display: block; margin-top: 2px; color: #374151; }
+.vp-obs-items { margin: 4px 0 0; padding-left: 18px; color: #4b5563; font-size: 13px; }
+
+/* Buscador dentro del pedido: queda arriba mientras se recorren las lineas.
+   El que desplaza es .hj-cuerpo, con 12px de margen arriba */
+.vp-buscar {
+  position: sticky; top: -12px; z-index: 1;
+  margin: 12px 0 4px; background: #fff; box-shadow: 0 6px 6px -6px rgba(0, 0, 0, .15);
+}
+
+/* Lineas: dos renglones, sin tabla */
+.vp-lineas { margin: 8px 0 0; padding: 0; list-style: none; }
+.vp-linea {
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 9px 4px; border-bottom: 1px solid #f0f0f0; font-size: 15px;
+}
+.vp-linea[hidden] { display: none; }   /* display:flex le gana a hidden: sin esto el filtro no oculta nada */
+.vp-lin-nom { color: #111827; overflow-wrap: anywhere; }
+.vp-lin-det {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px;
+  color: #4b5563; font-size: 13px;
+}
+.vp-lin-cod { font-family: ui-monospace, Consolas, monospace; color: #6b7280; }
+.vp-marca { padding: 0 6px; border-radius: 8px; background: #fef3c7; color: #92400e; font-size: 11px; font-weight: 700; }
+.vp-lin-sub { margin-left: auto; color: #111827; font-size: 14px; white-space: nowrap; }
+.vp-resaltada { border-radius: 8px; background: #fef9c3; box-shadow: inset 4px 0 0 #ca8a04; }
+
+/* Totales al final */
+.vp-totales {
+  display: grid; grid-template-columns: 1fr auto; gap: 4px 12px;
+  margin: 14px 0 0; padding-top: 10px; border-top: 2px solid #111827; font-size: 14px;
+}
+.vp-totales dt { color: #4b5563; }
+.vp-totales dd { margin: 0; text-align: right; white-space: nowrap; }
+.vp-totales .vp-tot-neto { color: #111827; font-size: 17px; font-weight: 800; }
+
+/* Pedidos de un cliente */
+.vp-cli-elegido {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 10px 12px; border-radius: 8px; background: #f3f4f6; font-size: 15px; overflow-wrap: anywhere;
+}
+.vp-otro {
+  margin-left: auto; min-height: 36px; padding: 0 10px;
+  border: 1px solid #d1d5db; border-radius: 7px; background: #fff; font-size: 13px; cursor: pointer;
+}
+.vp-periodos { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.vp-per {
+  min-height: 40px; padding: 0 12px;
+  border: 1px solid #d1d5db; border-radius: 20px; background: #fff;
+  font-size: 13px; font-weight: 600; color: #374151; cursor: pointer;
+}
+.vp-per-act { border-color: #111827; background: #111827; color: #fff; }

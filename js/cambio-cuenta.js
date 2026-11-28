@@ -2,11 +2,14 @@
  * CAMBIO DE CUENTA DE UN PEDIDO CONFIRMADO: las pantallas
  *
  * "Mis pedidos" (menu de funcionalidades; para admin y oficina, "Pedidos"):
- * los pedidos de los ultimos dias (accion mis_pedidos) en tarjetas, con un
- * buscador. Al tocar uno: elegir el cliente correcto (clientes_nombres.json,
- * nada financiero) y ver la vista previa antes de cambiar. Tambien se abre
- * directo con un pedido: desde la pantalla de exito del carrito (el enlace
- * "Cambiar el cliente") y desde la bandeja (catalogo.html?cambiar=<id>).
+ * dos pestañas, los que cargo el usuario en los ultimos dias (accion
+ * mis_pedidos) y "Por cliente" (todos los pedidos de un cliente, los haya
+ * cargado quien sea). Tocar un pedido abre la vista del pedido entero
+ * (js/ver-pedido.js); desde ahi, "Cambiar el cliente": elegir el cliente
+ * correcto (clientes_nombres.json, nada financiero) y ver la vista previa
+ * antes de cambiar. Tambien se abre directo en el cambio: desde la pantalla de
+ * exito del carrito (el enlace "Cambiar el cliente") y desde la bandeja
+ * (catalogo.html?cambiar=<id>).
  *
  * La vista previa se calcula UNA vez (cambio-cuenta-calculo.js) y lo que se
  * manda es exactamente ese resultado: al confirmar no se recalcula. Si con la
@@ -18,6 +21,7 @@
  */
 import { abrirHoja, esAncha } from './hoja.js';
 import { recalcularLineas, resumenCambio, lineasParaEnviar } from './cambio-cuenta-calculo.js';
+import { abrirVista, pintarPorCliente } from './ver-pedido.js';
 
 const ROLES = ['admin', 'vendedor_estandar', 'oficina'];
 const DIAS_AVISO_FACTURA = 7;       // aviso "si ya se facturo" (no bloquea)
@@ -26,7 +30,7 @@ const MAX_CLIENTES = 30;
 
 const fmt = n => '$' + Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 });
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const sinAcentos = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const sinAcentos = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const fechaCorta = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }); };
 const rol = () => sessionStorage.getItem('authRol') || '';
 const esVendedor = () => rol() === 'vendedor_estandar';
@@ -92,23 +96,72 @@ async function cargarProductos(skus) {
 }
 
 // ---------- la lista de pedidos ----------
-export async function abrirLista() {
+/**
+ * Dos pestañas: "Mis pedidos" (para admin y oficina, "Pedidos"), lo que cargo
+ * el usuario en los ultimos dias (mis_pedidos); y "Por cliente", todos los
+ * pedidos de un cliente, los haya cargado quien sea (js/ver-pedido.js). Tocar
+ * un pedido abre la vista del pedido entero; desde ahi se cambia el cliente.
+ * opc: { pestana: 'mios' | 'cliente', porCliente: { elegido, periodo } }, para
+ * volver a donde estaba. abrirHoja cierra la hoja anterior: ir y volver nunca
+ * apila hojas
+ */
+export async function abrirLista(opc = {}) {
   if (!ROLES.includes(rol())) return;
   const h = abrirHoja({ titulo: esVendedor() ? 'Mis pedidos' : 'Pedidos' });
-  h.cuerpo.innerHTML = '<p class="cc-cargando">Buscando los pedidos…</p>';
+  h.cuerpo.innerHTML = `
+    <div class="vp-pestanas" role="tablist">
+      <button type="button" class="vp-pestana" role="tab" data-p="mios">${esVendedor() ? 'Mis pedidos' : 'Pedidos'}</button>
+      <button type="button" class="vp-pestana" role="tab" data-p="cliente">Por cliente</button>
+    </div>
+    <div class="cc-panel"></div>`;
+  const panel = h.cuerpo.querySelector('.cc-panel');
+  let vuelta = 0;          // la pestaña vigente: lo que llega tarde para otra no se pinta
+  let porCliente = null;   // la de "Por cliente", para conservar cliente y periodo al ir y volver
+  const mostrar = p => {
+    const yo = ++vuelta;
+    h.cuerpo.querySelectorAll('.vp-pestana').forEach(b => {
+      const act = b.dataset.p === p;
+      b.classList.toggle('vp-pestana-act', act);
+      b.setAttribute('aria-selected', String(act));
+    });
+    if (p === 'cliente') {
+      porCliente = pintarPorCliente(panel, {
+        clientes: clientesQuePuedeVer,
+        buscar,
+        inicial: porCliente ? porCliente.estado() : opc.porCliente,
+        alAbrir: (id, estado) => verPedido(h, id, () => abrirLista({ pestana: 'cliente', porCliente: estado }))
+      });
+    } else {
+      pintarMios(h, panel, () => yo === vuelta);
+    }
+  };
+  // Un solo escuchador: las pestañas no se vuelven a pintar
+  h.cuerpo.querySelector('.vp-pestanas').addEventListener('click', e => {
+    const b = e.target.closest('.vp-pestana');
+    if (b && !b.classList.contains('vp-pestana-act')) mostrar(b.dataset.p);
+  });
+  mostrar(opc.pestana === 'cliente' ? 'cliente' : 'mios');
+}
+
+/** "Mis pedidos": lo que cargo el usuario (mis_pedidos), con su buscador. sigue(): si la pestaña sigue vigente */
+async function pintarMios(h, panel, sigue) {
+  panel.innerHTML = '<p class="cc-cargando">Buscando los pedidos…</p>';
   let d;
   try { d = await llamar({ accion: 'mis_pedidos' }); } catch (e) { d = { ok: false, error: 'sin_conexion' }; }
+  if (!sigue() || !panel.isConnected) return;
   if (!d?.ok) {
-    h.cuerpo.innerHTML = `<p class="cc-error">${d?.error === 'sin_conexion'
+    panel.innerHTML = `<p class="cc-error">${d?.error === 'sin_conexion'
       ? 'No hay conexión. Probá de nuevo en un rato.' : esc(textoError(d?.error))}</p>`;
     return;
   }
   const pedidos = d.pedidos || [];
-  h.cuerpo.innerHTML = `
+  const dias = Number(d.dias) || 14;
+  panel.innerHTML = `
     <input type="search" class="cc-buscar" placeholder="Buscar por número, cuenta o nombre" aria-label="Buscar pedido">
-    <p class="cc-nota">Pedidos de los últimos ${Number(d.dias) || 14} días. Tocá uno para cambiarle el cliente.</p>
+    <p class="cc-nota">${esVendedor() ? `Pedidos que cargaste en los últimos ${dias} días` : `Pedidos de los últimos ${dias} días`}.
+      Tocá uno para verlo entero; desde ahí se cambia el cliente.</p>
     <div class="cc-lista"></div>`;
-  const cont = h.cuerpo.querySelector('.cc-lista');
+  const cont = panel.querySelector('.cc-lista');
   const pintar = q => {
     const t = sinAcentos(q);
     const vis = t ? pedidos.filter(p => sinAcentos(`${p.numero} ${p.cliente} ${p.nombre}`).includes(t)) : pedidos;
@@ -122,18 +175,41 @@ export async function abrirLista() {
       </button>`).join('') : `<p class="cc-nota">${t ? 'Ningún pedido coincide.' : 'No hay pedidos en estos días.'}</p>`;
   };
   pintar('');
-  const inp = h.cuerpo.querySelector('.cc-buscar');
+  const inp = panel.querySelector('.cc-buscar');
   inp.addEventListener('input', () => pintar(inp.value));
   cont.addEventListener('click', e => {
     const b = e.target.closest('.cc-pedido');
-    if (b) abrirPedido(b.dataset.id, { hoja: h, alVolver: abrirLista });
+    if (b) verPedido(h, b.dataset.id, () => abrirLista({ pestana: 'mios' }));
   });
   if (esAncha()) inp.focus();
 }
 
+/**
+ * El pedido entero en la misma hoja (js/ver-pedido.js). "Cambiar el cliente"
+ * lleva al flujo de siempre (abrirPedido); su "Volver" y el "Ver el pedido
+ * actualizado" del final regresan a la vista del pedido. El "Volver" de la
+ * vista regresa a la lista
+ */
+function verPedido(h, id, volver) {
+  abrirVista(id, { hoja: h, alVolver: volver,
+    alCambiar: pid => abrirPedido(pid, { hoja: h, alVolver: () => verPedido(h, pid, volver) }) });
+}
+
+/**
+ * Clientes para "Por cliente": al vendedor, solo los suyos segun
+ * clientes_nombres.json (comodidad: el servidor controla el permiso igual, con
+ * finanzas); admin y oficina, todos. Sin codigo de vendedor, ninguno
+ */
+async function clientesQuePuedeVer() {
+  const lista = await clientes();
+  if (!esVendedor()) return lista;
+  const cod = sessionStorage.getItem('authCodigo') || '';
+  return cod ? lista.filter(c => c.vendedor === cod) : [];
+}
+
 // ---------- un pedido: elegir el cliente ----------
 /**
- * opc: { hoja (para seguir en la misma), alVolver (vuelve a la lista),
+ * opc: { hoja (para seguir en la misma), alVolver (vuelve a la vista del pedido),
  * desdeBandeja (al terminar ofrece volver a la bandeja) }
  */
 export async function abrirPedido(id, opc = {}) {
@@ -324,7 +400,7 @@ function listo(h, ped, cli, d, opc) {
     </div>`;
   botonesPie(h, [
     opc.desdeBandeja && ['Volver a la bandeja', 'hj-btn', () => { window.location.href = 'imprimir.html'; }],
-    opc.alVolver && ['Volver a los pedidos', 'hj-btn', () => opc.alVolver()],
+    opc.alVolver && ['Ver el pedido actualizado', 'hj-btn', () => opc.alVolver()],
     ['Listo', 'hj-btn-prim', () => h.cerrar()]
   ]);
   document.dispatchEvent(new CustomEvent('pedido:cuenta-cambiada', { detail: { id: ped.id, cuenta: cli.cuenta } }));
