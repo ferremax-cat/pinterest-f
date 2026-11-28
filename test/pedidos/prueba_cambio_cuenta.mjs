@@ -6,7 +6,9 @@
 // servidor (apps-script/Codigo.gs, validarLineasCambio y totalesCambio)
 // acepta lo que se manda y llega al mismo total. promociones.js sin la cuenta
 // nueva sigue como antes. Las pantallas (js/cambio-cuenta.js): Mis pedidos,
-// elegir el cliente (y el de otro vendedor), la vista previa (arriba lo que
+// tocar un pedido abre la vista del pedido entero (js/ver-pedido.js) y ir y
+// volver no apila hojas, elegir el cliente (y el de otro vendedor), "Ver el
+// pedido actualizado" con el cliente corregido, la vista previa (arriba lo que
 // decide, lineas plegadas, "Los precios no cambian", avisos de impreso y de
 // factura), que se manda exactamente lo que se mostro, que se cierra si se
 // actualizan los precios, los errores y la apertura desde la bandeja
@@ -17,7 +19,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import vm from 'vm';
 import { JSDOM, RAIZ, prepararModulos } from './preparar.mjs';
-const MODULOS = ['promociones.js', 'aviso-pedido.js', 'cambio-cuenta-calculo.js', 'cambio-cuenta.js', 'hoja.js'];
+const MODULOS = ['promociones.js', 'aviso-pedido.js', 'cambio-cuenta-calculo.js', 'cambio-cuenta.js', 'hoja.js', 'ver-pedido.js'];
 const importar = prepararModulos(MODULOS);
 
 let ok = 0, fallas = 0;
@@ -173,6 +175,8 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const escribir = (el, v) => { el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); };
 const boton = t => $$('.hj-pie button').find(b => b.textContent === t);
+// Espera hasta que aparezca (con tope, sin depender de cuantos ticks hagan falta); si no aparece, null
+const esperar = async (fn, tope = 200) => { for (let i = 0; i < tope; i++) { const x = fn(); if (x) return x; await new Promise(r => setTimeout(r, 0)); } return null; };
 sessionStorage.setItem('authRol', 'vendedor_estandar');
 sessionStorage.setItem('authCodigo', 'V1');
 sessionStorage.setItem('authToken', 'tok');
@@ -187,13 +191,28 @@ const MIS = [
 const PED = { ok: true, id: 'ped-1', numero: 'APP-50', cliente: '7', nombre: 'FERRETERIA SIETE', fecha: new Date().toISOString(),
   dias: 2, lista: 'D', descTotalPct: 0, descExtraPct: 0, totalNeto: 3000, impreso: 'si', fechaImpresion: '', lineas: PEDIDO };
 let pedResp = PED;
+// Lo que devuelve ver_pedido (la vista del pedido entero), con el id que se pidio. Despues de un
+// cambiar_cuenta que salio bien, el servidor falso devuelve la cuenta y el nombre nuevos, marcado
+const VER = { ok: true, id: 'ped-1', numero: 'APP-50', fecha: new Date().toISOString(), cliente: '7', nombre: 'FERRETERIA SIETE',
+  cargadoPor: 'Vendedor Uno', delCliente: false, revisadoEn: '', prueba: false, impreso: 'si', fechaImpresion: '', cambiado: false,
+  lista: 'D', totalBruto: 3000, descTotalPct: 0, descExtraPct: 0, totalNeto: 3000, obsLibre: '', sePuedeCambiar: true,
+  lineas: [{ orden: 1, sku: 'A', nombre: 'Art A', cantidad: 2, precio: 100, subtotal: 200, promo: false, descLinea: null }],
+  obsLeidas: true, observaciones: [] };
+let cambioHecho = null;
 const llamadas = [];
 let respCambio = null;
 w.Api = { llamar: async b => {
   llamadas.push(JSON.parse(JSON.stringify(b)));
   if (b.accion === 'mis_pedidos') return { ok: true, pedidos: MIS, dias: 14 };
+  if (b.accion === 'ver_pedido') {
+    const v = { ...JSON.parse(JSON.stringify(VER)), id: b.id };
+    return cambioHecho && cambioHecho.id === b.id ? { ...v, cliente: cambioHecho.cliente, nombre: cambioHecho.nombre, cambiado: true } : v;
+  }
   if (b.accion === 'pedido_para_cambio') return JSON.parse(JSON.stringify(pedResp));
-  if (b.accion === 'cambiar_cuenta') return respCambio;
+  if (b.accion === 'cambiar_cuenta') {
+    if (respCambio?.ok) cambioHecho = { id: b.id, cliente: respCambio.cuenta, nombre: respCambio.nombre };
+    return respCambio;
+  }
   return { ok: false, error: 'accion_desconocida' };
 } };
 const CC = await importar('cambio-cuenta.js');
@@ -213,6 +232,28 @@ ver('lista: el buscador filtra por nombre', $$('.cc-pedido').length === 1 && $('
 escribir($('.cc-buscar'), 'app-50');
 ver('lista: y por numero', $$('.cc-pedido').length === 1 && $('.cc-pedido').dataset.id === 'ped-1');
 $('.cc-pedido').click(); await tick();
+ver('lista: tocar un pedido abre la vista del pedido entero (ver_pedido)', ultima('ver_pedido')?.id === 'ped-1' &&
+  ultima('ver_pedido')?.token === 'tok' && $('.hj-titulo')?.textContent === 'Pedido N° APP-50' && !!$('.vp-cab'));
+ver('vista: Volver y Cambiar el cliente', !!boton('Volver') && !!boton('Cambiar el cliente'));
+// Ir y volver cinco veces: abrirHoja cierra la anterior, queda una sola hoja. Cada paso espera a que
+// aparezca lo que va a tocar, con tope: si no aparece, falla diciendo en que vuelta se quedo
+let vueltas = 0;
+for (let k = 1; k <= 5; k++) {
+  const volver = await esperar(() => boton('Volver'));
+  if (!volver) { ver(`ir y volver: en la vuelta ${k} no aparecio "Volver"`, false); break; }
+  volver.click();
+  const tarjeta = await esperar(() => $('.cc-pedido'));
+  if (!tarjeta) { ver(`ir y volver: en la vuelta ${k} no aparecio la lista de pedidos`, false); break; }
+  tarjeta.click();
+  if (!await esperar(() => $('.vp-cab'))) { ver(`ir y volver: en la vuelta ${k} no se abrio la vista del pedido`, false); break; }
+  vueltas = k;
+}
+ver('ir y volver cinco veces: queda una sola hoja', vueltas === 5 && $$('.hj-fondo').length === 1,
+  `${vueltas} vueltas, ${$$('.hj-fondo').length} hojas`);
+ver('ir y volver cinco veces: termina en la vista del pedido', $('.hj-titulo')?.textContent === 'Pedido N° APP-50');
+const cambiarBtn = await esperar(() => boton('Cambiar el cliente'));
+ver('vista: "Cambiar el cliente" disponible', !!cambiarBtn);
+cambiarBtn?.click(); await tick();
 ver('pedido: pide pedido_para_cambio con el id y el token', ultima('pedido_para_cambio')?.id === 'ped-1' && ultima('pedido_para_cambio')?.token === 'tok');
 ver('pedido: cabecera con el cliente actual', ($('.cc-pedido-cab')?.textContent || '').includes('7 · FERRETERIA SIETE'));
 
@@ -277,9 +318,17 @@ ver('reintento: manda lo mismo', JSON.stringify(env2.lineas) === JSON.stringify(
 const listoTxt = $('.cc-listo')?.textContent.replace(/\s+/g, ' ') || '';
 ver('listo: numero, cliente nuevo, total y aviso de reimprimir', listoTxt.includes('N° APP-50') && listoTxt.includes('8 · CORRALON OCHO') &&
   listoTxt.includes('$2.500') && listoTxt.includes('hay que reimprimirlo'), listoTxt);
-ver('listo: volver a los pedidos (vino de la lista), sin "volver a la bandeja"', !!boton('Volver a los pedidos') && !boton('Volver a la bandeja'));
+ver('listo: "Ver el pedido actualizado" (vino de la vista), sin "volver a la bandeja"', !!boton('Ver el pedido actualizado') &&
+  !boton('Volver a la bandeja'));
 catalogo.A = { D: 100, E: 110 };
-boton('Listo').click();
+boton('Ver el pedido actualizado')?.click();
+const vistaNueva = await esperar(() => $('.vp-cab'));
+const cabNueva = (vistaNueva?.textContent || '').replace(/\s+/g, ' ');
+ver('listo: el boton abre la vista de ese pedido, en la misma hoja', ultima('ver_pedido')?.id === 'ped-1' &&
+  $('.hj-titulo')?.textContent === 'Pedido N° APP-50' && $$('.hj-fondo').length === 1);
+ver('listo: la vista muestra el cliente corregido, con la marca "Cliente cambiado"', cabNueva.includes('8 · CORRALON OCHO') &&
+  !cabNueva.includes('FERRETERIA SIETE') && cabNueva.includes('Cliente cambiado'), cabNueva);
+$('.hj-volver').click();
 
 // Sin diferencias: se ve de entrada
 pedResp = { ...PED, id: 'ped-3', lista: 'D', impreso: 'no', totalNeto: 200, lineas: [g(1, 'A', 2, 'lista_cliente', 'D', 100, 100)] };
