@@ -171,6 +171,13 @@ const ctx = {
       if (formato === 'u') return String(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
         .indexOf(new Intl.DateTimeFormat('en-US', { timeZone: zona, weekday: 'short' }).format(d)) + 1);
       if (formato === 'd') return String(Number(new Intl.DateTimeFormat('en-US', { timeZone: zona, day: 'numeric' }).format(d)));
+      // Como Java: 'Z' el desplazamiento de la zona en ese instante ("-0300")
+      if (formato === 'Z') {
+        const nom = new Intl.DateTimeFormat('en-US', { timeZone: zona, timeZoneName: 'longOffset' }).formatToParts(d)
+          .find(x => x.type === 'timeZoneName').value;
+        const m = /([+-])(\d{2}):(\d{2})/.exec(nom);
+        return m ? m[1] + m[2] + m[3] : '+0000';
+      }
       throw new Error('formato no simulado: ' + formato);
     }
   },
@@ -1093,7 +1100,7 @@ if (!SOLO_CASO_REAL) {
   ver('P6 semaforo: la promocion queda fuera del descuento sobre el total (655 en verde)', fc[C('verde')] === 655 &&
     fc[C('total_neto')] === 655, `${fc[C('verde')]} ${fc[C('total_neto')]}`);
   const regPP = hojas.registro_guardados.slice(1).find(f => f[1] === pp.id);
-  ver('P7 version del servidor: v46-ver-pedidos', regPP?.[8] === 'v46-ver-pedidos', regPP?.[8]);
+  ver('P7 version del servidor: v47-filtro-fechas', regPP?.[8] === 'v47-filtro-fechas', regPP?.[8]);
 
   const bp = ctx.accionPedidosParaImprimir({ token: 'ofi', modo: 'pendientes' });
   const lp = (bp.pedidos.find(x => x.id === pp.id) || {}).lineas || [];
@@ -1715,7 +1722,7 @@ if (!SOLO_CASO_REAL) {
     cb[CB('nombre_nueva')] === 'Cliente 200' && cb[CB('lista_anterior')] === 'D' && cb[CB('lista_nueva')] === 'E' &&
     cb[CB('quien')] === 'V1' && cb[CB('rol')] === 'vendedor_estandar' && cb[CB('estaba_impreso')] === 'NO' &&
     cb[CB('total_anterior')] === 800 && cb[CB('total_nuevo')] === 1010 && cb[CB('lineas_cambiadas')] === 2 &&
-    cb[CB('version')] === 'v46-ver-pedidos' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
+    cb[CB('version')] === 'v47-filtro-fechas' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
   let det = [];
   try { det = JSON.parse(cb[CB('detalle_lineas')]); } catch (e) {}
   ver('C4 cambios_cuenta: detalle de las lineas que cambiaron (antes -> despues)', det.length === 2 &&
@@ -2165,6 +2172,156 @@ if (!SOLO_CASO_REAL) {
   }
   }
   console.log(`Casos de ver pedidos: ${ok + fallas - antesV}`);
+}
+
+// ---------- filtro de fechas por instante (v47) ----------
+{
+  const antesF = ok + fallas;
+  const fdReal = ctx.Utilities.formatDate, logF = ctx.console.log;
+  try {
+  if (typeof ctx.medianocheAR !== 'function' || typeof ctx.inicioDelDia !== 'function' ||
+      typeof ctx.comprobarFiltroFechas !== 'function') {
+    ver('v47: el servidor tiene medianocheAR, inicioDelDia y comprobarFiltroFechas', false);
+  } else {
+  const ZONA = 'America/Argentina/Buenos_Aires', DIA = 86400000;
+  const enCtx = ms => vm.runInContext(`new Date(${ms})`, ctx);
+  const hoyAR = new Intl.DateTimeFormat('en-CA', { timeZone: ZONA }).format(new Date());
+  const isoMenos = k => { const [y, m, d] = hoyAR.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d - k)).toISOString().slice(0, 10); };
+  // El inicio del dia calculado aca, sin el codigo del servidor: el primer minuto cuyo dia, en esa zona, es iso
+  const primerMinuto = (iso, zona) => {
+    const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: zona });
+    const base = Date.parse(iso + 'T00:00:00Z');
+    for (let t = base - 16 * 3600000; t <= base + 16 * 3600000; t += 60000) if (fmt.format(new Date(t)) === iso) return t;
+    return NaN;
+  };
+  const M = k => primerMinuto(isoMenos(k), ZONA);
+  const rangos = ['semana', 'semana_pasada', 'mes', '3meses'].map(p => [p, ctx.rangoPeriodo(p)]);
+  const K = new Set([0, -1, 14, 15]);
+  rangos.forEach(([, r]) => { K.add(r[0] - 1); K.add(r[1]); });
+
+  // FF1. Tabla de bordes: el corte por instante da lo mismo que diasDesde
+  const casos = [];
+  K.forEach(k => {
+    const m = M(k);
+    [[0, 'medianoche'], [-1, 'menos 1 ms'], [-60000, '23:59 del dia anterior'], [DIA - 60000, '23:59 del mismo dia'],
+     [-DIA, 'un dia antes']].forEach(([d, q]) => casos.push([`M(${k}) ${q}`, enCtx(m + d)]));
+  });
+  casos.push(['ahora', enCtx(Date.now())], ['texto a mano ilegible', 'a mano'], ['celda vacia', ''],
+    ['Date invalido', enCtx(NaN)], ['texto legible', '2026-11-20'], ['texto con el dia limite', isoMenos(14)],
+    ['futura (mañana a la 1)', enCtx(M(-1) + 3600000)]);
+  ver('FF1 medianocheAR(k) es el inicio del dia de Argentina calculado aparte',
+    [...K].every(k => ctx.medianocheAR(k) === M(k)), [...K].map(k => k + ': ' + ctx.medianocheAR(k) + '/' + M(k)).join(', '));
+  [14, 15].forEach(n => {
+    const desde = ctx.medianocheAR(n), mal = [];
+    let dentro = 0;
+    casos.forEach(([q, v]) => {
+      const viejo = ctx.diasDesde(v) <= n;
+      const t = ctx.instanteDe(v);
+      const nuevo = Number.isFinite(t) && t >= desde;
+      if (viejo) dentro++;
+      if (viejo !== nuevo) mal.push(q);
+    });
+    ver(`FF1 hasta ${n} dias: igual que diasDesde en las ${casos.length} fechas de borde`, mal.length === 0, mal.join(' | '));
+    ver(`FF1 hasta ${n} dias: hay fechas de los dos lados del limite`, dentro > 0 && dentro < casos.length, String(dentro));
+  });
+  rangos.forEach(([p, r]) => {
+    const hoy = fdReal(new Date(), ZONA, 'yyyy-MM-dd');
+    const desde = ctx.medianocheAR(r[1], hoy), hasta = ctx.medianocheAR(r[0] - 1, hoy), mal = [];
+    let dentro = 0;
+    casos.forEach(([q, v]) => {
+      const t = ctx.instanteDe(v), d = ctx.diasDesde(v);
+      const viejo = Number.isFinite(t) && d >= r[0] && d <= r[1];
+      const nuevo = Number.isFinite(t) && t >= desde && t < hasta;
+      if (viejo) dentro++;
+      if (viejo !== nuevo) mal.push(q);
+    });
+    ver(`FF1 periodo ${p} [${r}]: igual que diasDesde en las fechas de borde`, mal.length === 0, mal.join(' | '));
+    ver(`FF1 periodo ${p}: hay fechas de los dos lados`, dentro > 0 && dentro < casos.length, String(dentro));
+  });
+
+  // FF1b. El desplazamiento se pregunta, no se supone: dias con cambio de hora
+  [['America/Argentina/Buenos_Aires', '2009-01-10', 'en pleno horario de verano, -02:00'],
+   ['America/Argentina/Buenos_Aires', '2008-10-19', 'el reloj se adelanto a la medianoche'],
+   ['America/Argentina/Buenos_Aires', '2009-03-15', 'el reloj se atraso a la medianoche'],
+   ['America/Sao_Paulo', '2018-11-04', 'se adelanto a la medianoche'],
+   ['America/Sao_Paulo', '2019-02-17', 'se atraso a la medianoche'],
+   ['America/New_York', '2026-03-08', 'se adelanta a las 2'],
+   ['America/New_York', '2026-11-01', 'se atrasa a las 2']].forEach(([z, iso, q]) => {
+    const e = primerMinuto(iso, z), g = ctx.inicioDelDia(iso, z);
+    ver(`FF1b inicioDelDia ${z} ${iso} (${q})`, g === e, new Date(g).toISOString() + ' contra ' + new Date(e).toISOString());
+  });
+  ver('FF1b la tabla distingue: con -03:00 fijo, el 10/01/2009 habria empezado una hora tarde',
+    primerMinuto('2009-01-10', ZONA) === Date.parse('2009-01-10T02:00:00Z'));
+
+  // FF1c. Un desplazamiento que no se puede leer corta con error: no se supone
+  ctx.Utilities.formatDate = (d, z, f) => (f === 'Z' ? 'GMT' : fdReal(d, z, f));
+  let err = '';
+  try { ctx.medianocheAR(0); } catch (e) { err = String((e && e.message) || e); }
+  ctx.Utilities.formatDate = fdReal;
+  ver('FF1c desplazamiento ilegible: error zona_ilegible', err.includes('zona_ilegible'), err);
+
+  // FF2. De punta a punta: mis_pedidos y pedidos_de_cliente devuelven lo mismo que con el filtro viejo
+  const COLS_V45 = ['cuenta_anterior', 'nombre_anterior', 'impresion_anterior', 'cambio_cuenta', 'cambio_cuenta_por'];
+  // Una cabecera con una fila por fecha: copias de un pedido real de V1 al cliente 100, con otro id y otra fecha
+  const armar = valores => {
+    reiniciar();
+    hojas.pedidos_cabecera[0] = ENC_CAB.concat(COLS_V45);
+    const base = pedido(1); guardar(base);
+    const modelo = cabDe(base.id)[0].slice();
+    hojas.pedidos_cabecera.length = 1;
+    valores.forEach((v, k) => { const f = modelo.slice(); f[0] = 'ff-' + k; f[1] = v; hojas.pedidos_cabecera.push(f); });
+  };
+  const idsDe = r => (r.pedidos || []).map(x => x.id).sort();
+  const esperados = cumple => casos.map((c, k) => (cumple(c[1]) ? 'ff-' + k : null)).filter(Boolean).sort();
+  armar(casos.map(c => c[1]));
+  const espMis = esperados(v => ctx.diasDesde(v) <= 14);
+  ['ofi', 'vend'].forEach(t => {
+    const r = ctx.accionMisPedidos({ token: t });
+    ver(`FF2 mis_pedidos (${t}): los mismos pedidos que con diasDesde`,
+      r.ok && JSON.stringify(idsDe(r)) === JSON.stringify(espMis), JSON.stringify(idsDe(r)) + ' contra ' + JSON.stringify(espMis));
+  });
+  rangos.forEach(([p, rg]) => {
+    const r = ctx.accionPedidosDeCliente({ token: 'ofi', cuenta: '100', periodo: p });
+    const esp = esperados(v => Number.isFinite(ctx.instanteDe(v)) && ctx.diasDesde(v) >= rg[0] && ctx.diasDesde(v) <= rg[1]);
+    ver(`FF2 pedidos_de_cliente ${p}: los mismos pedidos que con diasDesde`,
+      r.ok && JSON.stringify(idsDe(r)) === JSON.stringify(esp), JSON.stringify(idsDe(r)) + ' contra ' + JSON.stringify(esp));
+  });
+
+  // FF4. comprobarFiltroFechas (para el editor): con esta cabecera, todo coincide, y solo lee
+  const sal = [], escr = registro.length;
+  ctx.console.log = (...a) => sal.push(a.join(' '));
+  try { ctx.comprobarFiltroFechas(); } finally { ctx.console.log = logF; }
+  ver('FF4 comprobarFiltroFechas: seis comparaciones ok y "Todo coincide"',
+    sal.filter(l => l.startsWith('ok')).length === 6 && !sal.some(l => l.startsWith('DISTINTO')) &&
+    /Todo coincide/.test(sal[sal.length - 1] || ''), JSON.stringify(sal));
+  ver('FF4 comprobarFiltroFechas solo lee', registro.length === escr);
+
+  // FF3. Costo: formatDate se llama una cantidad fija de veces, no una por fila
+  let nFD = 0;
+  const llamadasFD = n => {
+    ctx.Utilities.formatDate = fdReal;
+    armar(Array.from({ length: n }, (_, k) => enCtx(Date.now() - (k % 10) * DIA)));
+    ctx.Utilities.formatDate = (...a) => { nFD++; return fdReal(...a); };
+    nFD = 0; ctx.accionMisPedidos({ token: 'ofi' });
+    const a = nFD;
+    nFD = 0; ctx.accionPedidosDeCliente({ token: 'ofi', cuenta: '100', periodo: '3meses' });
+    return [a, nFD];
+  };
+  const chico = llamadasFD(20), grande = llamadasFD(400);
+  ctx.Utilities.formatDate = fdReal;
+  ver('FF3 mis_pedidos: las mismas llamadas a formatDate con 20 y con 400 filas, como mucho 4',
+    chico[0] === grande[0] && grande[0] <= 4, chico[0] + ' y ' + grande[0]);
+  ver('FF3 pedidos_de_cliente: las mismas con 20 y con 400 filas, como mucho 8',
+    chico[1] === grande[1] && grande[1] <= 8, chico[1] + ' y ' + grande[1]);
+  }
+  } catch (e) {
+    ver('filtro de fechas: la seccion se corto con un error de JavaScript: ' + String((e && e.message) || e).slice(0, 160), false);
+  } finally {
+    ctx.Utilities.formatDate = fdReal;
+    ctx.console.log = logF;
+  }
+  console.log(`Casos del filtro de fechas: ${ok + fallas - antesF}`);
 }
 
 console.log(`\n${ok}/${ok + fallas} pruebas bien`);

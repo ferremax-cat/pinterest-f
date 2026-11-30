@@ -866,7 +866,7 @@ function calcularSemaforo(lineas, cupo, totalNeto) {
 
 // "El servicio Hojas de calculo fallo al acceder al documento" y parecidos:
 // se reintenta dentro del mismo bloqueo, con pausas cortas (3 intentos)
-const VERSION_API = 'v46-ver-pedidos';
+const VERSION_API = 'v47-filtro-fechas';
 // Registro de cada guardado (solo se agregan filas). Si la hoja no existe se
 // omite: se crea una vez desde el editor con crearRegistroGuardados()
 const HOJA_REGISTRO = 'registro_guardados';
@@ -1789,6 +1789,52 @@ function diasDesde(fecha) {
   return Math.round((Date.UTC(h[0], h[1] - 1, h[2]) - Date.UTC(a[0], a[1] - 1, a[2])) / 86400000);
 }
 
+/**
+ * Desplazamiento de la zona respecto de UTC en ese instante, en milisegundos
+ * (Argentina hoy: -10800000). Se le pregunta a Utilities.formatDate con el
+ * patron 'Z' ("-0300"): no se supone, asi un cambio de hora (horario de
+ * verano) se toma solo. Si la respuesta no se puede leer, error: un filtro
+ * corrido una hora sacaria pedidos sin que nadie se entere
+ */
+function desplazamientoMs(ms, zona) {
+  const z = String(Utilities.formatDate(new Date(ms), zona, 'Z')).trim();
+  const m = /^([+-])(\d{2}):?(\d{2})$/.exec(z);
+  if (!m) throw new Error('zona_ilegible: ' + z);
+  return (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) * 60000;
+}
+
+/**
+ * Primer instante del dia iso ('yyyy-MM-dd') en la zona, en ms: su medianoche,
+ * o el primer momento que existe si esa noche se adelanto el reloj. Primero con
+ * el desplazamiento del mediodia de ese dia y despues con el del instante que
+ * resulta: si esa noche cambio la hora, la segunda vuelta lo corrige. Dos
+ * llamadas a formatDate
+ */
+function inicioDelDia(iso, zona) {
+  const p = String(iso).split('-').map(Number);
+  const base = Date.UTC(p[0], p[1] - 1, p[2]);
+  const t = base - desplazamientoMs(base + 12 * 3600000, zona);
+  return base - desplazamientoMs(t, zona);
+}
+
+/**
+ * Inicio del dia de hoy menos k dias en Argentina (k negativo: dias que
+ * vienen), en ms. hoy (opcional): el 'yyyy-MM-dd' de Argentina ya calculado,
+ * para usar el mismo en dos limites. En un bucle, comparar instantes da
+ * exactamente lo mismo que diasDesde fila por fila, sin llamar a formatDate en
+ * cada fila (costaba unos 1,7 ms por fila):
+ *   diasDesde(f) <= n  <=>  instanteDe(f) >= medianocheAR(n)
+ *   diasDesde(f) >= a  <=>  instanteDe(f) <  medianocheAR(a - 1)
+ * Una fecha ilegible (NaN en instanteDe, Infinity en diasDesde) queda afuera en
+ * las dos (toda comparacion con NaN da false); igual se descarta antes, con
+ * Number.isFinite, para que se lea
+ */
+function medianocheAR(k, hoy) {
+  const zona = 'America/Argentina/Buenos_Aires';
+  const h = String(hoy || Utilities.formatDate(new Date(), zona, 'yyyy-MM-dd')).split('-').map(Number);
+  return inicioDelDia(new Date(Date.UTC(h[0], h[1] - 1, h[2] - k)).toISOString().slice(0, 10), zona);
+}
+
 /** La hoja cambios_cuenta, si tiene las columnas en orden; si no, null */
 function hojaCambios(ss) {
   const h = ss.getSheetByName(HOJA_CAMBIOS);
@@ -1852,6 +1898,8 @@ function accionMisPedidos(body) {
   const cp = cuentaPrueba();
   const esAdmin = rol === 'admin';
   const pedidos = [];
+  // Desde que instante entra: lo mismo que diasDesde <= DIAS_MIS_PEDIDOS, calculado una vez
+  const desde = medianocheAR(DIAS_MIS_PEDIDOS);
   for (let i = 1; i < cab.length; i++) {
     const f = cab[i];
     const id = String(f[0] || '').trim();
@@ -1859,8 +1907,8 @@ function accionMisPedidos(body) {
     const rc = String(f[I.rolCreador] || '').trim();
     if (!rc || rc === 'cliente_estandar') continue;
     if (filtroVen && String(f[4] || '').trim() !== filtroVen) continue;
-    const dias = diasDesde(f[1]);
-    if (dias > DIAS_MIS_PEDIDOS) continue;
+    const t = instanteDe(f[1]);
+    if (!Number.isFinite(t) || t < desde) continue;
     const prueba = esPedidoPrueba(f[COL_NUMERO - 1], f[2], cp);
     if (prueba && !esAdmin) continue;
     pedidos.push({
@@ -2384,6 +2432,46 @@ function comprobarEncabezados() {
 }
 
 /**
+ * Para correr desde el editor ANTES de publicar v47: compara, con la cabecera
+ * real y el formatDate real, el filtro de fechas viejo (diasDesde fila por
+ * fila) con el nuevo (un corte por instante): hasta 14 dias (Mis pedidos), hasta
+ * 15 (el aviso) y los cuatro periodos de "Por cliente". Solo lee la cabecera:
+ * no escribe, no usa la cache ni las propiedades. Tarda unos 20 segundos o
+ * mas: corre el filtro viejo (diasDesde fila por fila, unos 2,8 s por pasada
+ * con 1.653 filas) seis veces. No esta colgada
+ */
+function comprobarFiltroFechas() {
+  const zona = 'America/Argentina/Buenos_Aires';
+  const ahora = new Date();
+  const hoy = Utilities.formatDate(ahora, zona, 'yyyy-MM-dd');
+  console.log('Zona ' + zona + ': desplazamiento ' + Utilities.formatDate(ahora, zona, 'Z') + ', hoy empieza ' +
+    new Date(medianocheAR(0, hoy)).toISOString() + ', hace 14 dias ' + new Date(medianocheAR(14, hoy)).toISOString());
+  const cab = SpreadsheetApp.openById(PLANILLA_ID).getSheetByName('pedidos_cabecera').getDataRange().getValues();
+  const fechas = cab.slice(1).map(f => f[1]);
+  let distintas = 0;
+  const comparar = (nombre, viejo, nuevo) => {
+    let n = 0, d = 0;
+    fechas.forEach(v => {
+      const a = viejo(v), t = instanteDe(v), b = Number.isFinite(t) && nuevo(t);
+      if (a) n++;
+      if (a !== b) d++;
+    });
+    distintas += d;
+    console.log((d ? 'DISTINTO ' : 'ok       ') + nombre + ': ' + n + ' filas con el filtro viejo, ' + d + ' diferencias');
+  };
+  [14, 15].forEach(n => {
+    const desde = medianocheAR(n, hoy);
+    comparar('hasta ' + n + ' dias', v => diasDesde(v) <= n, t => t >= desde);
+  });
+  PERIODOS_CLIENTE.forEach(p => {
+    const r = rangoPeriodo(p), desde = medianocheAR(r[1], hoy), hasta = medianocheAR(r[0] - 1, hoy);
+    comparar('periodo ' + p, v => { const d = diasDesde(v); return d >= r[0] && d <= r[1]; }, t => t >= desde && t < hasta);
+  });
+  console.log(distintas ? 'HAY ' + distintas + ' DIFERENCIAS: no publicar v47'
+                        : 'Todo coincide: el filtro nuevo da lo mismo que el viejo con la planilla real');
+}
+
+/**
  * PASO 0, para correr desde el editor antes de la tanda 2 (el aviso): mide en
  * la planilla real cuanto cuesta cada lectura, para elegir el periodo del aviso
  * y si va en una llamada aparte. SOLO LEE: no escribe celdas, no crea hojas, no
@@ -2628,6 +2716,10 @@ function accionPedidosDeCliente(body) {
   const revisados = idsRevisados(cab, I);
   const vendedorDe = {};
   const pedidos = [];
+  // Los limites del periodo, una vez, con el mismo "hoy" para los dos: dias en
+  // [rango[0], rango[1]] como diasDesde
+  const hoyAR = Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyy-MM-dd');
+  const desde = medianocheAR(rango[1], hoyAR), hasta = medianocheAR(rango[0] - 1, hoyAR);
   for (let i = 1; i < cab.length; i++) {
     const f = cab[i];
     const id = String(f[0] || '').trim();
@@ -2637,8 +2729,7 @@ function accionPedidosDeCliente(body) {
     const t = instanteDe(f[1]);
     if (!Number.isFinite(t)) continue;
     if (esAnulado(f[I.estado]) || esFaltaCuenta(f[I.estado]) || revisados.has(id)) continue;
-    const dias = diasDesde(f[1]);
-    if (dias < rango[0] || dias > rango[1]) continue;
+    if (t < desde || t >= hasta) continue;
     const prueba = esPedidoPrueba(f[COL_NUMERO - 1], f[2], cp);
     if (!puedeVerPedidosDe(p, cuenta, f[4], prueba, vendedorDe)) continue;
     const rc = String(f[I.rolCreador] || '').trim();
