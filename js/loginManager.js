@@ -69,6 +69,8 @@ class LoginManager {
             sessionStorage.removeItem('authToken');
             sessionStorage.removeItem('authCodigo');
             sessionStorage.removeItem('authVence');
+            // Si la cuenta tiene el carrito habilitado: se vuelve a preguntar (carrito.js)
+            sessionStorage.removeItem('carritoCliente');
 
             // Nadie espera al servidor para entrar: el login se resuelve con la
             // validacion local. El token del personal se pide despues, desde

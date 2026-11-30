@@ -909,7 +909,9 @@ const RECHAZOS_PREVIOS = ['token_invalido', 'pedido_vacio', 'falta_cliente',
   'entrega_falta_viaje', 'entrega_viaje_invalido',
   // Cliente nuevo: se rechazan antes de escribir nada
   'faltan_datos_alta', 'datos_alta_incompletos', 'formula_alta_invalida', 'alta_no_permitida',
-  'faltan_columnas_alta'];
+  'faltan_columnas_alta',
+  // Cliente cuya cuenta no esta en clientes_carrito (o la sacaron mientras armaba el pedido)
+  'carrito_no_habilitado'];
 
 // Texto de un rechazo; los que no estan se muestran con su codigo
 const TEXTOS_RECHAZO = {
@@ -921,7 +923,8 @@ const TEXTOS_RECHAZO = {
   entrega_falta_despues: 'Falta "después de quién" en la entrega especial y el pedido no se guardó. Elegí el cliente y confirmá de nuevo.',
   entrega_despues_invalido: 'El cliente de "después de quién" no se puede usar y el pedido no se guardó. Elegí otro cliente y confirmá de nuevo.',
   entrega_falta_viaje: 'Falta el viaje (1 o 2) de la entrega especial y el pedido no se guardó. Elegilo y confirmá de nuevo.',
-  entrega_viaje_invalido: 'El viaje de la entrega especial no es válido (tiene que ser 1 o 2). Revisalo y confirmá de nuevo.'
+  entrega_viaje_invalido: 'El viaje de la entrega especial no es válido (tiene que ser 1 o 2). Revisalo y confirmá de nuevo.',
+  carrito_no_habilitado: 'Tu cuenta todavía no tiene habilitados los pedidos desde la app. Consultá con tu vendedor.'
 };
 
 // Rechazos de la entrega especial que se corrigen en la hoja. El servidor los

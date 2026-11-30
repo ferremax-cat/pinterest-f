@@ -23,22 +23,8 @@ let ok = 0, fallas = 0;
 const ver = (nombre, cond, extra = '') => { if (cond) ok++; else { fallas++; console.log('FALLA:', nombre, extra); } };
 
 // ---------- hojas simuladas ----------
-const ENC_CAB = ['id_pedido', 'timestamp', 'cliente', 'nombre_cliente', 'vendedor', 'usuario', 'canal', 'cant_lineas',
-  'total_bruto', 'desc_total_pct', 'total_neto', 'desc_efectivo_global', 'motivo_obs', 'obs_libre', 'estado',
-  'id_pedido_origen', 'revision', 'lista', 'cupo', 'excedente', 'semaforo', 'verde', 'amarillo', 'rojo', 'pg_prom_3m',
-  'impreso', 'fecha_impresion', 'impreso_por', 'rol_creador', 'numero',
-  'semaforo_base', 'desc_total_extra_pct', 'intento_impresion', 'intento_por', 'alta'];
-const ENC_ALTAS = ['id_pedido', 'alta', 'fecha', 'vendedor', 'cuenta_puente', 'comercio', 'apellido', 'contacto',
-  'domicilio', 'localidad', 'telefono', 'horario', 'formula', 'total_neto', 'cuenta_asignada', 'fecha_asignacion',
-  'asignada_por', 'numero_pedido', 'impreso', 'fecha_impresion', 'impreso_por'];
-const ENC_LIN = ['id_pedido', 'orden', 'sku', 'nombre', 'cantidad', 'lista_cliente', 'lista_aplicada', 'mecanismo',
-  'precio_base', 'precio_unitario', 'desc_efectivo_linea', 'subtotal', 'origen_linea', 'color', 'desc_linea_pct',
-  'precio_promo', 'promo_desde'];
-const ENC_OBS = ['id_pedido', 'fecha', 'cliente', 'numero', 'orden_obs', 'clave', 'codigo', 'texto', 'grupo', 'efecto',
-  'lado', 'orden_item', 'sku', 'nombre', 'cantidad', 'precio_lista', 'mecanismo', 'lista_aplicada', 'desc_linea_pct', 'precio_unitario',
-  'detalle'];
-
-const ENC_REG = ['fecha_hora', 'id_pedido', 'numero', 'cuenta', 'cant_lineas', 'total_neto', 'fila_cabecera', 'verificacion', 'version', 'duracion_ms'];
+// Los encabezados los comparte con servidor_simulado.cjs (prueba de punta a punta)
+const { ENC_CAB, ENC_ALTAS, ENC_LIN, ENC_OBS, ENC_REG } = require('./hojas_encabezados.cjs');
 let hojas, registro, inyectar, pausas, props, falloProp, llamadas = 0, lecturas = [];
 function reiniciar() {
   hojas = {
@@ -171,6 +157,13 @@ const ctx = {
       if (formato === 'u') return String(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
         .indexOf(new Intl.DateTimeFormat('en-US', { timeZone: zona, weekday: 'short' }).format(d)) + 1);
       if (formato === 'd') return String(Number(new Intl.DateTimeFormat('en-US', { timeZone: zona, day: 'numeric' }).format(d)));
+      // Como Java: 'Z' el desplazamiento de la zona en ese instante ("-0300")
+      if (formato === 'Z') {
+        const nom = new Intl.DateTimeFormat('en-US', { timeZone: zona, timeZoneName: 'longOffset' }).formatToParts(d)
+          .find(x => x.type === 'timeZoneName').value;
+        const m = /([+-])(\d{2}):(\d{2})/.exec(nom);
+        return m ? m[1] + m[2] + m[3] : '+0000';
+      }
       throw new Error('formato no simulado: ' + formato);
     }
   },
@@ -196,7 +189,8 @@ ctx.getFinanzasCliente = c => ({ 100: { vendedor: 'V1', nombre: 'Cliente 100', c
   999: { vendedor: 'V1', nombre: 'Prueba', cupoMes: 500, pgProm3M: 0 },
   157: { vendedor: 'V1', nombre: 'NUEVO CLIENTE RF', cupoMes: 0, pgProm3M: 0 },
   158: { vendedor: 'V2', nombre: 'NUEVO CLIENTE JG', cupoMes: 0, pgProm3M: 0 } }[c] || null);
-ctx.getConfig = () => ({ cuenta_prueba: '999', cuentas_alta: '157,158,159' });
+// clientes_carrito: el cliente 100 arma pedidos (v48); las pruebas que guardan como cliente usan esa cuenta
+ctx.getConfig = () => ({ cuenta_prueba: '999', cuentas_alta: '157,158,159', clientes_carrito: '100' });
 ctx.buscarUsuario = c => ({ nombre: 'Usuario ' + c });
 // La lectura real de la hoja, para la prueba de la entrega (dejarUnaEntrega)
 const getObservacionesReal = ctx.getObservaciones;
@@ -1093,7 +1087,7 @@ if (!SOLO_CASO_REAL) {
   ver('P6 semaforo: la promocion queda fuera del descuento sobre el total (655 en verde)', fc[C('verde')] === 655 &&
     fc[C('total_neto')] === 655, `${fc[C('verde')]} ${fc[C('total_neto')]}`);
   const regPP = hojas.registro_guardados.slice(1).find(f => f[1] === pp.id);
-  ver('P7 version del servidor: v46-ver-pedidos', regPP?.[8] === 'v46-ver-pedidos', regPP?.[8]);
+  ver('P7 version del servidor: v48-carrito-clientes', regPP?.[8] === 'v48-carrito-clientes', regPP?.[8]);
 
   const bp = ctx.accionPedidosParaImprimir({ token: 'ofi', modo: 'pendientes' });
   const lp = (bp.pedidos.find(x => x.id === pp.id) || {}).lineas || [];
@@ -1715,7 +1709,7 @@ if (!SOLO_CASO_REAL) {
     cb[CB('nombre_nueva')] === 'Cliente 200' && cb[CB('lista_anterior')] === 'D' && cb[CB('lista_nueva')] === 'E' &&
     cb[CB('quien')] === 'V1' && cb[CB('rol')] === 'vendedor_estandar' && cb[CB('estaba_impreso')] === 'NO' &&
     cb[CB('total_anterior')] === 800 && cb[CB('total_nuevo')] === 1010 && cb[CB('lineas_cambiadas')] === 2 &&
-    cb[CB('version')] === 'v46-ver-pedidos' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
+    cb[CB('version')] === 'v48-carrito-clientes' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
   let det = [];
   try { det = JSON.parse(cb[CB('detalle_lineas')]); } catch (e) {}
   ver('C4 cambios_cuenta: detalle de las lineas que cambiaron (antes -> despues)', det.length === 2 &&
@@ -2165,6 +2159,339 @@ if (!SOLO_CASO_REAL) {
   }
   }
   console.log(`Casos de ver pedidos: ${ok + fallas - antesV}`);
+}
+
+// ---------- filtro de fechas por instante (v47) ----------
+{
+  const antesF = ok + fallas;
+  const fdReal = ctx.Utilities.formatDate, logF = ctx.console.log;
+  try {
+  if (typeof ctx.medianocheAR !== 'function' || typeof ctx.inicioDelDia !== 'function' ||
+      typeof ctx.comprobarFiltroFechas !== 'function') {
+    ver('v47: el servidor tiene medianocheAR, inicioDelDia y comprobarFiltroFechas', false);
+  } else {
+  const ZONA = 'America/Argentina/Buenos_Aires', DIA = 86400000;
+  const enCtx = ms => vm.runInContext(`new Date(${ms})`, ctx);
+  const hoyAR = new Intl.DateTimeFormat('en-CA', { timeZone: ZONA }).format(new Date());
+  const isoMenos = k => { const [y, m, d] = hoyAR.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d - k)).toISOString().slice(0, 10); };
+  // El inicio del dia calculado aca, sin el codigo del servidor: el primer minuto cuyo dia, en esa zona, es iso
+  const primerMinuto = (iso, zona) => {
+    const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: zona });
+    const base = Date.parse(iso + 'T00:00:00Z');
+    for (let t = base - 16 * 3600000; t <= base + 16 * 3600000; t += 60000) if (fmt.format(new Date(t)) === iso) return t;
+    return NaN;
+  };
+  const M = k => primerMinuto(isoMenos(k), ZONA);
+  const rangos = ['semana', 'semana_pasada', 'mes', '3meses'].map(p => [p, ctx.rangoPeriodo(p)]);
+  const K = new Set([0, -1, 14, 15]);
+  rangos.forEach(([, r]) => { K.add(r[0] - 1); K.add(r[1]); });
+
+  // FF1. Tabla de bordes: el corte por instante da lo mismo que diasDesde
+  const casos = [];
+  K.forEach(k => {
+    const m = M(k);
+    [[0, 'medianoche'], [-1, 'menos 1 ms'], [-60000, '23:59 del dia anterior'], [DIA - 60000, '23:59 del mismo dia'],
+     [-DIA, 'un dia antes']].forEach(([d, q]) => casos.push([`M(${k}) ${q}`, enCtx(m + d)]));
+  });
+  casos.push(['ahora', enCtx(Date.now())], ['texto a mano ilegible', 'a mano'], ['celda vacia', ''],
+    ['Date invalido', enCtx(NaN)], ['texto legible', '2026-11-20'], ['texto con el dia limite', isoMenos(14)],
+    ['futura (mañana a la 1)', enCtx(M(-1) + 3600000)]);
+  ver('FF1 medianocheAR(k) es el inicio del dia de Argentina calculado aparte',
+    [...K].every(k => ctx.medianocheAR(k) === M(k)), [...K].map(k => k + ': ' + ctx.medianocheAR(k) + '/' + M(k)).join(', '));
+  [14, 15].forEach(n => {
+    const desde = ctx.medianocheAR(n), mal = [];
+    let dentro = 0;
+    casos.forEach(([q, v]) => {
+      const viejo = ctx.diasDesde(v) <= n;
+      const t = ctx.instanteDe(v);
+      const nuevo = Number.isFinite(t) && t >= desde;
+      if (viejo) dentro++;
+      if (viejo !== nuevo) mal.push(q);
+    });
+    ver(`FF1 hasta ${n} dias: igual que diasDesde en las ${casos.length} fechas de borde`, mal.length === 0, mal.join(' | '));
+    ver(`FF1 hasta ${n} dias: hay fechas de los dos lados del limite`, dentro > 0 && dentro < casos.length, String(dentro));
+  });
+  rangos.forEach(([p, r]) => {
+    const hoy = fdReal(new Date(), ZONA, 'yyyy-MM-dd');
+    const desde = ctx.medianocheAR(r[1], hoy), hasta = ctx.medianocheAR(r[0] - 1, hoy), mal = [];
+    let dentro = 0;
+    casos.forEach(([q, v]) => {
+      const t = ctx.instanteDe(v), d = ctx.diasDesde(v);
+      const viejo = Number.isFinite(t) && d >= r[0] && d <= r[1];
+      const nuevo = Number.isFinite(t) && t >= desde && t < hasta;
+      if (viejo) dentro++;
+      if (viejo !== nuevo) mal.push(q);
+    });
+    ver(`FF1 periodo ${p} [${r}]: igual que diasDesde en las fechas de borde`, mal.length === 0, mal.join(' | '));
+    ver(`FF1 periodo ${p}: hay fechas de los dos lados`, dentro > 0 && dentro < casos.length, String(dentro));
+  });
+
+  // FF1b. El desplazamiento se pregunta, no se supone: dias con cambio de hora
+  [['America/Argentina/Buenos_Aires', '2009-01-10', 'en pleno horario de verano, -02:00'],
+   ['America/Argentina/Buenos_Aires', '2008-10-19', 'el reloj se adelanto a la medianoche'],
+   ['America/Argentina/Buenos_Aires', '2009-03-15', 'el reloj se atraso a la medianoche'],
+   ['America/Sao_Paulo', '2018-11-04', 'se adelanto a la medianoche'],
+   ['America/Sao_Paulo', '2019-02-17', 'se atraso a la medianoche'],
+   ['America/New_York', '2026-03-08', 'se adelanta a las 2'],
+   ['America/New_York', '2026-11-01', 'se atrasa a las 2']].forEach(([z, iso, q]) => {
+    const e = primerMinuto(iso, z), g = ctx.inicioDelDia(iso, z);
+    ver(`FF1b inicioDelDia ${z} ${iso} (${q})`, g === e, new Date(g).toISOString() + ' contra ' + new Date(e).toISOString());
+  });
+  ver('FF1b la tabla distingue: con -03:00 fijo, el 10/01/2009 habria empezado una hora tarde',
+    primerMinuto('2009-01-10', ZONA) === Date.parse('2009-01-10T02:00:00Z'));
+
+  // FF1c. Un desplazamiento que no se puede leer corta con error: no se supone
+  ctx.Utilities.formatDate = (d, z, f) => (f === 'Z' ? 'GMT' : fdReal(d, z, f));
+  let err = '';
+  try { ctx.medianocheAR(0); } catch (e) { err = String((e && e.message) || e); }
+  ctx.Utilities.formatDate = fdReal;
+  ver('FF1c desplazamiento ilegible: error zona_ilegible', err.includes('zona_ilegible'), err);
+
+  // FF2. De punta a punta: mis_pedidos y pedidos_de_cliente devuelven lo mismo que con el filtro viejo
+  const COLS_V45 = ['cuenta_anterior', 'nombre_anterior', 'impresion_anterior', 'cambio_cuenta', 'cambio_cuenta_por'];
+  // Una cabecera con una fila por fecha: copias de un pedido real de V1 al cliente 100, con otro id y otra fecha
+  const armar = valores => {
+    reiniciar();
+    hojas.pedidos_cabecera[0] = ENC_CAB.concat(COLS_V45);
+    const base = pedido(1); guardar(base);
+    const modelo = cabDe(base.id)[0].slice();
+    hojas.pedidos_cabecera.length = 1;
+    valores.forEach((v, k) => { const f = modelo.slice(); f[0] = 'ff-' + k; f[1] = v; hojas.pedidos_cabecera.push(f); });
+  };
+  const idsDe = r => (r.pedidos || []).map(x => x.id).sort();
+  const esperados = cumple => casos.map((c, k) => (cumple(c[1]) ? 'ff-' + k : null)).filter(Boolean).sort();
+  armar(casos.map(c => c[1]));
+  const espMis = esperados(v => ctx.diasDesde(v) <= 14);
+  ['ofi', 'vend'].forEach(t => {
+    const r = ctx.accionMisPedidos({ token: t });
+    ver(`FF2 mis_pedidos (${t}): los mismos pedidos que con diasDesde`,
+      r.ok && JSON.stringify(idsDe(r)) === JSON.stringify(espMis), JSON.stringify(idsDe(r)) + ' contra ' + JSON.stringify(espMis));
+  });
+  rangos.forEach(([p, rg]) => {
+    const r = ctx.accionPedidosDeCliente({ token: 'ofi', cuenta: '100', periodo: p });
+    const esp = esperados(v => Number.isFinite(ctx.instanteDe(v)) && ctx.diasDesde(v) >= rg[0] && ctx.diasDesde(v) <= rg[1]);
+    ver(`FF2 pedidos_de_cliente ${p}: los mismos pedidos que con diasDesde`,
+      r.ok && JSON.stringify(idsDe(r)) === JSON.stringify(esp), JSON.stringify(idsDe(r)) + ' contra ' + JSON.stringify(esp));
+  });
+
+  // FF4. comprobarFiltroFechas (para el editor): con esta cabecera, todo coincide, y solo lee
+  const sal = [], escr = registro.length;
+  ctx.console.log = (...a) => sal.push(a.join(' '));
+  try { ctx.comprobarFiltroFechas(); } finally { ctx.console.log = logF; }
+  ver('FF4 comprobarFiltroFechas: seis comparaciones ok y "Todo coincide"',
+    sal.filter(l => l.startsWith('ok')).length === 6 && !sal.some(l => l.startsWith('DISTINTO')) &&
+    /Todo coincide/.test(sal[sal.length - 1] || ''), JSON.stringify(sal));
+  ver('FF4 comprobarFiltroFechas solo lee', registro.length === escr);
+
+  // FF3. Costo: formatDate se llama una cantidad fija de veces, no una por fila
+  let nFD = 0;
+  const llamadasFD = n => {
+    ctx.Utilities.formatDate = fdReal;
+    armar(Array.from({ length: n }, (_, k) => enCtx(Date.now() - (k % 10) * DIA)));
+    ctx.Utilities.formatDate = (...a) => { nFD++; return fdReal(...a); };
+    nFD = 0; ctx.accionMisPedidos({ token: 'ofi' });
+    const a = nFD;
+    nFD = 0; ctx.accionPedidosDeCliente({ token: 'ofi', cuenta: '100', periodo: '3meses' });
+    return [a, nFD];
+  };
+  const chico = llamadasFD(20), grande = llamadasFD(400);
+  ctx.Utilities.formatDate = fdReal;
+  ver('FF3 mis_pedidos: las mismas llamadas a formatDate con 20 y con 400 filas, como mucho 4',
+    chico[0] === grande[0] && grande[0] <= 4, chico[0] + ' y ' + grande[0]);
+  ver('FF3 pedidos_de_cliente: las mismas con 20 y con 400 filas, como mucho 8',
+    chico[1] === grande[1] && grande[1] <= 8, chico[1] + ' y ' + grande[1]);
+  }
+  } catch (e) {
+    ver('filtro de fechas: la seccion se corto con un error de JavaScript: ' + String((e && e.message) || e).slice(0, 160), false);
+  } finally {
+    ctx.Utilities.formatDate = fdReal;
+    ctx.console.log = logF;
+  }
+  console.log(`Casos del filtro de fechas: ${ok + fallas - antesF}`);
+}
+
+// ---------- carrito por cliente: la lista clientes_carrito (v48) ----------
+{
+  const antesC = ok + fallas;
+  const configAntes = ctx.getConfig;
+  try {
+  const conLista = valor => {
+    ctx.getConfig = () => ({ cuenta_prueba: '999', cuentas_alta: '157,158,159', ...(valor === undefined ? {} : { clientes_carrito: valor }) });
+  };
+  const get = parametros => ctx.doGet({ parameter: parametros });
+
+  // CC1. La lista de la fila clientes_carrito
+  conLista(undefined);
+  ver('CC1 sin la fila: lista vacia', JSON.stringify(ctx.cuentasCarrito()) === '[]');
+  conLista('');
+  ver('CC1 fila vacia: lista vacia', JSON.stringify(ctx.cuentasCarrito()) === '[]');
+  conLista(' 7, 100 |20271  300 ');
+  ver('CC1 con comas, barras y espacios', JSON.stringify(ctx.cuentasCarrito()) === '["7","100","20271","300"]', JSON.stringify(ctx.cuentasCarrito()));
+
+  // CC2. doGet carrito_cliente: solo si o no
+  conLista('7,100');
+  ver('CC2 cuenta en la lista: habilitado', JSON.stringify(get({ accion: 'carrito_cliente', cuenta: '100' })) === '{"ok":true,"habilitado":true}');
+  ver('CC2 cuenta fuera de la lista: no', JSON.stringify(get({ accion: 'carrito_cliente', cuenta: '200' })) === '{"ok":true,"habilitado":false}');
+  ver('CC2 sin cuenta: no', get({ accion: 'carrito_cliente' }).habilitado === false);
+  ver('CC2 cuentas que contienen a una de la lista (10, 1000, 70): no',
+    ['10', '1000', '70'].every(c => get({ accion: 'carrito_cliente', cuenta: c }).habilitado === false));
+  ver('CC2 con espacios alrededor: la misma cuenta', get({ accion: 'carrito_cliente', cuenta: ' 100 ' }).habilitado === true);
+  conLista(undefined);
+  ver('CC2 sin la fila: nadie', get({ accion: 'carrito_cliente', cuenta: '100' }).habilitado === false);
+
+  // CC3. guardar_pedido: el servidor rechaza una cuenta que no esta en la lista
+  reiniciar(); conLista('100');
+  const pc = pedido(1);
+  let r = guardar(pc, 'cli');
+  ver('CC3 cliente en la lista: guarda', r.ok && cabDe(pc.id).length === 1, JSON.stringify(r));
+  reiniciar(); conLista('7');
+  const escr = registro.length;
+  const pf = pedido(1);
+  r = guardar(pf, 'cli');
+  ver('CC3 cliente fuera de la lista: carrito_no_habilitado', !r.ok && r.error === 'carrito_no_habilitado', JSON.stringify(r));
+  ver('CC3 fuera de la lista: no escribe nada (ni lineas, ni cabecera, ni registro)', registro.length === escr && cab().length === 0 &&
+    hojas.pedidos_lineas.length === 1 && hojas.registro_guardados.length === 1, JSON.stringify(registro.slice(escr)));
+  conLista(undefined);
+  r = guardar(pedido(1), 'cli');
+  ver('CC3 sin la fila: el cliente se rechaza', !r.ok && r.error === 'carrito_no_habilitado');
+  ver('CC3 sin la fila: el vendedor guarda igual', guardar(pedido(1), 'vend').ok);
+  ver('CC3 sin la fila: el admin guarda igual', guardar(pedido(1), 'admin').ok);
+
+  // CC4. Un reintento de un pedido ya guardado, con la cuenta sacada de la lista en el medio
+  reiniciar(); conLista('100');
+  const pd = pedido(2);
+  guardar(pd, 'cli');
+  conLista('7');
+  r = guardar(pd, 'cli');
+  ver('CC4 reintento de un pedido ya guardado con la cuenta fuera de la lista: duplicado ok', r.ok && r.duplicado === true, JSON.stringify(r));
+  ver('CC4 y no duplica nada', cabDe(pd.id).length === 1 && lin(pd.id).length === 2);
+
+  // CC5. Version
+  ver('CC5 version del servidor: v48-carrito-clientes', get({ accion: 'version' }).version === 'v48-carrito-clientes');
+  } catch (e) {
+    ver('carrito por cliente: la seccion se corto con un error de JavaScript: ' + String((e && e.message) || e).slice(0, 160), false);
+  } finally {
+    ctx.getConfig = configAntes;
+  }
+  console.log(`Casos del carrito por cliente: ${ok + fallas - antesC}`);
+}
+
+// ---------- contrato con servidor_simulado.cjs (el de prueba_carrito_cliente.mjs) ----------
+// Los dos simuladores corren la misma secuencia y tienen que dar las mismas hojas y
+// respuestas. Cubre solo los caminos de la prueba de punta a punta: guardar como
+// vendedor y como cliente (nuevo, repetido, otra cuenta y la revision),
+// pedidos_pendientes, pedido_detalle, doGet carrito_cliente, el TextFinder sobre A2:A
+// y Utilities.formatDate en los formatos que usa el servidor. Queda afuera lo que no
+// usa esa prueba (la bandeja, el cambio de cuenta, las altas, las observaciones, la
+// cache, las fallas inyectadas) y el login: este simulador no firma tokens (usa
+// tokens fijos); el login real lo prueba la de punta a punta (si la firma fallara, no
+// habria token y sus casos fallarian)
+{
+  const antesK = ok + fallas;
+  const configAntes = ctx.getConfig;
+  try {
+  const { crearServidor } = require('./servidor_simulado.cjs');
+  const sim = crearServidor({ codigo: archivo });
+  const CONFIG = () => ({ cuenta_prueba: '999', cuentas_alta: '157,158,159', clientes_carrito: '100' });
+  // Lo de afuera de las hojas, igual en los dos: tokens, finanzas, config, usuarios y observaciones
+  for (const c of [ctx, sim.ctx]) {
+    c.getConfig = CONFIG;
+    if (c !== ctx) {
+      c.verificarToken = ctx.verificarToken; c.getFinanzasCliente = ctx.getFinanzasCliente;
+      c.buscarUsuario = ctx.buscarUsuario; c.getObservaciones = ctx.getObservaciones;
+    }
+  }
+  const lados = {
+    'prueba_servidor': {
+      reset: () => reiniciar(),
+      llamar: (accion, body) => JSON.parse(JSON.stringify(ctx[accion](body))),
+      get: pm => JSON.parse(JSON.stringify(ctx.doGet({ parameter: pm }))),
+      hojas: () => hojas, utilidades: ctx.Utilities, hoja: n => ctx.SpreadsheetApp.openById().getSheetByName(n)
+    },
+    'servidor_simulado': {
+      // Las mismas hojas iniciales (finanzas incluida, que lee pedidos_pendientes)
+      reset: () => { reiniciar(); sim.reiniciar({ finanzas: JSON.parse(JSON.stringify(hojas.finanzas)) }); },
+      llamar: (accion, body) => JSON.parse(sim.ctx[accion](body).texto),
+      get: pm => sim.get(pm),
+      hojas: () => sim.estado.hojas, utilidades: sim.ctx.Utilities, hoja: n => sim.hoja(n)
+    }
+  };
+  const P = (id, n, extra = {}) => {
+    const lineas = Array.from({ length: n }, (_, i) => ({ sku: 'SKU' + (i + 1), nombre: 'Art ' + (i + 1), cantidad: i + 1,
+      listaAplicada: 'D', mecanismo: 'lista_cliente', precioBase: 100, precio: 100, descEfectivo: 0, subtotal: 100 * (i + 1),
+      origenLinea: '', descuentoLinea: 0 }));
+    const bruto = lineas.reduce((a, l) => a + l.subtotal, 0);
+    return { id, cliente: '100', lista: 'D', canal: 'app', idOrigen: '', revision: 0, totalBruto: bruto, descuentoTotal: 0,
+      descuentoExtra: 0, totalNeto: bruto, descEfectivoGlobal: 0, motivo: '', obsLibre: '', observaciones: [], lineas, ...extra };
+  };
+  const esFecha = x => Object.prototype.toString.call(x) === '[object Date]';
+  const ENC_DUR = ENC_REG.indexOf('duracion_ms');
+  // Fechas y milisegundos cambian entre corridas: se comparan como marcas
+  const normalizar = (x, enRegistro) => {
+    if (esFecha(x)) return 'FECHA';
+    if (typeof x === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(x)) return 'FECHA';
+    if (Array.isArray(x)) return x.map((v, k) => (enRegistro && k === ENC_DUR && typeof v === 'number' ? 'MS' : normalizar(v, false)));
+    if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, normalizar(v, false)]));
+    return x;
+  };
+  const secuencia = lado => {
+    lado.reset();
+    const r = [];
+    r.push(['guardar vendedor', lado.llamar('accionGuardarPedido', { token: 'vend', pedido: P('k-1', 2) })]);
+    r.push(['guardar cliente', lado.llamar('accionGuardarPedido', { token: 'cli', pedido: P('k-2', 3) })]);
+    r.push(['guardar cliente repetido', lado.llamar('accionGuardarPedido', { token: 'cli', pedido: P('k-2', 3) })]);
+    r.push(['guardar cliente otra cuenta', lado.llamar('accionGuardarPedido', { token: 'cli', pedido: P('k-3', 1, { cliente: '200' }) })]);
+    r.push(['pendientes vendedor', lado.llamar('accionPedidosPendientes', { token: 'vend' })]);
+    r.push(['pendientes admin', lado.llamar('accionPedidosPendientes', { token: 'admin' })]);
+    r.push(['pedido_detalle', lado.llamar('accionPedidoDetalle', { token: 'vend', id: 'k-2' })]);
+    r.push(['guardar revision', lado.llamar('accionGuardarPedido', { token: 'vend', pedido: P('k-4', 3, { idOrigen: 'k-2', revision: 1 }) })]);
+    r.push(['pendientes despues', lado.llamar('accionPedidosPendientes', { token: 'vend' })]);
+    r.push(['carrito_cliente 100', lado.get({ accion: 'carrito_cliente', cuenta: '100' })]);
+    r.push(['carrito_cliente 200', lado.get({ accion: 'carrito_cliente', cuenta: '200' })]);
+    const h = lado.hojas();
+    const estadoHojas = { pedidos_cabecera: h.pedidos_cabecera, pedidos_lineas: h.pedidos_lineas,
+      registro_guardados: normalizar(h.registro_guardados, false).map((f, k) => (k ? normalizar(f, true) : f)) };
+    // TextFinder sobre A2:A, con ids parecidos, mayusculas, espacios y un numero
+    h.pedidos_lineas.push(['k-10'], ['K-1'], [' k-1'], [12], ['12'], ['k-1 ']);
+    const buscar = txt => lado.hoja('pedidos_lineas').getRange('A2:A').createTextFinder(txt).matchEntireCell(true).matchCase(true)
+      .findAll().map(c => c.getRow());
+    const textFinder = { 'k-1': buscar('k-1'), '12': buscar('12'), 'k-2': buscar('k-2'), 'no esta': buscar('zz') };
+    // formatDate en los formatos que usa el servidor, en bordes de dia y con cambio de hora
+    const instantes = ['2026-11-30T02:59:59.999Z', '2026-11-30T03:00:00Z', '2009-01-10T02:30:00Z', '2018-11-04T02:59:00Z',
+      '2018-11-04T03:00:00Z', '2026-03-08T07:30:00Z'];
+    const fechas = {};
+    for (const z of ['America/Argentina/Buenos_Aires', 'America/Sao_Paulo', 'America/New_York'])
+      for (const i of instantes)
+        for (const f of ['yyyy-MM-dd', 'yyyy-MM', 'u', 'd', 'Z']) fechas[z + ' ' + i + ' ' + f] = lado.utilidades.formatDate(new Date(i), z, f);
+    return { respuestas: normalizar(r, false), hojas: normalizar(estadoHojas, false), textFinder, fechas };
+  };
+  // Donde difieren: el primer camino distinto, con lo que da cada uno
+  const diferencia = (a, b, camino = '') => {
+    if (JSON.stringify(a) === JSON.stringify(b)) return null;
+    if (a && b && typeof a === 'object' && typeof b === 'object') {
+      for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+        const d = diferencia(a[k], b[k], camino + '/' + k);
+        if (d) return d;
+      }
+    }
+    return camino + ': prueba_servidor da ' + JSON.stringify(a)?.slice(0, 120) + ' y servidor_simulado da ' + JSON.stringify(b)?.slice(0, 120);
+  };
+  const A = secuencia(lados.prueba_servidor);
+  const B = secuencia(lados.servidor_simulado);
+  ver('CO1 la secuencia hace lo esperado (cliente guardado, revisado y sin pendientes)',
+    A.respuestas[1][1].ok === true && A.respuestas[3][1].error === 'no_autorizado' &&
+    A.respuestas[4][1].pedidos.length === 1 && A.respuestas[8][1].pedidos.length === 0, JSON.stringify(A.respuestas).slice(0, 300));
+  for (const parte of ['respuestas', 'hojas', 'textFinder', 'fechas']) {
+    const d = diferencia(A[parte], B[parte]);
+    ver(`CO2 contrato: ${parte} iguales en los dos simuladores`, !d, d || '');
+  }
+  } catch (e) {
+    ver('contrato de simuladores: la seccion se corto con un error de JavaScript: ' + String((e && e.message) || e).slice(0, 160), false);
+  } finally {
+    ctx.getConfig = configAntes;
+  }
+  console.log(`Casos del contrato entre simuladores: ${ok + fallas - antesK}`);
 }
 
 console.log(`\n${ok}/${ok + fallas} pruebas bien`);
