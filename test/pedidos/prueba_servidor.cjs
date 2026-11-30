@@ -23,22 +23,8 @@ let ok = 0, fallas = 0;
 const ver = (nombre, cond, extra = '') => { if (cond) ok++; else { fallas++; console.log('FALLA:', nombre, extra); } };
 
 // ---------- hojas simuladas ----------
-const ENC_CAB = ['id_pedido', 'timestamp', 'cliente', 'nombre_cliente', 'vendedor', 'usuario', 'canal', 'cant_lineas',
-  'total_bruto', 'desc_total_pct', 'total_neto', 'desc_efectivo_global', 'motivo_obs', 'obs_libre', 'estado',
-  'id_pedido_origen', 'revision', 'lista', 'cupo', 'excedente', 'semaforo', 'verde', 'amarillo', 'rojo', 'pg_prom_3m',
-  'impreso', 'fecha_impresion', 'impreso_por', 'rol_creador', 'numero',
-  'semaforo_base', 'desc_total_extra_pct', 'intento_impresion', 'intento_por', 'alta'];
-const ENC_ALTAS = ['id_pedido', 'alta', 'fecha', 'vendedor', 'cuenta_puente', 'comercio', 'apellido', 'contacto',
-  'domicilio', 'localidad', 'telefono', 'horario', 'formula', 'total_neto', 'cuenta_asignada', 'fecha_asignacion',
-  'asignada_por', 'numero_pedido', 'impreso', 'fecha_impresion', 'impreso_por'];
-const ENC_LIN = ['id_pedido', 'orden', 'sku', 'nombre', 'cantidad', 'lista_cliente', 'lista_aplicada', 'mecanismo',
-  'precio_base', 'precio_unitario', 'desc_efectivo_linea', 'subtotal', 'origen_linea', 'color', 'desc_linea_pct',
-  'precio_promo', 'promo_desde'];
-const ENC_OBS = ['id_pedido', 'fecha', 'cliente', 'numero', 'orden_obs', 'clave', 'codigo', 'texto', 'grupo', 'efecto',
-  'lado', 'orden_item', 'sku', 'nombre', 'cantidad', 'precio_lista', 'mecanismo', 'lista_aplicada', 'desc_linea_pct', 'precio_unitario',
-  'detalle'];
-
-const ENC_REG = ['fecha_hora', 'id_pedido', 'numero', 'cuenta', 'cant_lineas', 'total_neto', 'fila_cabecera', 'verificacion', 'version', 'duracion_ms'];
+// Los encabezados los comparte con servidor_simulado.cjs (prueba de punta a punta)
+const { ENC_CAB, ENC_ALTAS, ENC_LIN, ENC_OBS, ENC_REG } = require('./hojas_encabezados.cjs');
 let hojas, registro, inyectar, pausas, props, falloProp, llamadas = 0, lecturas = [];
 function reiniciar() {
   hojas = {
@@ -203,7 +189,8 @@ ctx.getFinanzasCliente = c => ({ 100: { vendedor: 'V1', nombre: 'Cliente 100', c
   999: { vendedor: 'V1', nombre: 'Prueba', cupoMes: 500, pgProm3M: 0 },
   157: { vendedor: 'V1', nombre: 'NUEVO CLIENTE RF', cupoMes: 0, pgProm3M: 0 },
   158: { vendedor: 'V2', nombre: 'NUEVO CLIENTE JG', cupoMes: 0, pgProm3M: 0 } }[c] || null);
-ctx.getConfig = () => ({ cuenta_prueba: '999', cuentas_alta: '157,158,159' });
+// clientes_carrito: el cliente 100 arma pedidos (v48); las pruebas que guardan como cliente usan esa cuenta
+ctx.getConfig = () => ({ cuenta_prueba: '999', cuentas_alta: '157,158,159', clientes_carrito: '100' });
 ctx.buscarUsuario = c => ({ nombre: 'Usuario ' + c });
 // La lectura real de la hoja, para la prueba de la entrega (dejarUnaEntrega)
 const getObservacionesReal = ctx.getObservaciones;
@@ -1100,7 +1087,7 @@ if (!SOLO_CASO_REAL) {
   ver('P6 semaforo: la promocion queda fuera del descuento sobre el total (655 en verde)', fc[C('verde')] === 655 &&
     fc[C('total_neto')] === 655, `${fc[C('verde')]} ${fc[C('total_neto')]}`);
   const regPP = hojas.registro_guardados.slice(1).find(f => f[1] === pp.id);
-  ver('P7 version del servidor: v47-filtro-fechas', regPP?.[8] === 'v47-filtro-fechas', regPP?.[8]);
+  ver('P7 version del servidor: v48-carrito-clientes', regPP?.[8] === 'v48-carrito-clientes', regPP?.[8]);
 
   const bp = ctx.accionPedidosParaImprimir({ token: 'ofi', modo: 'pendientes' });
   const lp = (bp.pedidos.find(x => x.id === pp.id) || {}).lineas || [];
@@ -1722,7 +1709,7 @@ if (!SOLO_CASO_REAL) {
     cb[CB('nombre_nueva')] === 'Cliente 200' && cb[CB('lista_anterior')] === 'D' && cb[CB('lista_nueva')] === 'E' &&
     cb[CB('quien')] === 'V1' && cb[CB('rol')] === 'vendedor_estandar' && cb[CB('estaba_impreso')] === 'NO' &&
     cb[CB('total_anterior')] === 800 && cb[CB('total_nuevo')] === 1010 && cb[CB('lineas_cambiadas')] === 2 &&
-    cb[CB('version')] === 'v47-filtro-fechas' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
+    cb[CB('version')] === 'v48-carrito-clientes' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
   let det = [];
   try { det = JSON.parse(cb[CB('detalle_lineas')]); } catch (e) {}
   ver('C4 cambios_cuenta: detalle de las lineas que cambiaron (antes -> despues)', det.length === 2 &&
@@ -2322,6 +2309,189 @@ if (!SOLO_CASO_REAL) {
     ctx.console.log = logF;
   }
   console.log(`Casos del filtro de fechas: ${ok + fallas - antesF}`);
+}
+
+// ---------- carrito por cliente: la lista clientes_carrito (v48) ----------
+{
+  const antesC = ok + fallas;
+  const configAntes = ctx.getConfig;
+  try {
+  const conLista = valor => {
+    ctx.getConfig = () => ({ cuenta_prueba: '999', cuentas_alta: '157,158,159', ...(valor === undefined ? {} : { clientes_carrito: valor }) });
+  };
+  const get = parametros => ctx.doGet({ parameter: parametros });
+
+  // CC1. La lista de la fila clientes_carrito
+  conLista(undefined);
+  ver('CC1 sin la fila: lista vacia', JSON.stringify(ctx.cuentasCarrito()) === '[]');
+  conLista('');
+  ver('CC1 fila vacia: lista vacia', JSON.stringify(ctx.cuentasCarrito()) === '[]');
+  conLista(' 7, 100 |20271  300 ');
+  ver('CC1 con comas, barras y espacios', JSON.stringify(ctx.cuentasCarrito()) === '["7","100","20271","300"]', JSON.stringify(ctx.cuentasCarrito()));
+
+  // CC2. doGet carrito_cliente: solo si o no
+  conLista('7,100');
+  ver('CC2 cuenta en la lista: habilitado', JSON.stringify(get({ accion: 'carrito_cliente', cuenta: '100' })) === '{"ok":true,"habilitado":true}');
+  ver('CC2 cuenta fuera de la lista: no', JSON.stringify(get({ accion: 'carrito_cliente', cuenta: '200' })) === '{"ok":true,"habilitado":false}');
+  ver('CC2 sin cuenta: no', get({ accion: 'carrito_cliente' }).habilitado === false);
+  ver('CC2 cuentas que contienen a una de la lista (10, 1000, 70): no',
+    ['10', '1000', '70'].every(c => get({ accion: 'carrito_cliente', cuenta: c }).habilitado === false));
+  ver('CC2 con espacios alrededor: la misma cuenta', get({ accion: 'carrito_cliente', cuenta: ' 100 ' }).habilitado === true);
+  conLista(undefined);
+  ver('CC2 sin la fila: nadie', get({ accion: 'carrito_cliente', cuenta: '100' }).habilitado === false);
+
+  // CC3. guardar_pedido: el servidor rechaza una cuenta que no esta en la lista
+  reiniciar(); conLista('100');
+  const pc = pedido(1);
+  let r = guardar(pc, 'cli');
+  ver('CC3 cliente en la lista: guarda', r.ok && cabDe(pc.id).length === 1, JSON.stringify(r));
+  reiniciar(); conLista('7');
+  const escr = registro.length;
+  const pf = pedido(1);
+  r = guardar(pf, 'cli');
+  ver('CC3 cliente fuera de la lista: carrito_no_habilitado', !r.ok && r.error === 'carrito_no_habilitado', JSON.stringify(r));
+  ver('CC3 fuera de la lista: no escribe nada (ni lineas, ni cabecera, ni registro)', registro.length === escr && cab().length === 0 &&
+    hojas.pedidos_lineas.length === 1 && hojas.registro_guardados.length === 1, JSON.stringify(registro.slice(escr)));
+  conLista(undefined);
+  r = guardar(pedido(1), 'cli');
+  ver('CC3 sin la fila: el cliente se rechaza', !r.ok && r.error === 'carrito_no_habilitado');
+  ver('CC3 sin la fila: el vendedor guarda igual', guardar(pedido(1), 'vend').ok);
+  ver('CC3 sin la fila: el admin guarda igual', guardar(pedido(1), 'admin').ok);
+
+  // CC4. Un reintento de un pedido ya guardado, con la cuenta sacada de la lista en el medio
+  reiniciar(); conLista('100');
+  const pd = pedido(2);
+  guardar(pd, 'cli');
+  conLista('7');
+  r = guardar(pd, 'cli');
+  ver('CC4 reintento de un pedido ya guardado con la cuenta fuera de la lista: duplicado ok', r.ok && r.duplicado === true, JSON.stringify(r));
+  ver('CC4 y no duplica nada', cabDe(pd.id).length === 1 && lin(pd.id).length === 2);
+
+  // CC5. Version
+  ver('CC5 version del servidor: v48-carrito-clientes', get({ accion: 'version' }).version === 'v48-carrito-clientes');
+  } catch (e) {
+    ver('carrito por cliente: la seccion se corto con un error de JavaScript: ' + String((e && e.message) || e).slice(0, 160), false);
+  } finally {
+    ctx.getConfig = configAntes;
+  }
+  console.log(`Casos del carrito por cliente: ${ok + fallas - antesC}`);
+}
+
+// ---------- contrato con servidor_simulado.cjs (el de prueba_carrito_cliente.mjs) ----------
+// Los dos simuladores corren la misma secuencia y tienen que dar las mismas hojas y
+// respuestas. Cubre solo los caminos de la prueba de punta a punta: guardar como
+// vendedor y como cliente (nuevo, repetido, otra cuenta y la revision),
+// pedidos_pendientes, pedido_detalle, doGet carrito_cliente, el TextFinder sobre A2:A
+// y Utilities.formatDate en los formatos que usa el servidor. Queda afuera lo que no
+// usa esa prueba (la bandeja, el cambio de cuenta, las altas, las observaciones, la
+// cache, las fallas inyectadas) y el login: este simulador no firma tokens (usa
+// tokens fijos); el login real lo prueba la de punta a punta (si la firma fallara, no
+// habria token y sus casos fallarian)
+{
+  const antesK = ok + fallas;
+  const configAntes = ctx.getConfig;
+  try {
+  const { crearServidor } = require('./servidor_simulado.cjs');
+  const sim = crearServidor({ codigo: archivo });
+  const CONFIG = () => ({ cuenta_prueba: '999', cuentas_alta: '157,158,159', clientes_carrito: '100' });
+  // Lo de afuera de las hojas, igual en los dos: tokens, finanzas, config, usuarios y observaciones
+  for (const c of [ctx, sim.ctx]) {
+    c.getConfig = CONFIG;
+    if (c !== ctx) {
+      c.verificarToken = ctx.verificarToken; c.getFinanzasCliente = ctx.getFinanzasCliente;
+      c.buscarUsuario = ctx.buscarUsuario; c.getObservaciones = ctx.getObservaciones;
+    }
+  }
+  const lados = {
+    'prueba_servidor': {
+      reset: () => reiniciar(),
+      llamar: (accion, body) => JSON.parse(JSON.stringify(ctx[accion](body))),
+      get: pm => JSON.parse(JSON.stringify(ctx.doGet({ parameter: pm }))),
+      hojas: () => hojas, utilidades: ctx.Utilities, hoja: n => ctx.SpreadsheetApp.openById().getSheetByName(n)
+    },
+    'servidor_simulado': {
+      // Las mismas hojas iniciales (finanzas incluida, que lee pedidos_pendientes)
+      reset: () => { reiniciar(); sim.reiniciar({ finanzas: JSON.parse(JSON.stringify(hojas.finanzas)) }); },
+      llamar: (accion, body) => JSON.parse(sim.ctx[accion](body).texto),
+      get: pm => sim.get(pm),
+      hojas: () => sim.estado.hojas, utilidades: sim.ctx.Utilities, hoja: n => sim.hoja(n)
+    }
+  };
+  const P = (id, n, extra = {}) => {
+    const lineas = Array.from({ length: n }, (_, i) => ({ sku: 'SKU' + (i + 1), nombre: 'Art ' + (i + 1), cantidad: i + 1,
+      listaAplicada: 'D', mecanismo: 'lista_cliente', precioBase: 100, precio: 100, descEfectivo: 0, subtotal: 100 * (i + 1),
+      origenLinea: '', descuentoLinea: 0 }));
+    const bruto = lineas.reduce((a, l) => a + l.subtotal, 0);
+    return { id, cliente: '100', lista: 'D', canal: 'app', idOrigen: '', revision: 0, totalBruto: bruto, descuentoTotal: 0,
+      descuentoExtra: 0, totalNeto: bruto, descEfectivoGlobal: 0, motivo: '', obsLibre: '', observaciones: [], lineas, ...extra };
+  };
+  const esFecha = x => Object.prototype.toString.call(x) === '[object Date]';
+  const ENC_DUR = ENC_REG.indexOf('duracion_ms');
+  // Fechas y milisegundos cambian entre corridas: se comparan como marcas
+  const normalizar = (x, enRegistro) => {
+    if (esFecha(x)) return 'FECHA';
+    if (typeof x === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(x)) return 'FECHA';
+    if (Array.isArray(x)) return x.map((v, k) => (enRegistro && k === ENC_DUR && typeof v === 'number' ? 'MS' : normalizar(v, false)));
+    if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, normalizar(v, false)]));
+    return x;
+  };
+  const secuencia = lado => {
+    lado.reset();
+    const r = [];
+    r.push(['guardar vendedor', lado.llamar('accionGuardarPedido', { token: 'vend', pedido: P('k-1', 2) })]);
+    r.push(['guardar cliente', lado.llamar('accionGuardarPedido', { token: 'cli', pedido: P('k-2', 3) })]);
+    r.push(['guardar cliente repetido', lado.llamar('accionGuardarPedido', { token: 'cli', pedido: P('k-2', 3) })]);
+    r.push(['guardar cliente otra cuenta', lado.llamar('accionGuardarPedido', { token: 'cli', pedido: P('k-3', 1, { cliente: '200' }) })]);
+    r.push(['pendientes vendedor', lado.llamar('accionPedidosPendientes', { token: 'vend' })]);
+    r.push(['pendientes admin', lado.llamar('accionPedidosPendientes', { token: 'admin' })]);
+    r.push(['pedido_detalle', lado.llamar('accionPedidoDetalle', { token: 'vend', id: 'k-2' })]);
+    r.push(['guardar revision', lado.llamar('accionGuardarPedido', { token: 'vend', pedido: P('k-4', 3, { idOrigen: 'k-2', revision: 1 }) })]);
+    r.push(['pendientes despues', lado.llamar('accionPedidosPendientes', { token: 'vend' })]);
+    r.push(['carrito_cliente 100', lado.get({ accion: 'carrito_cliente', cuenta: '100' })]);
+    r.push(['carrito_cliente 200', lado.get({ accion: 'carrito_cliente', cuenta: '200' })]);
+    const h = lado.hojas();
+    const estadoHojas = { pedidos_cabecera: h.pedidos_cabecera, pedidos_lineas: h.pedidos_lineas,
+      registro_guardados: normalizar(h.registro_guardados, false).map((f, k) => (k ? normalizar(f, true) : f)) };
+    // TextFinder sobre A2:A, con ids parecidos, mayusculas, espacios y un numero
+    h.pedidos_lineas.push(['k-10'], ['K-1'], [' k-1'], [12], ['12'], ['k-1 ']);
+    const buscar = txt => lado.hoja('pedidos_lineas').getRange('A2:A').createTextFinder(txt).matchEntireCell(true).matchCase(true)
+      .findAll().map(c => c.getRow());
+    const textFinder = { 'k-1': buscar('k-1'), '12': buscar('12'), 'k-2': buscar('k-2'), 'no esta': buscar('zz') };
+    // formatDate en los formatos que usa el servidor, en bordes de dia y con cambio de hora
+    const instantes = ['2026-11-30T02:59:59.999Z', '2026-11-30T03:00:00Z', '2009-01-10T02:30:00Z', '2018-11-04T02:59:00Z',
+      '2018-11-04T03:00:00Z', '2026-03-08T07:30:00Z'];
+    const fechas = {};
+    for (const z of ['America/Argentina/Buenos_Aires', 'America/Sao_Paulo', 'America/New_York'])
+      for (const i of instantes)
+        for (const f of ['yyyy-MM-dd', 'yyyy-MM', 'u', 'd', 'Z']) fechas[z + ' ' + i + ' ' + f] = lado.utilidades.formatDate(new Date(i), z, f);
+    return { respuestas: normalizar(r, false), hojas: normalizar(estadoHojas, false), textFinder, fechas };
+  };
+  // Donde difieren: el primer camino distinto, con lo que da cada uno
+  const diferencia = (a, b, camino = '') => {
+    if (JSON.stringify(a) === JSON.stringify(b)) return null;
+    if (a && b && typeof a === 'object' && typeof b === 'object') {
+      for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+        const d = diferencia(a[k], b[k], camino + '/' + k);
+        if (d) return d;
+      }
+    }
+    return camino + ': prueba_servidor da ' + JSON.stringify(a)?.slice(0, 120) + ' y servidor_simulado da ' + JSON.stringify(b)?.slice(0, 120);
+  };
+  const A = secuencia(lados.prueba_servidor);
+  const B = secuencia(lados.servidor_simulado);
+  ver('CO1 la secuencia hace lo esperado (cliente guardado, revisado y sin pendientes)',
+    A.respuestas[1][1].ok === true && A.respuestas[3][1].error === 'no_autorizado' &&
+    A.respuestas[4][1].pedidos.length === 1 && A.respuestas[8][1].pedidos.length === 0, JSON.stringify(A.respuestas).slice(0, 300));
+  for (const parte of ['respuestas', 'hojas', 'textFinder', 'fechas']) {
+    const d = diferencia(A[parte], B[parte]);
+    ver(`CO2 contrato: ${parte} iguales en los dos simuladores`, !d, d || '');
+  }
+  } catch (e) {
+    ver('contrato de simuladores: la seccion se corto con un error de JavaScript: ' + String((e && e.message) || e).slice(0, 160), false);
+  } finally {
+    ctx.getConfig = configAntes;
+  }
+  console.log(`Casos del contrato entre simuladores: ${ok + fallas - antesK}`);
 }
 
 console.log(`\n${ok}/${ok + fallas} pruebas bien`);

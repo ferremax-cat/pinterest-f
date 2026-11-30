@@ -202,6 +202,8 @@ function refrescarPorPromos() {
 // El icono depende del cliente activo: rehacerlo cuando cambia
 document.addEventListener('carrito:cambio', crearIcono);
 document.addEventListener('cliente:cambio', crearIcono);
+// Un cliente con el carrito habilitado recien lo ve con su token
+document.addEventListener('auth:token-listo', crearIcono);
 document.addEventListener('promos:actualizadas', refrescarPorPromos);
 setTimeout(crearIcono, 1800);
 

@@ -23,25 +23,36 @@ function fmt(n) {
   return '$' + Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 });
 }
 
-export async function consultarPendientes() {
+// Una consulta en curso se reutiliza: quien llama mientras tanto (el arranque,
+// el toque en el icono, confirmar un pedido) recibe la misma
+let consultaEnCurso = null;
+
+/** Consulta los pedidos para revisar y repinta el icono. Devuelve true si la respuesta llego */
+export function consultarPendientes() {
+  if (!consultaEnCurso) consultaEnCurso = consultar().finally(() => { consultaEnCurso = null; });
+  return consultaEnCurso;
+}
+
+async function consultar() {
 
   const t0 = performance.now();
   if (!esVendedor() || !sessionStorage.getItem('authToken')) {
     pendientes = [];
     pintarIcono();
-    return;
+    return false;
   }
-    try {
+  let ok = false;
+  try {
     const d = await window.Api.llamar({
       accion: 'pedidos_pendientes',
       token: sessionStorage.getItem('authToken')
     });
-    pendientes = d.ok ? d.pedidos : [];
+    // Si el servidor no responde bien, queda la lista que ya habia (el panel lo avisa)
+    if (d.ok) { pendientes = d.pedidos || []; ok = true; }
     reintentoPendientes = false;
   } catch (e) {
-    pendientes = [];
-    // Si fallo, un solo intento mas en medio minuto: sin esto el icono no
-    // aparece hasta que el vendedor vuelve a entrar
+    // Si fallo, un solo intento mas en medio minuto: sin esto la lista no se
+    // actualiza hasta que el vendedor toca el icono o vuelve a entrar
     if (!reintentoPendientes) {
       reintentoPendientes = true;
       setTimeout(consultarPendientes, 30000);
@@ -49,12 +60,18 @@ export async function consultarPendientes() {
   }
   console.log('[Revision] pendientes en', Math.round(performance.now() - t0), 'ms —', pendientes.length, 'pedidos');
   pintarIcono();
+  return ok;
 }
 
+/**
+ * El icono, siempre a la vista para quien revisa (vendedor y admin), para poder
+ * buscar pedidos nuevos cuando se quiera. Se distingue de un vistazo: con
+ * pendientes, azul y con el numero; sin pendientes, gris y sin numero.
+ * Tocarlo consulta y abre el panel (tocarIcono)
+ */
 function pintarIcono() {
   let btn = document.getElementById('btn-revision');
-
-  if (!pendientes.length) {
+  if (!esVendedor()) {
     btn?.remove();
     return;
   }
@@ -65,59 +82,53 @@ function pintarIcono() {
     btn = document.createElement('button');
     btn.id = 'btn-revision';
     btn.type = 'button';
-    btn.title = 'Pedidos de clientes para revisar';
-    btn.style.cssText = 'position:relative;width:32px;height:32px;border-radius:50%;' +
-      'background:#2563eb;color:#fff;border:none;display:inline-flex;' +
-      'align-items:center;justify-content:center;cursor:pointer;padding:0;' +
-      'margin:0 4px;flex-shrink:0;';
     const iconos = nav.querySelector('.iconos');
     if (iconos) nav.insertBefore(btn, iconos);
     else nav.appendChild(btn);
-    btn.addEventListener('click', abrirPanel);
+    btn.addEventListener('click', tocarIcono);
   }
 
-  btn.innerHTML = SVG_BANDEJA +
-    `<span style="position:absolute;top:-5px;right:-5px;background:#fff;color:#2563eb;
+  const n = pendientes.length;
+  btn.dataset.estado = n ? 'hay' : 'vacio';
+  btn.title = n ? `${n} pedido${n !== 1 ? 's' : ''} de clientes para revisar`
+    : 'Sin pedidos de clientes para revisar (tocá para buscar)';
+  btn.style.cssText = 'position:relative;width:32px;height:32px;border-radius:50%;' +
+    (n ? 'background:#2563eb;color:#fff;' : 'background:#e5e7eb;color:#9ca3af;') +
+    'border:none;display:inline-flex;align-items:center;justify-content:center;' +
+    'cursor:pointer;padding:0;margin:0 4px;flex-shrink:0;';
+  btn.innerHTML = SVG_BANDEJA + (n
+    ? `<span class="rv-numero" style="position:absolute;top:-5px;right:-5px;background:#fff;color:#2563eb;
       border:1.5px solid #2563eb;border-radius:9px;min-width:17px;height:17px;
       font-size:10px;font-weight:700;display:flex;align-items:center;
-      justify-content:center;">${pendientes.length}</span>`;
+      justify-content:center;">${n}</span>`
+    : '');
 }
 
 /**
- * El icono aparece sin consultar nada: la lista se pide recien al abrirlo.
- * Asi no se suma una consulta al entrar que muchas veces no se usa.
+ * Tocar el icono: el panel se abre en el acto, diciendo que busca, y se
+ * consulta (una sola vez aunque se toque seguido: consultarPendientes reutiliza
+ * la consulta en curso). Con la respuesta se vuelve a pintar; si fallo, queda
+ * la lista de antes con un aviso. Si el panel se cerro mientras tanto, no se reabre
  */
-function pintarIconoVacio() {
-  if (document.getElementById('btn-revision')) return;
-  const nav = document.querySelector('nav');
-  if (!nav) return;
-
-  const btn = document.createElement('button');
-  btn.id = 'btn-revision';
-  btn.type = 'button';
-  btn.title = 'Pedidos de clientes para revisar';
-  btn.style.cssText = 'position:relative;width:32px;height:32px;border-radius:50%;' +
-    'background:#2563eb;color:#fff;border:none;display:inline-flex;' +
-    'align-items:center;justify-content:center;cursor:pointer;padding:0;' +
-    'margin:0 4px;flex-shrink:0;';
-  btn.innerHTML = SVG_BANDEJA;
-
-  const iconos = nav.querySelector('.iconos');
-  if (iconos) nav.insertBefore(btn, iconos);
-  else nav.appendChild(btn);
-
-  btn.addEventListener('click', async () => {
-    btn.disabled = true;
-    await consultarPendientes();
-    btn.disabled = false;
-    abrirPanel();
-  });
+async function tocarIcono() {
+  abrirPanel({ buscando: true });
+  const ok = await consultarPendientes();
+  if (document.getElementById('panel-revision')) abrirPanel({ error: !ok });
 }
 
-function abrirPanel() {
+/** opc.buscando: la consulta esta en curso; opc.error: no se pudo consultar (se ve la lista de antes) */
+function abrirPanel(opc = {}) {
   document.getElementById('panel-revision')?.remove();
 
-  if (!pendientes.length) return;
+  const n = pendientes.length;
+  const sub = opc.buscando ? 'Buscando pedidos nuevos…' : `${n} pendiente${n !== 1 ? 's' : ''}`;
+  const aviso = opc.error
+    ? '<p class="pp-aviso" style="margin:0 0 8px;padding:8px 10px;border-radius:6px;background:#fff7ed;color:#9a3412;font-size:13px">' +
+      'No se pudo consultar ahora: esta es la lista de antes. Probá de nuevo en un rato.</p>'
+    : '';
+  const vacio = !n && !opc.buscando
+    ? '<p class="pp-vacio" style="margin:12px 0;color:#6b7280;text-align:center">No hay pedidos para revisar</p>'
+    : '';
 
   const cont = document.createElement('div');
   cont.id = 'panel-revision';
@@ -143,13 +154,14 @@ function abrirPanel() {
       <div class="pp-cab">
         <div>
           <p class="pp-titulo">Pedidos para revisar</p>
-          <p class="pp-sub">${pendientes.length} pendiente${pendientes.length !== 1 ? 's' : ''}</p>
+          <p class="pp-sub">${sub}</p>
         </div>
         <button class="pp-cerrar">&times;</button>
       </div>
-      <div class="pp-lista">${filas}</div>
+      ${aviso}${vacio}<div class="pp-lista">${filas}</div>
     </div>`;
 
+  cont.dataset.estado = opc.buscando ? 'buscando' : opc.error ? 'error' : 'listo';
   document.body.appendChild(cont);
 
   cont.addEventListener('click', (e) => { if (e.target === cont) cont.remove(); });
@@ -196,10 +208,20 @@ async function revisar(id, boton) {
 
 // Consultar despues de que la app termino de cargar, para no coincidir
 // con las demas consultas del inicio
-setTimeout(consultarPendientes, 3000);
+// Una sola vez por carga de pagina: la primera de las dos (a los 3 s, o cuando
+// llega el token) que encuentre token. Antes corrian las dos cuando el token
+// llegaba antes de los 3 s. Tocar el icono y confirmar un pedido siguen
+// consultando, con la consulta en curso reutilizada
+let arranqueHecho = false;
+function consultarAlArrancar() {
+  if (arranqueHecho || !sessionStorage.getItem('authToken')) return;
+  arranqueHecho = true;
+  consultarPendientes();
+}
+setTimeout(consultarAlArrancar, 3000);
 
 // El personal entra sin token y lo recibe despues: sin esto, la consulta
 // de los 3 segundos no encuentra token y la bandeja no aparece
-document.addEventListener('auth:token-listo', () => consultarPendientes());
+document.addEventListener('auth:token-listo', consultarAlArrancar);
 
 window.Revision = { consultarPendientes, abrirPanel };

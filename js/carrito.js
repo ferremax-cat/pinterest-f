@@ -34,7 +34,12 @@ export function carritoHabilitado() {
 
   if (!puedePedir()) return false;
   if (!SOLO_VENDEDORES) return true;
-  return getRol() !== 'cliente_estandar';
+  if (getRol() !== 'cliente_estandar') return true;
+  // Cliente: solo si su cuenta esta en clientes_carrito (config del servidor,
+  // lo pregunta habilitarCarritoCliente) Y ya tiene el token en la mano. Si el
+  // login le falla no ve nada nuevo: el boton de agregar sin token terminaria
+  // en un error al confirmar
+  return sessionStorage.getItem('carritoCliente') === 'si' && !!sessionStorage.getItem('authToken');
 }
 
 // Mapa de imagenes: se carga una vez y sirve para los productos que se
@@ -1116,6 +1121,9 @@ document.addEventListener('auth:token-listo', () => {
   intentosReconexion = 0;
   document.getElementById('franja-sin-servicio')?.remove();
   window.Precios?.repintarTodos();
+  // Un cliente con el carrito habilitado no tenia el boton: se crea con su
+  // token (si ya existe, o si no corresponde, no hace nada)
+  crearBotonFlotante();
   refrescarBotonFlotante();
 });
 
@@ -1124,6 +1132,62 @@ setTimeout(avisarSinServicio, 2000);
 // El personal entra sin esperar el token: pedirlo ya, en segundo plano.
 // Tambien cubre una sesion que quedo degradada en un login anterior
 if (sessionStorage.getItem('authDegradado') === '1') pedirToken();
+
+// ---------- carrito de clientes, cuenta por cuenta ----------
+// Los clientes entran sin token (esClienteSinToken, loginManager.js). Si su
+// cuenta esta en la fila clientes_carrito de la config del servidor, piden el
+// token y, cuando llega, ven el carrito (carritoHabilitado). Se pregunta una
+// vez por sesion: la respuesta queda en sessionStorage, carritoCliente 'si' o
+// 'no' (el login la borra). Sin la fila, con un error o con un servidor
+// viejo: 'no', y todo queda como antes. No se marca authDegradado: si el
+// login falla no aparece la franja de reconexion y el cliente ve lo de siempre
+const ESPERA_ROL_MS = 15000;
+const CORTE_CARRITO_CLIENTE_MS = 10000;
+
+// El rol del cliente sale del menu de funcionalidades, que aparece un rato despues de cargar
+async function esperarRol() {
+  const desde = Date.now();
+  while (!getRol() && Date.now() - desde < ESPERA_ROL_MS) await new Promise(r => setTimeout(r, 300));
+  return getRol();
+}
+
+async function habilitarCarritoCliente() {
+  if (!SOLO_VENDEDORES || sessionStorage.getItem('carritoCliente') !== null) return;
+  if (await esperarRol() !== 'cliente_estandar') return;
+  if (sessionStorage.getItem('carritoCliente') !== null) return;
+  let cuenta = '';
+  try { cuenta = String(JSON.parse(localStorage.getItem('clientData') || '{}').account || '').trim(); } catch (e) {}
+  if (!cuenta) return;
+
+  // La direccion del servidor, como la deja api.js en la pagina (window.Api)
+  const url = window.Api?.URL;
+  if (!url) { sessionStorage.setItem('carritoCliente', 'no'); return; }
+  let habilitado = false;
+  const control = new AbortController();
+  const corte = setTimeout(() => control.abort(), CORTE_CARRITO_CLIENTE_MS);
+  try {
+    const r = await fetch(url + '?accion=carrito_cliente&cuenta=' + encodeURIComponent(cuenta),
+      { cache: 'no-store', signal: control.signal });
+    const d = await r.json();
+    habilitado = d?.ok === true && d.habilitado === true;
+  } catch (e) {
+    console.info('[Carrito] No se pudo saber si la cuenta tiene el carrito habilitado:', e?.message || e);
+  } finally {
+    clearTimeout(corte);
+  }
+  sessionStorage.setItem('carritoCliente', habilitado ? 'si' : 'no');
+  if (!habilitado) return;
+
+  // Con el token, auth:token-listo muestra el carrito y las promociones
+  if (await pedirToken()) return;
+  // Sin token el cliente sigue como antes, sin carrito. Queda registrado (sin
+  // la clave; la cuenta en el detalle) para enterarse de quien no pudo entrar
+  window.RegistroFallos?.registrarFallo('carrito_cliente_sin_token', 'cuenta ' + cuenta + ' · ' +
+    (sessionStorage.getItem('authMotivo') || 'sin motivo'), 'sin clave · (cliente_estandar)');
+  sessionStorage.removeItem('authMotivo');
+}
+
+habilitarCarritoCliente();
 
 // ---------- revision de pedidos ----------
 

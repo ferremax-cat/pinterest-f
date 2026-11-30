@@ -866,7 +866,7 @@ function calcularSemaforo(lineas, cupo, totalNeto) {
 
 // "El servicio Hojas de calculo fallo al acceder al documento" y parecidos:
 // se reintenta dentro del mismo bloqueo, con pausas cortas (3 intentos)
-const VERSION_API = 'v47-filtro-fechas';
+const VERSION_API = 'v48-carrito-clientes';
 // Registro de cada guardado (solo se agregan filas). Si la hoja no existe se
 // omite: se crea una vez desde el editor con crearRegistroGuardados()
 const HOJA_REGISTRO = 'registro_guardados';
@@ -897,6 +897,16 @@ function cuentasAlta() {
   return String(getConfig().cuentas_alta || '').split(/[,|\s]+/).map(s => s.trim()).filter(Boolean);
 }
 const esCuentaAlta = cuenta => cuentasAlta().indexOf(String(cuenta).trim()) >= 0;
+
+/**
+ * Clientes con el carrito habilitado: clave clientes_carrito de la hoja config
+ * ("7, 20271"). Sin la fila o vacia: ningun cliente arma pedidos (como antes:
+ * la app no les muestra el carrito y guardar_pedido los rechaza). Al editarla,
+ * limpiarCacheConfig para que rija en el acto
+ */
+function cuentasCarrito() {
+  return String(getConfig().clientes_carrito || '').split(/[,|\s]+/).map(s => s.trim()).filter(Boolean);
+}
 // Mientras falta la cuenta, la columna numero de la cabecera guarda el ALTA-n
 // (texto, como los PRU-n): asi queda con la cabecera desde la primera escritura.
 // Al asignar la cuenta se reemplaza por el numero APP
@@ -1615,6 +1625,14 @@ function accionGuardarPedido(body) {
                            ...(faltaCuenta ? { alta: true } : {}),
                            ...(completadas ? { completadas } : {}) });
       }
+    }
+
+    // Un cliente arma pedidos solo si su cuenta esta en clientes_carrito (config),
+    // no solo porque la app le muestre el carrito. Va despues del control de
+    // repetido: un reintento de un pedido ya guardado responde bien aunque
+    // mientras tanto hayan sacado la cuenta de la lista. No escribe nada
+    if (String(p.rol || '').trim() === 'cliente_estandar' && cuentasCarrito().indexOf(cuenta) < 0) {
+      return responder({ ok: false, error: 'carrito_no_habilitado' });
     }
 
     // Con observaciones, su hoja tiene que estar bien armada antes de escribir nada
@@ -3106,6 +3124,14 @@ function doGet(e) {
     }
     if (accion === 'version') {
       return responder({ ok: true, version: VERSION_API });
+    }
+    // Si la cuenta de un cliente tiene el carrito habilitado (clientes_carrito).
+    // Sin token: el cliente entra sin token y lo pide solo si la respuesta es si.
+    // Solo dice si o no (lo mismo se puede saber con el login y un intento de
+    // guardar); lee la config de la cache, sin abrir hojas
+    if (accion === 'carrito_cliente') {
+      const c = String((e && e.parameter && e.parameter.cuenta) || '').trim();
+      return responder({ ok: true, habilitado: !!c && cuentasCarrito().indexOf(c) >= 0 });
     }
     if (accion === 'limpiar_cache_fin') {
        limpiarCacheFinanzas();
