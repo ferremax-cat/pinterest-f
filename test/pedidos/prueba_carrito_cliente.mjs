@@ -162,6 +162,8 @@ const delCliente = cab().find(f => col(f, 'rol_creador') === 'cliente_estandar')
 ver('1 el pedido queda con el rol y la cuenta del cliente', !!delCliente && col(delCliente, 'cliente') === '100' &&
   col(delCliente, 'usuario') === '100' && col(delCliente, 'cant_lineas') === 2, JSON.stringify(delCliente));
 ver('1 sus lineas', srv.estado.hojas.pedidos_lineas.slice(1).filter(l => l[0] === delCliente?.[0]).length === 2);
+ver('1 serie CLI: el pedido del cliente queda CLI-1 y la pantalla lo dice', col(delCliente, 'numero') === 'CLI-1' &&
+  p.$('#carrito-panel .cp-exito-num')?.textContent.includes('N° CLI-1'), p.$('#carrito-panel .cp-exito-num')?.textContent);
 ver('1 sin registros de fallos', p.registros.length === 0, JSON.stringify(p.registros));
 await dormir(3200);
 ver('1 el cliente no tiene el icono de revision', !p.Q('#btn-revision'));
@@ -181,6 +183,8 @@ p.Q('#btn-revision').click();
 ver('2 el toque en el icono consulta y abre el panel', await esperar(() => p.Q('#panel-revision')?.dataset.estado === 'listo') &&
   p.pendientesPedidos() === 2, JSON.stringify(p.llamadas));
 ver('2 el pedido del cliente esta en la lista', p.$('#panel-revision').textContent.includes('100'));
+ver('2 la fila de revisar muestra su numero: N° CLI-1', p.$('#panel-revision .pp-numero')?.textContent === 'N° CLI-1',
+  p.$('#panel-revision .pp-meta')?.textContent);
 p.$('#panel-revision .rv-abrir').click();
 ver('2 "Revisar" carga el pedido en el carrito del vendedor', await esperar(() => p.w.Carrito.cantidadDe('P001') === 2 && p.w.Carrito.cantidadDe('P002') === 1));
 ver('2 con el origen del pedido del cliente', p.w.Carrito.getOrigen() === delCliente?.[0]);
@@ -189,6 +193,7 @@ await dormir(300);
 p.$('#carrito-panel .cp-confirmar').click();
 ver('2 confirma la revision', await esperar(() => !!p.$('#carrito-panel .cp-exito'), 8000), p.$('#carrito-panel')?.textContent.slice(0, 300));
 const revision = cab().find(f => col(f, 'id_pedido_origen') === delCliente?.[0]);
+ver('2 la revision toma el numero normal (1), no un CLI', col(revision, 'numero') === 1, JSON.stringify(revision && col(revision, 'numero')));
 ver('2 la revision queda vinculada al pedido del cliente, como del vendedor', !!revision &&
   col(revision, 'rol_creador') === 'vendedor_estandar' && col(revision, 'cliente') === '100', JSON.stringify(revision));
 await esperar(() => p.pendientesPedidos() >= 3);

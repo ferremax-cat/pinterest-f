@@ -19,6 +19,11 @@ function esVendedor() {
   return window.Carrito.puedePedir() && rol !== 'cliente_estandar';
 }
 
+// Un texto que viene del servidor, para ponerlo en el HTML
+function escTexto(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 function fmt(n) {
   return '$' + Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 });
 }
@@ -142,7 +147,7 @@ function abrirPanel(opc = {}) {
       <div class="pp-fila">
         <div class="pp-desc">
           <p class="pp-nombre">${p.nombre}${p.prueba ? ' <b style="color:#b45309">· PRUEBA</b>' : ''}</p>
-          <p class="pp-meta">${p.cliente} · ${fecha} · ${p.lineas} artículo${p.lineas !== 1 ? 's' : ''}</p>
+          <p class="pp-meta">${p.numero ? `<b class="pp-numero">N° ${escTexto(p.numero)}</b> · ` : ''}${p.cliente} · ${fecha} · ${p.lineas} artículo${p.lineas !== 1 ? 's' : ''}</p>
           <p class="pp-precio" style="color:#111"><b>${fmt(p.total)}</b></p>
         </div>
         <button class="rv-abrir" data-id="${p.id}">Revisar</button>
