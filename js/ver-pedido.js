@@ -143,6 +143,8 @@ export function htmlPedido(d) {
   const delCliente = !d.delCliente ? ''
     : d.revisadoEn ? `<p class="cc-aviso">Lo cargó el cliente y ya se revisó: la revisión es el N° ${esc(d.revisadoEn)}.</p>`
     : '<p class="cc-aviso">Lo cargó el cliente y todavía no se revisó.</p>';
+  // Una revision: de que pedido del cliente viene. En los demas pedidos no se agrega nada
+  const deRevision = d.revisionDe ? `<p class="cc-aviso">Revisión del pedido que cargó el cliente: N° ${esc(d.revisionDe)}.</p>` : '';
   const buscador = lineas.length >= MIN_LINEAS_BUSCADOR
     ? '<input type="search" class="cc-buscar vp-buscar" placeholder="Buscar en este pedido (código o nombre)" aria-label="Buscar en este pedido">' : '';
   const htmlLineas = lineas.map(l => `
@@ -163,7 +165,7 @@ export function htmlPedido(d) {
       <p class="cc-nota">Cargado por: ${esc(d.cargadoPor)} · ${lineas.length === 1 ? '1 línea' : lineas.length + ' líneas'}${impreso}</p>
       <p class="vp-total">${esc(fmt(d.totalNeto))}</p>
     </div>
-    ${delCliente}
+    ${delCliente}${deRevision}
     ${htmlObservaciones(d)}
     ${buscador}
     <p class="cc-nota vp-sin" hidden>Ninguna línea coincide.</p>
@@ -239,7 +241,12 @@ export async function abrirVista(id, opc = {}) {
   const inp = h.cuerpo.querySelector('.vp-buscar');
   inp?.addEventListener('input', () => filtrarLineas(h.cuerpo, inp.value));
   resaltar(h.cuerpo, opc.sku);
-  pie(h, [volver, d.sePuedeCambiar && opc.alCambiar && ['Cambiar el cliente', 'hj-btn', () => opc.alCambiar(d.id)]]);
+  // Una revision de un pedido de cliente: abrir el original (lo que pidio el
+  // cliente) en la misma hoja. Su Volver vuelve a esta revision, y el de la
+  // revision, a donde se vino. Solo si el servidor manda el id (puede verlo)
+  const verOriginal = d.revisionDeId && ['Ver el pedido del cliente', 'hj-btn',
+    () => abrirVista(d.revisionDeId, { hoja: h, alVolver: () => abrirVista(id, { ...opc, hoja: h }) })];
+  pie(h, [volver, verOriginal, d.sePuedeCambiar && opc.alCambiar && ['Cambiar el cliente', 'hj-btn', () => opc.alCambiar(d.id)]]);
 }
 
 /** Pedidos de un cliente: elegirlo, el periodo y la lista. Devuelve { estado() } */
