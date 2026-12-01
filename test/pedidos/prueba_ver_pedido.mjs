@@ -263,5 +263,43 @@ await tick();
 escribir(cont3.querySelector('.vp-cli-buscar'), 'cien');
 ver('por cliente: si la lista de clientes no carga, no se cae', texto(cont3).includes('Ningún cliente coincide.'));
 
+// Serie CLI: desde una revision se abre el pedido del cliente, y se vuelve por el mismo camino
+{
+  respuestas.ver_pedido = b => Promise.resolve(b.id === 'orig-1'
+    ? { ...pedidoBase({ numero: 'CLI-3', delCliente: true, revisadoEn: 'APP-7' }), id: b.id }
+    : { ...pedidoBase({ revisionDe: 'CLI-3', revisionDeId: 'orig-1' }), id: b.id });
+  let volvioLista = 0;
+  await VP.abrirVista('p-rev', { alVolver: () => { volvioLista++; } }); await tick();
+  ver('revision: el boton "Ver el pedido del cliente"', !!boton('Ver el pedido del cliente') && !!boton('Volver'));
+  boton('Ver el pedido del cliente').click(); await tick();
+  ver('revision: el boton abre el original (ver_pedido con su id) en la misma hoja',
+    llamadas.at(-1).b.id === 'orig-1' && $('.hj-titulo')?.textContent === 'Pedido N° CLI-3' && $$('.hj-titulo').length === 1);
+  ver('el original: sin el boton (no es una revision) y con Volver', !boton('Ver el pedido del cliente') && !!boton('Volver'));
+  boton('Volver').click(); await tick();
+  ver('Volver desde el original vuelve a la revision, no a la lista', llamadas.at(-1).b.id === 'p-rev' && volvioLista === 0 &&
+    $('.hj-titulo')?.textContent === 'Pedido N° APP-7' && !!boton('Ver el pedido del cliente'));
+  boton('Volver').click();
+  ver('Volver desde la revision vuelve a la lista de donde se vino', volvioLista === 1);
+  respuestas.ver_pedido = b => Promise.resolve({ ...pedidoBase(), id: b.id });
+  await VP.abrirVista('p-normal', { alVolver: () => {} }); await tick();
+  ver('un pedido normal: sin el boton "Ver el pedido del cliente"', !boton('Ver el pedido del cliente') && !!boton('Volver'));
+  respuestas.ver_pedido = b => Promise.resolve({ ...pedidoBase({ revisionDe: '' , revisionDeId: '' }), id: b.id });
+  await VP.abrirVista('p-sin', { alVolver: () => {} }); await tick();
+  ver('una revision sin permiso para ver el original (sin id): sin el boton', !boton('Ver el pedido del cliente'));
+}
+
+// Serie CLI: la vista de una revision dice de que pedido del cliente viene; los demas, nada
+{
+  const conRev = texto(armar(pedidoBase({ revisionDe: 'CLI-3' })));
+  ver('vista: una revision dice "Revisión del pedido que cargó el cliente: N° CLI-3."',
+    conRev.includes('Revisión del pedido que cargó el cliente: N° CLI-3.'), conRev.slice(0, 300));
+  const normal = armar(pedidoBase());
+  ver('vista: un pedido normal no dice nada de revision (ni linea vacia ni guion)',
+    !texto(normal).includes('Revisión') && !texto(normal).includes('—') &&
+    [...normal.querySelectorAll('.cc-aviso')].every(p => p.textContent.trim() !== ''), texto(normal).slice(0, 300));
+  const esc11 = armar(pedidoBase({ revisionDe: '<i class="zz-marca">X</i>' }));
+  ver('vista: el numero se escapa', esc11.querySelector('.zz-marca') === null && texto(esc11).includes('<i class="zz-marca">X</i>'));
+}
+
 console.log(`\n${ok}/${ok + fallas} pruebas bien`);
 process.exit(fallas ? 1 : 0);

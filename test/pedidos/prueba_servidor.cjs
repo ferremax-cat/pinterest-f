@@ -1087,7 +1087,7 @@ if (!SOLO_CASO_REAL) {
   ver('P6 semaforo: la promocion queda fuera del descuento sobre el total (655 en verde)', fc[C('verde')] === 655 &&
     fc[C('total_neto')] === 655, `${fc[C('verde')]} ${fc[C('total_neto')]}`);
   const regPP = hojas.registro_guardados.slice(1).find(f => f[1] === pp.id);
-  ver('P7 version del servidor: v48-carrito-clientes', regPP?.[8] === 'v48-carrito-clientes', regPP?.[8]);
+  ver('P7 version del servidor: v49-serie-clientes', regPP?.[8] === 'v49-serie-clientes', regPP?.[8]);
 
   const bp = ctx.accionPedidosParaImprimir({ token: 'ofi', modo: 'pendientes' });
   const lp = (bp.pedidos.find(x => x.id === pp.id) || {}).lineas || [];
@@ -1709,7 +1709,7 @@ if (!SOLO_CASO_REAL) {
     cb[CB('nombre_nueva')] === 'Cliente 200' && cb[CB('lista_anterior')] === 'D' && cb[CB('lista_nueva')] === 'E' &&
     cb[CB('quien')] === 'V1' && cb[CB('rol')] === 'vendedor_estandar' && cb[CB('estaba_impreso')] === 'NO' &&
     cb[CB('total_anterior')] === 800 && cb[CB('total_nuevo')] === 1010 && cb[CB('lineas_cambiadas')] === 2 &&
-    cb[CB('version')] === 'v48-carrito-clientes' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
+    cb[CB('version')] === 'v49-serie-clientes' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
   let det = [];
   try { det = JSON.parse(cb[CB('detalle_lineas')]); } catch (e) {}
   ver('C4 cambios_cuenta: detalle de las lineas que cambiaron (antes -> despues)', det.length === 2 &&
@@ -1992,7 +1992,7 @@ if (!SOLO_CASO_REAL) {
   // VP11. ver_pedido: campos, lineas y observaciones, nada de finanzas
   r = verP('vend', c1.id);
   ver('VP11 cabecera: solo estos campos', JSON.stringify(Object.keys(r)) === JSON.stringify(['ok', 'id', 'numero', 'fecha',
-    'cliente', 'nombre', 'cargadoPor', 'delCliente', 'revisadoEn', 'prueba', 'impreso', 'fechaImpresion', 'cambiado', 'lista',
+    'cliente', 'nombre', 'cargadoPor', 'delCliente', 'revisadoEn', 'revisionDe', 'revisionDeId', 'prueba', 'impreso', 'fechaImpresion', 'cambiado', 'lista',
     'totalBruto', 'descTotalPct', 'descExtraPct', 'totalNeto', 'obsLibre', 'sePuedeCambiar', 'lineas', 'obsLeidas', 'observaciones']),
     JSON.stringify(Object.keys(r)));
   ver('VP11 lineas: en orden, solo estos campos', r.lineas.length === 4 && r.lineas.every((l, k) => l.orden === k + 1 &&
@@ -2368,7 +2368,7 @@ if (!SOLO_CASO_REAL) {
   ver('CC4 y no duplica nada', cabDe(pd.id).length === 1 && lin(pd.id).length === 2);
 
   // CC5. Version
-  ver('CC5 version del servidor: v48-carrito-clientes', get({ accion: 'version' }).version === 'v48-carrito-clientes');
+  ver('CC5 version del servidor: v49-serie-clientes', get({ accion: 'version' }).version === 'v49-serie-clientes');
   } catch (e) {
     ver('carrito por cliente: la seccion se corto con un error de JavaScript: ' + String((e && e.message) || e).slice(0, 160), false);
   } finally {
@@ -2492,6 +2492,163 @@ if (!SOLO_CASO_REAL) {
     ctx.getConfig = configAntes;
   }
   console.log(`Casos del contrato entre simuladores: ${ok + fallas - antesK}`);
+}
+
+// ---------- serie CLI para los pedidos de clientes (v49) ----------
+{
+  const antesL = ok + fallas;
+  const configAntes = ctx.getConfig, lockAntes = ctx.LockService, propsAntes = ctx.PropertiesService;
+  try {
+  ctx.getConfig = () => ({ cuenta_prueba: '999', cuentas_alta: '157,158,159', clientes_carrito: '100,200,999' });
+  tokens.cli200 = { rol: 'cliente_estandar', cod: '200', usr: '200' };
+  tokens.cli999 = { rol: 'cliente_estandar', cod: '999', usr: '999' };
+  const num = id => cabDe(id)[0]?.[C('numero')];
+
+  // CL1. Un cliente guarda: CLI-1, y el siguiente CLI-2 (texto en la celda, contador propio)
+  reiniciar();
+  const c1 = pedido(1), c2 = pedido(2);
+  let r1 = guardar(c1, 'cli'), r2 = guardar(c2, 'cli');
+  ver('CL1 el pedido del cliente sale CLI-1', r1.ok && r1.numero === 'CLI-1' && num(c1.id) === 'CLI-1', JSON.stringify(r1));
+  ver('CL1 el siguiente sale CLI-2', r2.ok && r2.numero === 'CLI-2' && num(c2.id) === 'CLI-2', JSON.stringify(r2));
+  ver('CL1 contador propio en 2; el normal sin tocar', props.ultimo_numero_cliente === '2' && !('ultimo_numero_pedido' in props),
+    JSON.stringify(props));
+  ver('CL1 registro_guardados con el CLI', hojas.registro_guardados.slice(1).map(f => f[2]).join() === 'CLI-1,CLI-2');
+
+  // CL2. Vendedor, cliente, vendedor: la serie normal sin salto
+  reiniciar();
+  const v1 = pedido(1), cc = pedido(1), v2 = pedido(1);
+  const nums = [guardar(v1).numero, guardar(cc, 'cli').numero, guardar(v2).numero];
+  ver('CL2 vendedor APP-1, cliente CLI-1, vendedor APP-2: sin hueco', JSON.stringify(nums) === '["APP-1","CLI-1","APP-2"]', JSON.stringify(nums));
+
+  // CL3. La revision de un CLI toma el numero normal y el CLI deja de estar pendiente
+  reiniciar();
+  const orig = pedido(2); guardar(orig, 'cli');
+  let pend = ctx.accionPedidosPendientes({ token: 'vend' });
+  ver('CL3 pendientes: el CLI con su numero', pend.ok && pend.pedidos.length === 1 && pend.pedidos[0].numero === 'CLI-1', JSON.stringify(pend));
+  const rev = pedido(2, { idOrigen: orig.id, revision: 1 });
+  const rr = guardar(rev);
+  ver('CL3 la revision sale APP-1', rr.ok && rr.numero === 'APP-1', JSON.stringify(rr));
+  pend = ctx.accionPedidosPendientes({ token: 'vend' });
+  ver('CL3 revisado: ya no esta pendiente', pend.ok && pend.pedidos.length === 0);
+
+  // CL4. La cuenta de prueba sigue con PRU, la cargue un cliente o un vendedor
+  reiniciar();
+  const p9c = pedido(1, { cliente: '999' }), p9v = pedido(1, { cliente: '999' });
+  const r9c = guardar(p9c, 'cli999'), r9v = guardar(p9v);
+  ver('CL4 cliente de la cuenta de prueba: PRU-1, no CLI', r9c.ok && r9c.numero === 'PRU-1' && r9c.prueba === true, JSON.stringify(r9c));
+  ver('CL4 vendedor en la cuenta de prueba: PRU-2', r9v.ok && r9v.numero === 'PRU-2', JSON.stringify(r9v));
+  ver('CL4 ni CLI ni APP consumidos', !('ultimo_numero_cliente' in props) && !('ultimo_numero_pedido' in props), JSON.stringify(props));
+
+  // CL5. Dos clientes seguidos no repiten; el contador se lee y se graba dentro del bloqueo
+  reiniciar();
+  const eventos = [];
+  ctx.LockService = { getScriptLock: () => ({ waitLock: () => eventos.push('waitLock'), releaseLock: () => eventos.push('releaseLock') }) };
+  ctx.PropertiesService = { getScriptProperties: () => ({
+    getProperty: k => { if (k === 'ultimo_numero_cliente') eventos.push('lee'); return k in props ? props[k] : null; },
+    setProperty: (k, v) => { if (k === 'ultimo_numero_cliente') eventos.push('graba'); props[k] = v; }
+  }) };
+  const a100 = guardar(pedido(1), 'cli'), a200 = guardar(pedido(1, { cliente: '200' }), 'cli200');
+  ctx.LockService = lockAntes; ctx.PropertiesService = propsAntes;
+  ver('CL5 dos clientes seguidos: CLI-1 y CLI-2', a100.numero === 'CLI-1' && a200.numero === 'CLI-2', JSON.stringify([a100, a200]));
+  // En cada guardado: waitLock, lee, graba, releaseLock, en ese orden
+  const dentro = eventos.join(',') === 'waitLock,lee,graba,releaseLock,waitLock,lee,graba,releaseLock';
+  ver('CL5 el contador CLI se lee y se graba dentro del bloqueo', dentro, eventos.join(','));
+
+  // CL6. El reintento de un CLI ya guardado: duplicado ok, el mismo numero, sin consumir otro
+  reiniciar();
+  const d1 = pedido(2); guardar(d1, 'cli');
+  const propsD = JSON.stringify(props), filasD = cab().length, linD = hojas.pedidos_lineas.length;
+  const rd = guardar(d1, 'cli');
+  ver('CL6 reintento: duplicado ok con CLI-1', rd.ok && rd.duplicado === true && rd.numero === 'CLI-1', JSON.stringify(rd));
+  ver('CL6 sin consumir numero ni escribir filas', JSON.stringify(props) === propsD && cab().length === filasD &&
+    hojas.pedidos_lineas.length === linD, JSON.stringify(props));
+  ver('CL6 el siguiente sigue siendo CLI-2', guardar(pedido(1), 'cli').numero === 'CLI-2');
+
+  // CL7. El resguardo: sin la propiedad sigue desde el mayor CLI de la hoja; un CLI no mueve la serie normal
+  reiniciar();
+  guardar(pedido(1), 'cli'); guardar(pedido(1), 'cli'); guardar(pedido(1), 'cli');   // CLI-1..3
+  props.ultimo_numero_cliente = '0';
+  ver('CL7 contador perdido: sigue desde el mayor de la hoja (CLI-4)', guardar(pedido(1), 'cli').numero === 'CLI-4');
+  reiniciar();
+  guardar(pedido(1));                                   // APP-1
+  const grande = pedido(1); guardar(grande, 'cli');
+  cabDe(grande.id)[0][C('numero')] = 'CLI-9999';
+  delete props.ultimo_numero_pedido;
+  ver('CL7 un CLI-9999 en la hoja no cambia la serie normal (APP-2)', guardar(pedido(1)).numero === 'APP-2');
+
+  // CL8. Un rechazo o una verificacion fallida no consumen numero
+  reiniciar();
+  ctx.getConfig = () => ({ cuenta_prueba: '999', cuentas_alta: '157,158,159', clientes_carrito: '7' });
+  const rx = guardar(pedido(1), 'cli');
+  ctx.getConfig = () => ({ cuenta_prueba: '999', cuentas_alta: '157,158,159', clientes_carrito: '100,200,999' });
+  ver('CL8 rechazado (fuera de la lista): sin contador', rx.error === 'carrito_no_habilitado' && !('ultimo_numero_cliente' in props));
+  falla('pedidos_cabecera', 'appendRow', { veces: 2, fantasma: true });
+  const rf = guardar(pedido(1), 'cli');
+  ver('CL8 verificacion fallida: error y sin contador', !rf.ok && rf.error === 'verificacion_fallida' && !('ultimo_numero_cliente' in props),
+    JSON.stringify(rf) + ' ' + JSON.stringify(props));
+  ver('CL8 el siguiente bueno sale CLI-1', guardar(pedido(1), 'cli').numero === 'CLI-1');
+
+  // CL9. Lo que muestran ver_pedido, "Por cliente" y la etiqueta
+  reiniciar();
+  hojas.pedidos_cabecera[0] = ENC_CAB.concat(['cuenta_anterior', 'nombre_anterior', 'impresion_anterior', 'cambio_cuenta', 'cambio_cuenta_por']);
+  const o9 = pedido(1); guardar(o9, 'cli');
+  ver('CL9 etiquetaGuardada("CLI-3") es CLI-3, no APP-<fila>', ctx.etiquetaGuardada('CLI-3', 7) === 'CLI-3' &&
+    ctx.etiquetaGuardada('PRU-2', 7) === 'PRU-2' && ctx.etiquetaGuardada(5, 7) === 'APP-5');
+  let vp = ctx.accionVerPedido({ token: 'vend', id: o9.id });
+  ver('CL9 ver_pedido del pedido del cliente: N° CLI-1', vp.ok && vp.numero === 'CLI-1', JSON.stringify(vp).slice(0, 200));
+  const lc = ctx.accionPedidosDeCliente({ token: 'vend', cuenta: '100', periodo: '3meses' });
+  ver('CL9 "Por cliente": CLI-1, del cliente', lc.ok && lc.pedidos[0]?.numero === 'CLI-1' && lc.pedidos[0]?.delCliente === true, JSON.stringify(lc));
+  const r9 = pedido(1, { idOrigen: o9.id, revision: 1 }); guardar(r9);
+  vp = ctx.accionVerPedido({ token: 'vend', id: o9.id });
+  ver('CL9 el original revisado dice "revisado en" APP-1', vp.ok && vp.revisadoEn === 'APP-1', JSON.stringify(vp).slice(0, 200));
+
+  // CL10. Si falla grabar el contador, el pedido se guarda igual y el resguardo evita repetir
+  reiniciar();
+  falloProp = true;
+  const rp = guardar(pedido(1), 'cli');
+  falloProp = false;
+  ver('CL10 contador que falla: el pedido se guarda igual (CLI-1)', rp.ok && rp.numero === 'CLI-1' && !('ultimo_numero_cliente' in props), JSON.stringify(rp));
+  ver('CL10 el resguardo evita repetir: CLI-2', guardar(pedido(1), 'cli').numero === 'CLI-2');
+
+  // CL11. La vista de una revision dice de que pedido del cliente viene; un pedido normal, nada
+  reiniciar();
+  hojas.pedidos_cabecera[0] = ENC_CAB.concat(['cuenta_anterior', 'nombre_anterior', 'impresion_anterior', 'cambio_cuenta', 'cambio_cuenta_por']);
+  const o11 = pedido(1); guardar(o11, 'cli');
+  const r11 = pedido(1, { idOrigen: o11.id, revision: 1 }); guardar(r11);
+  const n11 = pedido(1); guardar(n11);
+  const vr = ctx.accionVerPedido({ token: 'vend', id: r11.id });
+  ver('CL11 la revision dice de que pedido del cliente viene: CLI-1', vr.ok && vr.revisionDe === 'CLI-1', JSON.stringify(vr).slice(0, 200));
+  const vn = ctx.accionVerPedido({ token: 'vend', id: n11.id });
+  ver('CL11 un pedido normal: revisionDe vacio', vn.ok && vn.revisionDe === '', JSON.stringify(vn.revisionDe));
+  const vo = ctx.accionVerPedido({ token: 'vend', id: o11.id });
+  ver('CL11 el original del cliente: sin revisionDe y con revisadoEn', vo.ok && vo.revisionDe === '' && vo.revisadoEn === 'APP-1');
+
+  // CL12. El id del original, para abrirlo: solo si quien mira puede verlo (puedeVerPedidosDe)
+  ver('CL12 la revision manda el id del original', vr.revisionDeId === o11.id, JSON.stringify(vr.revisionDeId));
+  ver('CL12 un pedido normal: sin id de original', vn.revisionDeId === '');
+  ver('CL12 el vendedor del cliente (V1) abre el original', ctx.accionVerPedido({ token: 'vend', id: o11.id }).ok === true);
+  ver('CL12 un vendedor ajeno (V2) no abre el original: no_autorizado',
+    ctx.accionVerPedido({ token: 'vend2', id: o11.id }).error === 'no_autorizado');
+  // La revision paso a una cuenta de V2 (cambio de cuenta): V2 ve la revision pero no el original de V1
+  const finAntes12 = ctx.getFinanzasCliente;
+  ctx.getFinanzasCliente = c => (String(c) === '300' ? { vendedor: 'V2', nombre: 'Cliente 300', cupoMes: 0, pgProm3M: 0 } : finAntes12(c));
+  cabDe(r11.id)[0][C('cliente')] = '300';
+  const v2r = ctx.accionVerPedido({ token: 'vend2', id: r11.id });
+  ver('CL12 quien ve la revision pero no el original: ni numero ni id ni boton', v2r.ok && v2r.revisionDe === '' && v2r.revisionDeId === '',
+    JSON.stringify([v2r.ok, v2r.error, v2r.revisionDe, v2r.revisionDeId]));
+  ctx.getFinanzasCliente = finAntes12;
+  cabDe(r11.id)[0][C('cliente')] = '100';
+  cabDe(o11.id)[0][C('estado')] = 'anulado';
+  const vAn = ctx.accionVerPedido({ token: 'vend', id: r11.id });
+  ver('CL12 original anulado: sin id (no se ofrece abrirlo)', vAn.ok && vAn.revisionDeId === '');
+  } catch (e) {
+    ver('serie CLI: la seccion se corto con un error de JavaScript: ' + String((e && e.message) || e).slice(0, 160), false);
+  } finally {
+    ctx.getConfig = configAntes; ctx.LockService = lockAntes; ctx.PropertiesService = propsAntes;
+    falloProp = false;
+    delete tokens.cli200; delete tokens.cli999;
+  }
+  console.log(`Casos de la serie CLI: ${ok + fallas - antesL}`);
 }
 
 console.log(`\n${ok}/${ok + fallas} pruebas bien`);

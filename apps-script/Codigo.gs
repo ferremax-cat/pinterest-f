@@ -866,7 +866,7 @@ function calcularSemaforo(lineas, cupo, totalNeto) {
 
 // "El servicio Hojas de calculo fallo al acceder al documento" y parecidos:
 // se reintenta dentro del mismo bloqueo, con pausas cortas (3 intentos)
-const VERSION_API = 'v48-carrito-clientes';
+const VERSION_API = 'v49-serie-clientes';
 // Registro de cada guardado (solo se agregan filas). Si la hoja no existe se
 // omite: se crea una vez desde el editor con crearRegistroGuardados()
 const HOJA_REGISTRO = 'registro_guardados';
@@ -1669,12 +1669,17 @@ function accionGuardarPedido(body) {
     const ahora = new Date();
     // El cliente de prueba lleva su propia numeracion (PRU-n, guardada como
     // texto): no consume ni altera la de los pedidos reales. Un cliente nuevo
-    // no lleva numero APP hasta que se le asigna la cuenta: solo su ALTA-n. Los
-    // contadores se guardan recien despues de verificar: un intento fallido no
-    // consume numero
+    // no lleva numero APP hasta que se le asigna la cuenta: solo su ALTA-n. El
+    // pedido que arma un cliente lleva su serie aparte (CLI-n, texto): lo que se
+    // imprime es su revision, con numero APP, y asi la serie APP no tiene huecos.
+    // Prioridad: alta, prueba (la cuenta de prueba sigue con PRU aunque la cargue
+    // un cliente), cliente y la normal. Los contadores se guardan recien despues
+    // de verificar: un intento fallido no consume numero
     const prueba = !alta && cuenta === cuentaPrueba();
-    const numero = alta ? '' : prueba ? siguienteNumeroPrueba(filasCab) : siguienteNumeroPedido(filasCab);
-    const etiqueta = alta ? siguienteNumeroAlta(hAltas, filasCab) : prueba ? numero : etiquetaPedido(numero);
+    const delCliente = !alta && !prueba && String(p.rol || '').trim() === 'cliente_estandar';
+    const numero = alta ? '' : prueba ? siguienteNumeroPrueba(filasCab)
+      : delCliente ? siguienteNumeroCliente(filasCab) : siguienteNumeroPedido(filasCab);
+    const etiqueta = alta ? siguienteNumeroAlta(hAltas, filasCab) : prueba || delCliente ? numero : etiquetaPedido(numero);
     reg.numero = etiqueta;
     const filasObs = obs.length ? filasObsPedido(ped.id, ahora, cuenta, etiqueta, obs) : [];
 
@@ -1741,6 +1746,7 @@ function accionGuardarPedido(body) {
     }
 
     if (alta) guardarUltimoAlta(etiqueta);
+    else if (delCliente) guardarUltimoCliente(numero);
     else guardarUltimoNumero(prueba, numero);
     // Lo que va despues de verificar (columnas por nombre y registro), con un
     // solo flush antes de responder
@@ -2321,6 +2327,8 @@ function accionPedidosPendientes(body) {
 
     pedidos.push({
       id,
+      // El numero del pedido del cliente (CLI-n), para hablar de el con el cliente
+      numero: etiquetaGuardada(f[COL_NUMERO - 1], i),
       prueba,
       fecha: f[1] instanceof Date ? f[1].toISOString() : String(f[1]),
       cliente,
@@ -2818,6 +2826,23 @@ function accionVerPedido(body) {
       revisadoEn = etiquetaGuardada(cab[k][COL_NUMERO - 1], k);
     }
   }
+  // Una revision: el pedido del cliente que reemplaza (CLI-n), el unico registro
+  // de lo que pidio el cliente. Su numero y su id (para abrirlo desde la vista),
+  // solo si quien mira puede ver ese original (el mismo control de siempre,
+  // puedeVerPedidosDe) y no esta anulado. Vacios en un pedido que no es revision
+  const origenId = String(f[15] || '').trim();
+  let revisionDe = '', revisionDeId = '';
+  for (let k = 1; origenId && k < cab.length; k++) {
+    if (String(cab[k][0]).trim() !== origenId) continue;
+    const o = cab[k];
+    const oPuente = esFaltaCuenta(o[I.estado]) || esCuentaAlta(o[2]);
+    if (!esAnulado(o[I.estado]) &&
+        puedeVerPedidosDe(p, oPuente ? '' : o[2], o[4], esPedidoPrueba(o[COL_NUMERO - 1], o[2], cp), {})) {
+      revisionDe = etiquetaGuardada(o[COL_NUMERO - 1], k);
+      revisionDeId = origenId;
+    }
+    break;
+  }
 
   const hLin = ss.getSheetByName('pedidos_lineas');
   const corridasL = lineasCorridas(hLin.getRange(1, 1, 1, N_COLS_LIN).getValues()[0].map(x => String(x).trim()));
@@ -2872,6 +2897,8 @@ function accionVerPedido(body) {
     cargadoPor,
     delCliente,
     revisadoEn,
+    revisionDe,
+    revisionDeId,
     prueba,
     impreso: imp,
     fechaImpresion: fechaImp instanceof Date ? fechaImp.toISOString() : '',
@@ -3634,6 +3661,11 @@ function cuentaPrueba() {
   return String(getConfig().cuenta_prueba || '').trim();
 }
 
+/** El valor de la columna numero es de un pedido armado por un cliente ("CLI-3") */
+function esNumeroCliente(valor) {
+  return String(valor || '').trim().indexOf(PREFIJO_CLIENTE) === 0;
+}
+
 /** El valor de la columna numero es de un pedido de prueba ("PRU-3") */
 function esNumeroPrueba(valor) {
   return String(valor || '').trim().indexOf(PREFIJO_PRUEBA) === 0;
@@ -3653,6 +3685,7 @@ function esPedidoPrueba(valorNumero, cuenta, cp) {
 
 const PREFIJO_PEDIDO = 'APP-';
 const PREFIJO_PRUEBA = 'PRU-';
+const PREFIJO_CLIENTE = 'CLI-';   // pedidos que arma un cliente: serie aparte, no se imprimen
 const COL_NUMERO = 30;   // columna AD de pedidos_cabecera
 
 function etiquetaPedido(n) {
@@ -3665,8 +3698,10 @@ function etiquetaPedido(n) {
  * numero a mostrar si la celda esta vacia (pedidos anteriores a la columna)
  */
 function etiquetaGuardada(valor, respaldo) {
-  // Pruebas ("PRU-3") y clientes nuevos sin cuenta ("ALTA-2"): el texto tal cual
-  if (esNumeroPrueba(valor) || esNumeroAlta(valor)) return String(valor).trim();
+  // Pruebas ("PRU-3"), clientes nuevos sin cuenta ("ALTA-2") y pedidos de
+  // clientes ("CLI-3"): el texto tal cual. Cualquier otro texto se mostraria como
+  // APP- y el respaldo (la fila): un numero inventado
+  if (esNumeroPrueba(valor) || esNumeroAlta(valor) || esNumeroCliente(valor)) return String(valor).trim();
   return etiquetaPedido(Number(valor) || respaldo);
 }
 
@@ -3703,6 +3738,38 @@ function siguienteNumeroPrueba(filasCab) {
     if (v > ultimo) ultimo = v;
   }
   return PREFIJO_PRUEBA + (ultimo + 1);
+}
+
+/**
+ * Siguiente numero de un pedido armado por un cliente ("CLI-n"), con su propio
+ * contador: nunca toca el de los pedidos reales ni el de prueba. El mismo
+ * resguardo que los demas: nunca por debajo del mayor CLI- ya guardado en la
+ * cabecera. Solo lo calcula, dentro del bloqueo de guardar_pedido; se guarda
+ * con guardarUltimoCliente, despues de verificar
+ */
+function siguienteNumeroCliente(filasCab) {
+  let ultimo = Number(PropertiesService.getScriptProperties().getProperty('ultimo_numero_cliente')) || 0;
+  for (let i = 1; i < filasCab.length; i++) {
+    const r = filasCab[i][COL_NUMERO - 1];
+    if (!esNumeroCliente(r)) continue;
+    const v = Number(String(r).trim().slice(PREFIJO_CLIENTE.length)) || 0;
+    if (v > ultimo) ultimo = v;
+  }
+  return PREFIJO_CLIENTE + (ultimo + 1);
+}
+
+/**
+ * Guarda el contador CLI despues de verificar. Si Google falla aca, el pedido
+ * ya esta guardado: no se responde error (el resguardo por el mayor CLI de la
+ * hoja evita repetirlo)
+ */
+function guardarUltimoCliente(etiqueta) {
+  try {
+    PropertiesService.getScriptProperties()
+      .setProperty('ultimo_numero_cliente', String(Number(String(etiqueta).slice(PREFIJO_CLIENTE.length)) || 0));
+  } catch (e) {
+    console.warn('guardar_pedido: no se guardo el contador de pedidos de clientes: ' + e);
+  }
 }
 
 /**
