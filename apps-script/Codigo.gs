@@ -737,7 +737,10 @@ function calcularImportesObs(o, factorTotal, anterior) {
   const desde = a => (a ? Object.assign({ tipo: 'anterior', fuente: a.fuente || 'app', numero: a.numero,
     fecha: a.fecha, desc: a.desc || [] }, a.sinIva !== undefined ? { sinIva: a.sinIva } : {},
     a.precioRenglon !== undefined ? { precioRenglon: a.precioRenglon, descAplicado: !!a.descAplicado,
-      descParcial: !!a.descParcial } : {}) : null);
+      descParcial: !!a.descParcial } : {},
+    // v50: cuanto se facturo en ese comprobante, o cuanto llevo ese pedido de la app
+    a.cantidadFacturada !== undefined ? { cantidadFacturada: a.cantidadFacturada } : {},
+    a.cantidadPedido !== undefined ? { cantidadPedido: a.cantidadPedido } : {}) : null);
   // Bonificado (precio 0) o descuento parcial en el comprobante: el importe sale,
   // pero quien factura lo tiene que mirar
   const revisarBonificado = a => { if (a && (!(a.precio > 0) || a.descParcial)) o.verificar = true; };
@@ -766,8 +769,21 @@ function calcularImportesObs(o, factorTotal, anterior) {
     } else if (o.efecto === 'descuenta' || it.lado === 'facturado') {
       const a = anterior(it.sku);
       if (it.lado === 'facturado') facturado[it.sku] = a;
-      poner(it, a ? a.precio : null, desde(a), -1);
-      revisarBonificado(a);
+      // v50: mas de lo que se facturo en ese comprobante (o de lo que llevo ese
+      // pedido de la app): a verificar, sin precio ni importe, pero con el origen a
+      // la vista para quien factura. Sin ninguna compra (a null) no entra aca: sigue
+      // como siempre (origen null, VERIFICAR PRECIO)
+      const disponible = a ? (a.fuente === 'historial' ? a.cantidadFacturada : a.cantidadPedido) : undefined;
+      if (a && typeof disponible === 'number' && it.cantidad > disponible) {
+        it.precio = null;
+        it.importe = null;
+        it.origen = desde(a);
+        it.excede = { cantidad: it.cantidad, disponible };
+        completo = false;
+      } else {
+        poner(it, a ? a.precio : null, desde(a), -1);
+        revisarBonificado(a);
+      }
     }
   });
   if (o.efecto === 'ajuste') {
@@ -866,7 +882,7 @@ function calcularSemaforo(lineas, cupo, totalNeto) {
 
 // "El servicio Hojas de calculo fallo al acceder al documento" y parecidos:
 // se reintenta dentro del mismo bloqueo, con pausas cortas (3 intentos)
-const VERSION_API = 'v49-serie-clientes';
+const VERSION_API = 'v50-devoluciones-facturado';
 // Registro de cada guardado (solo se agregan filas). Si la hoja no existe se
 // omite: se crea una vez desde el editor con crearRegistroGuardados()
 const HOJA_REGISTRO = 'registro_guardados';
@@ -3477,7 +3493,8 @@ function accionPedidosParaImprimir(body) {
     if (pv && clientesBuscan.has(pv.cliente)) {
       const enPromo = String(r[L.mec] || '') === 'promocion';
       const k = claveBusqueda(pv.cliente, pv.prueba, r[L.sku]);
-      if (buscados[k]) (apariciones[k] = apariciones[k] || []).push({ id, pu: Number(r[L.pu]) || 0, enPromo });
+      if (buscados[k]) (apariciones[k] = apariciones[k] || []).push({ id, pu: Number(r[L.pu]) || 0, enPromo,
+        cant: Number(r[L.cant]) || 0 });
     }
 
     if (!ids.has(id)) continue;
@@ -3531,7 +3548,8 @@ function accionPedidosParaImprimir(body) {
         const renglon = r2(c.sinIva * (1 + c.iva / 100));
         return { fuente: 'historial', precio: aplicarDescuentos(renglon, c.desc), precioRenglon: renglon,
                  descAplicado: c.desc.some(d => Number(d[0]) > 0), descParcial: !!c.parcial,
-                 sinIva: c.sinIva, numero: c.comprobante, fecha: c.fecha + 'T12:00:00-03:00', desc: c.desc };
+                 sinIva: c.sinIva, numero: c.comprobante, fecha: c.fecha + 'T12:00:00-03:00', desc: c.desc,
+                 cantidadFacturada: c.cantidad };
       }
     }
 
@@ -3548,7 +3566,7 @@ function accionPedidosParaImprimir(body) {
     const renglon = r2(mejor.pu);
     return { fuente: 'app', precio: aplicarDescuentos(renglon, desc), precioRenglon: renglon,
              descAplicado: desc.length > 0, descParcial: false, numero: pv.numero,
-             fecha: pv.ts.toISOString(), desc };
+             fecha: pv.ts.toISOString(), desc, cantidadPedido: mejor.cant };
   }
 
   pedidos.forEach(pd => {

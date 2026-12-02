@@ -515,24 +515,34 @@ function filasNotaOrigen(it) {
   const a = it.origen;
   if (!a || a.tipo !== 'anterior' || !a.fuente) return [];
   const desc = Array.isArray(a.desc) ? a.desc.filter(x => Number(x?.[0]) > 0) : [];
+  // Servidor v50: cuanto se facturo en ese comprobante (o llevo ese pedido de la
+  // app), al lado del comprobante. Un servidor anterior no lo manda: como antes
+  const enHist = a.fuente === 'historial';
+  const cant = enHist ? a.cantidadFacturada : a.cantidadPedido;
+  const cuanto = typeof cant === 'number' ? ` (${enHist ? 'facturado' : 'pedido'}: ${fmtNum(cant)} u.)` : '';
+  // Mas de lo disponible: sin precio; quien factura lo tiene que verificar
+  if (it.excede) {
+    return [{ tipo: 'obsNota', texto: (enHist ? `Comprobante ${a.numero} del ${fmtDia(a.fecha)}` : `Pedido ${a.numero}`) + cuanto +
+      ` · se devuelven ${fmtNum(it.cantidad)} u.: más de lo ${enHist ? 'facturado' : 'que llevó ese pedido'}, verificar` }];
+  }
   const aplicado = a.descAplicado === true && desc.length > 0;
   const conIva = a.precioRenglon !== undefined && a.precioRenglon !== null ? a.precioRenglon : it.precio;
   if (a.fuente === 'historial') {
     if (desc.length && !aplicado) {
       // Servidor v38
-      return [{ tipo: 'obsNota', texto: `Comprobante ${a.numero} del ${fmtDia(a.fecha)}` +
+      return [{ tipo: 'obsNota', texto: `Comprobante ${a.numero} del ${fmtDia(a.fecha)}${cuanto}` +
         (a.sinIva !== undefined && a.sinIva !== null ? ` · s/IVA ${fmtPesos(a.sinIva)}` : '') +
         ` · con ${textoDescuentos(desc)} (no aplicado)` }];
     }
-    return [{ tipo: 'obsNota', texto: `Comprobante ${a.numero} del ${fmtDia(a.fecha)} · renglón ` +
+    return [{ tipo: 'obsNota', texto: `Comprobante ${a.numero} del ${fmtDia(a.fecha)}${cuanto} · renglón ` +
       (a.sinIva !== undefined && a.sinIva !== null ? `${fmtPesos(a.sinIva)} s/IVA → ` : '') +
       `${fmtPesos(conIva)} c/IVA` +
       (aplicado ? ` ${listaDescuentos(desc)} del comprobante = ${fmtPesos(it.precio)}` : '') +
       (a.descParcial === true ? ' · descuento parcial: verificar' : '') }];
   }
-  if (!desc.length) return [];
+  if (!desc.length) return cuanto ? [{ tipo: 'obsNota', texto: `Pedido ${a.numero}${cuanto}` }] : [];
   return [{ tipo: 'obsNota', texto: aplicado
-    ? `Pedido ${a.numero} · precio de la línea ${fmtPesos(conIva)} ${listaDescuentos(desc)} sobre el total = ${fmtPesos(it.precio)}`
+    ? `Pedido ${a.numero}${cuanto} · precio de la línea ${fmtPesos(conIva)} ${listaDescuentos(desc)} sobre el total = ${fmtPesos(it.precio)}`
     : `Pedido ${a.numero} con ${textoDescuentos(desc)} sobre el total (no aplicado)` }];
 }
 
@@ -895,6 +905,8 @@ function htmlObsTitFact(o) {
 function htmlOrigen(o, it) {
   if (!conImporte(o)) return '';
   if (!it.origen) return '<b class="ih-verificar">VERIFICAR PRECIO</b>';
+  // Servidor v50: mas de lo facturado en ese comprobante (el detalle, en la nota)
+  if (it.excede) return '<b class="ih-verificar">VERIFICAR CANTIDAD</b>';
   // La 117 con precio del vendedor: la misma leyenda y el mismo recuadro que
   // la columna Tipo de las lineas ("Lista E -5%", "P. especial -11,65%"); a
   // lista del cliente sin descuento, la lista
