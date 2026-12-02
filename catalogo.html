@@ -930,7 +930,14 @@
           import ProductManager from './js/productManager.js';
           import {config} from './js/config.js';
           import ImageLoader from './js/imageLoader.js';
-          import { imagenes as leerImagenes } from './js/datos-catalogo.js';
+          import { imagenes as leerImagenes, productos as leerProductosCatalogo } from './js/datos-catalogo.js';
+          // Al importarlo empieza a leer los datos del cliente (lista, grupo): sin
+          // esa lectura no hay catalogo. Ver js/datos-cliente.js
+          import { refrescarCliente, productosDisponibles } from './js/datos-cliente.js';
+          // productos.json tambien es obligatorio: la descarga empieza ya y es la
+          // misma que despues usa productManager (datos-catalogo.js la comparte)
+          const descargaProductos = leerProductosCatalogo();
+          descargaProductos.catch(() => {});   // el error se atiende en productosDisponibles
 
           async function cargarImagenes() {
     try {
@@ -1027,6 +1034,12 @@
                const fallbackManager = new FallbackManager();
                const startTime = performance.now();
 
+               // Datos del cliente leidos de nuevo en cada carga (lista de precios,
+               // grupo, destacados): la copia del ultimo ingreso con clave no vale.
+               // Si no se pueden leer no hay catalogo; una cuenta dada de baja va al
+               // login. Antes de cualquier lectura de clientData
+               if (!(await refrescarCliente())) return;
+
                // 2. LUEGO verificar y obtener clientData
                const clientData = localStorage.getItem('clientData');
                if (!clientData) {
@@ -1034,6 +1047,9 @@
                window.location.href = 'login.html';
                return;
                }
+
+               // Sin productos.json no hay precios: la misma pantalla de no disponible
+               if (!(await productosDisponibles(descargaProductos))) return;
 
 
                //-- agregue 19-3-25
