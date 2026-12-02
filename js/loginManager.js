@@ -251,7 +251,8 @@ class LoginManager {
             console.log('Cliente no encontrado en cache, buscando en JSON...');
             
             try {
-                const response = await fetch('./json/clientes_permisos.json');
+                // Siempre preguntando al servidor: nunca la copia de hasta 10 minutos
+                const response = await fetch('./json/clientes_permisos.json', { cache: 'no-cache' });
                 const clientesData = await response.json();
                 
                 // Convertir la clave a string para la comparación

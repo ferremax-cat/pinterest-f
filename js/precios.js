@@ -15,7 +15,8 @@ let permisosCache = null;
 
 async function cargarPermisos() {
   if (permisosCache) return permisosCache;
-  const resp = await fetch('./json/clientes_permisos.json');
+  // Siempre preguntando al servidor (304 si no cambio): nunca la copia de hasta 10 minutos
+  const resp = await fetch('./json/clientes_permisos.json', { cache: 'no-cache' });
   permisosCache = await resp.json();
   return permisosCache;
 }
