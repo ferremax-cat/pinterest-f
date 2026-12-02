@@ -359,6 +359,63 @@ ver('V9 total 0: bloque oculto', $('#im-huerfanas').hidden && !$('#im-huerfanas'
 }
 
 // =====================================================================
+// CANTIDAD FACTURADA Y EXCESO (servidor v50): la cantidad al lado del
+// comprobante, y VERIFICAR CANTIDAD cuando se devuelve mas. Datos sinteticos.
+{
+  const antesDA = ok + fallas;
+  w.print = () => {};
+  const espera = ms => new Promise(r => setTimeout(r, ms));
+  for (let k = 0; k < 60 && !$('#ih-aviso')?.hidden; k++) {
+    const bs = $$('#ih-aviso button');
+    if (bs.length) bs[bs.length - 1].click();
+    await espera(50); await tick(10);
+  }
+  const hist = (numero, fecha, sinIva, desc, renglon, extra = {}) => ({ tipo: 'anterior', fuente: 'historial', numero,
+    fecha: fecha + 'T12:00:00-03:00', sinIva, desc, precioRenglon: renglon, descAplicado: desc.length > 0, descParcial: false, ...extra });
+  const app = (numero, desc, renglon, extra = {}) => ({ tipo: 'anterior', fuente: 'app', numero, fecha: '2026-11-08T15:00:00Z', desc,
+    precioRenglon: renglon, descAplicado: desc.length > 0, descParcial: false, ...extra });
+  const itm = (sku, cantidad, precio, origen, extra = {}) => ({ sku, nombre: 'Art ' + sku, cantidad, precio,
+    importe: precio === null ? null : -precio * cantidad, origen, ...extra });
+  const items = [
+    itm('DAH', 2, 10327.53, hist('PRa000000012345', '2026-11-05', 9177.58, [[7, 'contado']], 11104.87, { cantidadFacturada: 2 })),
+    itm('DAP', 1, 95.5, app('APP-1', [], 95.5, { cantidadPedido: 3 })),
+    itm('DAPD', 1, 84.38, app('APP-2', [[7, ''], [5, '']], 95.5, { cantidadPedido: 4 })),
+    itm('DAX', 21, null, hist('PRa000000073072', '2026-11-24', 26886.71, [], 32533.12, { cantidadFacturada: 1 }),
+      { excede: { cantidad: 21, disponible: 1 } }),
+    itm('DAXA', 5, null, app('APP-9', [], 50, { cantidadPedido: 2 }), { excede: { cantidad: 5, disponible: 2 } }),
+    itm('DANADA', 1, null, null)];
+  const obs = { clave: '116', codigo: '116', texto: 'DEVUELVE', grupo: 'mercaderia', efecto: 'descuenta', importe: null, verificar: true, items };
+  Hojas.imprimir([ped('DA1', 'APP-51', 1, 1, { totalBruto: 100000, totalNeto: 100000, observaciones: [obs] })], { reimpresion: true });
+  await tick(80);
+  const cont = document.getElementById('ih-hojas');
+  const notas = [...cont.querySelectorAll('tr.ih-obs-nota-fact')].map(tr => tr.textContent.trim());
+  const filaDe = sku => [...cont.querySelectorAll('tr.ih-obs-item-fact')].find(tr => tr.querySelector('.ih-tcod')?.textContent === sku);
+  const tipoDe = sku => filaDe(sku)?.lastElementChild.textContent.trim();
+  const notaDe = sku => { const n = filaDe(sku)?.nextElementSibling; return n?.className === 'ih-obs-nota-fact' ? n.textContent.trim() : ''; };
+  ver('DA hoja armada', !!filaDe('DAH'), cont?.innerHTML.slice(0, 200));
+  ver('DA1 historial: la cantidad facturada al lado del comprobante, el resto de la nota igual', notaDe('DAH') ===
+    'Comprobante PRa000000012345 del 05/11/2026 (facturado: 2 u.) · renglón $9.177,58 s/IVA → $11.104,87 c/IVA − 7 % del comprobante = $10.327,53', notaDe('DAH'));
+  ver('DA1 historial: Tipo y P. unit. como antes', tipoDe('DAH') === 'PRa12345 05/11/26' && filaDe('DAH')?.children[4].textContent === '$10.327,53', tipoDe('DAH'));
+  ver('DA2 de la app sin descuento: una nota con la cantidad del pedido', notaDe('DAP') === 'Pedido APP-1 (pedido: 3 u.)', notaDe('DAP'));
+  ver('DA2 de la app con descuento: la cantidad y la cuenta', notaDe('DAPD') ===
+    'Pedido APP-2 (pedido: 4 u.) · precio de la línea $95,50 − 7 % y − 5 % sobre el total = $84,38', notaDe('DAPD'));
+  ver('DA3 21 contra 1 facturada: VERIFICAR CANTIDAD, sin P. unit. ni importe', tipoDe('DAX') === 'VERIFICAR CANTIDAD' &&
+    filaDe('DAX')?.children[4].textContent === '' && filaDe('DAX')?.children[5].textContent === '' && filaDe('DAX')?.children[2].textContent === '21',
+    filaDe('DAX')?.textContent);
+  ver('DA3 la nota: comprobante, lo facturado y lo que se devuelve, sin "= $"', notaDe('DAX') ===
+    'Comprobante PRa000000073072 del 24/11/2026 (facturado: 1 u.) · se devuelven 21 u.: más de lo facturado, verificar', notaDe('DAX'));
+  ver('DA4 de la app, 5 contra 2: VERIFICAR CANTIDAD y su nota', tipoDe('DAXA') === 'VERIFICAR CANTIDAD' && notaDe('DAXA') ===
+    'Pedido APP-9 (pedido: 2 u.) · se devuelven 5 u.: más de lo que llevó ese pedido, verificar', notaDe('DAXA'));
+  ver('DA5 sin compra: VERIFICAR PRECIO como hoy, sin nota y sin "CANTIDAD"', tipoDe('DANADA') === 'VERIFICAR PRECIO' && notaDe('DANADA') === '');
+  const tit = [...cont.querySelectorAll('tr.ih-obs-tit-fact')].find(tr => tr.firstElementChild.textContent.startsWith('116 '));
+  ver('DA6 titulo: lo confirmado y "+ 3 A VERIFICAR" (2 de mas y 1 sin compra)', tit?.children[2].textContent.trim() === '+ 3 A VERIFICAR',
+    tit?.textContent);
+  const caja = [...cont.querySelectorAll('.ih-totales')].map(x => x.textContent.replace(/\s+/g, ' ')).find(t => t.includes('NETO')) || '';
+  ver('DA6 NETO PARCIAL con 3 articulos a verificar', caja.includes('NETO PARCIAL') && caja.includes('falta verificar 3 artículos'), caja);
+  console.log(`Casos de cantidad facturada: ${ok + fallas - antesDA}`);
+}
+
+// =====================================================================
 // TOTALES DE OBSERVACIONES CON ARTICULOS A VERIFICAR (v39): lo confirmado por
 // grupo, la aclaracion de los pendientes, el neto parcial y el parcial en el
 // titulo de cada observacion. Datos sinteticos.

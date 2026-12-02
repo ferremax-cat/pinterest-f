@@ -844,7 +844,7 @@ if (!SOLO_CASO_REAL) {
          SOLOHOY: [[3, 1, 5]],                                        // solo del dia del pedido: va a la app o a verificar
          EJEMPLO: [[6, 1, 257347.11]],                                // renglon 311.390,00 con -5 %: 295.820,50
          PARC: [[7, 1, 100]],                                         // renglon 121,00 con -7 % parcial
-         MEDIO: [[1, 1, 0.124]] } };                                  // 0,15 por 2,5: 0,375 redondea a 0,38
+         MEDIO: [[1, 2.5, 0.124]] } };                                // 0,15 por 2,5: 0,375 redondea a 0,38 (facturadas 2,5)
   const ENC_HIST = ['cuenta', 'actualizado', 'articulos', 'historial', 'compras'];
   const filaD = celda({ v: 3, act: dia(0), a: [['EVO115TF', dia(5), 2, 10327.2, 3, 20, 2]], hab: [], dej: [] });
   const ponerHistorial = (compras = celda(COMPRAS_100), enc = ENC_HIST) => {
@@ -899,6 +899,15 @@ if (!SOLO_CASO_REAL) {
   guardar(p8);
   const p9 = pedido(1, { observaciones: [{ clave: '116', items: [{ sku: 'MEDIO', cantidad: 2.5 }] }] });
   guardar(p9);
+  // v50: mas de lo facturado (EVO115TF: 2 en el comprobante del dia 5; SKU2: 2 en el pedido de la app)
+  const pX = pedido(1, { observaciones: [{ clave: '116', items: [{ sku: 'EVO115TF', cantidad: 3 }, { sku: 'SKU2', cantidad: 5 },
+    { sku: 'CAS1', cantidad: 3 }, { sku: 'NADA', cantidad: 1 }] }] });
+  guardar(pX);
+  const pX126 = pedido(1, { observaciones: [{ clave: '126', items: [{ sku: 'EVO115TF', cantidad: 3, lado: 'facturado' },
+    { sku: 'EVO115TF', cantidad: 2, lado: 'correspondia', precioLista: 12000 }] }] });
+  guardar(pX126);
+  const pXB = pedido(1, { observaciones: [{ clave: '119', items: [{ sku: 'BONIF', cantidad: 3 }] }] });
+  guardar(pXB);
 
   const pedidasCache = [];
   cacheSim.activa = true; cacheSim.datos = {}; cacheSim.getAll = keys => pedidasCache.push(...keys);
@@ -965,6 +974,48 @@ if (!SOLO_CASO_REAL) {
   o = obsDePedido(b, p9.id)[0];
   ver('D5 redondeo de un importe negativo con ,5: 0,15 x 2,5 = 0,375 -> -0,38 (no -0,37)', item(o, 'MEDIO')?.importe === -0.38 && item(o, 'MEDIO').precio === 0.15,
     JSON.stringify(item(o, 'MEDIO')));
+  // DV0 (v50): la linea SIN ninguna compra queda exactamente como hoy: mismas
+  // claves que una linea con precio (sin excede), precio, importe y origen null,
+  // y la observacion sin importe y a verificar (VERIFICAR PRECIO en la hoja)
+  o = obsDePedido(b, p2.id)[0];
+  it = item(o, 'NADA');
+  const clavesConPrecio = Object.keys(item(obsDePedido(b, p1.id)[0], 'SKU1') || {}).sort().join(',');
+  ver('DV0 sin compra: las mismas claves que una linea con precio, sin excede', !!it && !('excede' in it) &&
+    Object.keys(it).sort().join(',') === clavesConPrecio, JSON.stringify(it) + ' | ' + clavesConPrecio);
+  ver('DV0 sin compra: precio, importe y origen null; la observacion sin importe y a verificar', it?.precio === null &&
+    it.importe === null && it.origen === null && o.importe === null && o.verificar === true, JSON.stringify(o));
+  // DV1 (v50): el origen lleva la cantidad facturada (historial) o la del pedido de la app
+  o = obsDePedido(b, p1.id)[0];
+  ver('DV1 historial: cantidadFacturada del comprobante elegido', item(o, 'EVO115TF')?.origen?.cantidadFacturada === 2 &&
+    item(o, 'CAS1')?.origen?.cantidadFacturada === 3 && item(o, 'SKU1')?.origen?.cantidadFacturada === 1, JSON.stringify(o.items.map(x => x.origen)));
+  ver('DV1 de la app: cantidadPedido de la linea de ese pedido, sin cantidadFacturada', item(o, 'SKU2')?.origen?.cantidadPedido === 2 &&
+    !('cantidadFacturada' in item(o, 'SKU2').origen) && item(o, 'SKU3')?.origen?.cantidadPedido === 3, JSON.stringify(item(o, 'SKU2')?.origen));
+  ver('DV1 el historial no lleva cantidadPedido', !('cantidadPedido' in (item(o, 'EVO115TF')?.origen || {})));
+  ver('DV1 igual a lo facturado o menos: con precio, sin excede (2 de 2, 1 de 3)', item(o, 'EVO115TF')?.precio === 10327.53 &&
+    !('excede' in item(o, 'EVO115TF')) && item(o, 'CAS1')?.precio === 53.46 && !('excede' in item(o, 'CAS1')));
+  // DV2 (v50): mas de lo facturado: a verificar, sin precio ni importe, con el origen a la vista
+  o = obsDePedido(b, pX.id)[0];
+  it = item(o, 'EVO115TF');
+  ver('DV2 3 contra 2 facturadas: precio e importe null', it?.precio === null && it.importe === null, JSON.stringify(it));
+  ver('DV2 el origen se conserva (comprobante, fecha, cantidad facturada)', it?.origen?.fuente === 'historial' &&
+    it.origen.numero === 'PRa000000012345' && it.origen.fecha === dia(5) + 'T12:00:00-03:00' && it.origen.cantidadFacturada === 2,
+    JSON.stringify(it?.origen));
+  ver('DV2 excede: cantidad y disponible', JSON.stringify(it?.excede) === '{"cantidad":3,"disponible":2}', JSON.stringify(it?.excede));
+  it = item(o, 'SKU2');
+  ver('DV2 de la app: 5 contra 2 del pedido, a verificar con el pedido como origen', it?.precio === null && it.importe === null &&
+    it.origen?.fuente === 'app' && it.origen.numero === 'APP-1' && JSON.stringify(it.excede) === '{"cantidad":5,"disponible":2}', JSON.stringify(it));
+  ver('DV2 la que entra (3 de 3) sigue con precio, y la sin compra sigue con VERIFICAR PRECIO (origen null, sin excede)',
+    item(o, 'CAS1')?.importe === -160.38 && item(o, 'NADA')?.origen === null && !('excede' in item(o, 'NADA')), JSON.stringify(o.items));
+  ver('DV2 la observacion: sin importe y a verificar', o.importe === null && o.verificar === true, `${o.importe} ${o.verificar}`);
+  o = obsDePedido(b, pX126.id)[0];
+  ver('DV2 126: lo facturado (3 contra 2) a verificar, con su origen', item(o, 'EVO115TF', 'facturado')?.precio === null &&
+    item(o, 'EVO115TF', 'facturado').origen?.cantidadFacturada === 2 && item(o, 'EVO115TF', 'facturado').excede?.disponible === 2 &&
+    o.importe === null && o.verificar === true, JSON.stringify(o));
+  ver('DV2 126: lo que correspondia no se mide contra lo facturado', !('excede' in (item(o, 'EVO115TF', 'correspondia') || {})) &&
+    item(o, 'EVO115TF', 'correspondia')?.precio === 10327.53, JSON.stringify(item(o, 'EVO115TF', 'correspondia')));
+  o = obsDePedido(b, pXB.id)[0];
+  ver('DV2 bonificado (precio 0) que supera lo facturado: tambien a verificar', item(o, 'BONIF')?.precio === null &&
+    item(o, 'BONIF').excede?.disponible === 2 && o.verificar === true, JSON.stringify(o));
   ver('H15 solo se piden las compras de los clientes que lo necesitan', JSON.stringify(pedidasCache) === '["comp_100"]', JSON.stringify(pedidasCache));
   ver('H15 y quedan en la cache', typeof cacheSim.datos.comp_100 === 'string' && !('comp_200' in cacheSim.datos));
   const lecturas1 = hojasPedidas.filter(n => n === 'historial').length;
@@ -1087,7 +1138,7 @@ if (!SOLO_CASO_REAL) {
   ver('P6 semaforo: la promocion queda fuera del descuento sobre el total (655 en verde)', fc[C('verde')] === 655 &&
     fc[C('total_neto')] === 655, `${fc[C('verde')]} ${fc[C('total_neto')]}`);
   const regPP = hojas.registro_guardados.slice(1).find(f => f[1] === pp.id);
-  ver('P7 version del servidor: v49-serie-clientes', regPP?.[8] === 'v49-serie-clientes', regPP?.[8]);
+  ver('P7 version del servidor: v50-devoluciones-facturado', regPP?.[8] === 'v50-devoluciones-facturado', regPP?.[8]);
 
   const bp = ctx.accionPedidosParaImprimir({ token: 'ofi', modo: 'pendientes' });
   const lp = (bp.pedidos.find(x => x.id === pp.id) || {}).lineas || [];
@@ -1709,7 +1760,7 @@ if (!SOLO_CASO_REAL) {
     cb[CB('nombre_nueva')] === 'Cliente 200' && cb[CB('lista_anterior')] === 'D' && cb[CB('lista_nueva')] === 'E' &&
     cb[CB('quien')] === 'V1' && cb[CB('rol')] === 'vendedor_estandar' && cb[CB('estaba_impreso')] === 'NO' &&
     cb[CB('total_anterior')] === 800 && cb[CB('total_nuevo')] === 1010 && cb[CB('lineas_cambiadas')] === 2 &&
-    cb[CB('version')] === 'v49-serie-clientes' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
+    cb[CB('version')] === 'v50-devoluciones-facturado' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
   let det = [];
   try { det = JSON.parse(cb[CB('detalle_lineas')]); } catch (e) {}
   ver('C4 cambios_cuenta: detalle de las lineas que cambiaron (antes -> despues)', det.length === 2 &&
@@ -2368,7 +2419,7 @@ if (!SOLO_CASO_REAL) {
   ver('CC4 y no duplica nada', cabDe(pd.id).length === 1 && lin(pd.id).length === 2);
 
   // CC5. Version
-  ver('CC5 version del servidor: v49-serie-clientes', get({ accion: 'version' }).version === 'v49-serie-clientes');
+  ver('CC5 version del servidor: v50-devoluciones-facturado', get({ accion: 'version' }).version === 'v50-devoluciones-facturado');
   } catch (e) {
     ver('carrito por cliente: la seccion se corto con un error de JavaScript: ' + String((e && e.message) || e).slice(0, 160), false);
   } finally {
