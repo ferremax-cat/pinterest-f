@@ -7,7 +7,9 @@
 //   revisa y confirma la revision;
 // - una cuenta fuera de la lista, la lista vacia y un servidor viejo: como hoy;
 // - el token rechazado: sin carrito, sin franja, y queda registrado;
-// - una sola consulta de pendientes al arrancar.
+// - una sola consulta de pendientes al arrancar;
+// - la guarda del origen (2d): abrir un segundo pedido del mismo cliente con el
+//   primero abierto y cargado avisa y no pisa nada; el carrito vacio no bloquea.
 // Uso, desde la raiz del proyecto: node test/pedidos/prueba_carrito_cliente.mjs
 import { createRequire } from 'module';
 import { join } from 'path';
@@ -67,8 +69,9 @@ async function pagina(quien, cuenta, opc = {}) {
 
   // Lo que dejaria el login: cliente sin token; vendedor con su token (lo pide la pagina)
   const llamadas = [], registros = [];
-  // Para los casos del toque: demorar o hacer fallar pedidos_pendientes
-  const ctl = { demoraPendientesMs: 0, fallarPendientes: false };
+  // Para los casos del toque: demorar o hacer fallar pedidos_pendientes. numeroDe(pedido):
+  // cambia el numero de cada pedido de la respuesta (2d: en la bandeja pero sin numero)
+  const ctl = { demoraPendientesMs: 0, fallarPendientes: false, numeroDe: null };
   if (quien === 'cliente') {
     localStorage.setItem('clientData', JSON.stringify({ account: cuenta, priceList: 'D' }));
     w.menuFuncionalidades = { usuarioActual: { clave: cuenta, rol: 'cliente_estandar' } };
@@ -99,6 +102,7 @@ async function pagina(quien, cuenta, opc = {}) {
           return { ok: true, text: async () => '{"ok":false,"error":"falla_simulada"}' };
         }
         const resp = srv.post(body);
+        if (body.accion === 'pedidos_pendientes' && ctl.numeroDe) (resp.pedidos || []).forEach(ctl.numeroDe);
         return { ok: true, text: async () => JSON.stringify(resp), json: async () => resp };
       }
       const p = Object.fromEntries(new URL(u).searchParams);
@@ -261,6 +265,227 @@ p.Q('#panel-revision .pp-cerrar').click();   // lo cierra mientras busca
 await dormir(500);
 ver('2c cerrado mientras buscaba: no se vuelve a abrir solo', !p.Q('#panel-revision'));
 
+await terminar(p);
+
+// 2d. La guarda del origen: el carrito de una cuenta recuerda un solo pedido del
+// cliente. Abrir otro encima lo pisaba y el primero quedaba en la bandeja
+prepararServidor({ lista: '100,200' });
+{
+  const pedCli = (id, cuenta, lineas) => ({ id, cliente: cuenta, lista: 'D', canal: 'app',
+    totalBruto: 100 * lineas.length, totalNeto: 100 * lineas.length,
+    lineas: lineas.map(([sku, cantidad]) => ({ sku, nombre: 'x', cantidad, listaAplicada: 'D',
+      mecanismo: 'lista_cliente', precioBase: 100, precio: 100, subtotal: 100 * cantidad })) });
+  const t100 = srv.post({ accion: 'login', clave: '100' }).token;
+  const t200 = srv.post({ accion: 'login', clave: '200' }).token;
+  const g1 = srv.post({ accion: 'guardar_pedido', token: t100, pedido: pedCli('a-1', '100', [['P001', 2]]) });
+  const g2 = srv.post({ accion: 'guardar_pedido', token: t100, pedido: pedCli('a-2', '100', [['P002', 1], ['P003', 1]]) });
+  const g3 = srv.post({ accion: 'guardar_pedido', token: t200, pedido: pedCli('b-1', '200', [['P003', 4]]) });
+  // Un CLI de tres lineas, para comprobar que vuelven completas
+  const g4 = srv.post({ accion: 'guardar_pedido', token: t100, pedido: pedCli('a-3', '100', [['P001', 3], ['P002', 2], ['P003', 1]]) });
+  ver('2d tres pedidos de clientes: CLI-1 y CLI-2 de la 100, CLI-3 de la 200',
+    g1.numero === 'CLI-1' && g2.numero === 'CLI-2' && g3.numero === 'CLI-3', JSON.stringify([g1, g2, g3]));
+
+  p = await pagina('vendedor', null, { tokenYa: true });
+  await dormir(3300);
+  await tick(10);
+  const C = p.w.Carrito;
+  const detalles = () => p.llamadas.filter(a => a === 'pedido_detalle').length;
+  const bandeja = async () => { p.Q('#panel-revision')?.remove(); p.Q('#btn-revision').click();
+    return esperar(() => p.Q('#panel-revision')?.dataset.estado === 'listo'); };
+  const fila = id => p.Q(`#panel-revision .rv-abrir[data-id="${id}"]`);
+  const bloqueo = () => p.Q('#panel-revision .rv-bloqueo');
+  const vista = () => p.w.Precios.getClienteVista()?.cuenta;
+  const carritoAbierto = () => p.Q('#carrito-panel')?.style.display === 'flex';
+  const cerrarCarrito = () => { p.Q('#carrito-panel .cp-cerrar')?.click(); return !carritoAbierto(); };
+  // Los dos textos del aviso "otro pedido": el abierto esta en la bandeja con su numero, o no
+  // (fuera de la bandeja, o en la bandeja sin numero)
+  const TEXTO_EN_BANDEJA = n => `Ya estás revisando el pedido N° ${n} de este cliente. Confirmalo o vacialo antes de abrir otro.`;
+  const TEXTO_FUERA_DE_BANDEJA = 'Ya estás revisando otro pedido de este cliente. Andá al carrito, revisalo y decidí antes de abrir otro.';
+
+  ver('2d la bandeja muestra los tres', await bandeja() && !!fila('a-1') && !!fila('a-2') && !!fila('b-1'));
+  fila('a-1')?.click();
+  ver('2d abre el CLI-1: su linea y su origen en el carrito de la 100',
+    await esperar(() => C.getOrigen('100') === 'a-1' && C.cantidadDe('P001', '100') === 2), JSON.stringify(C.leer('100')));
+
+  // Otro cliente mientras tanto: sin problema, cada cuenta tiene su carrito
+  await bandeja();
+  fila('b-1')?.click();
+  ver('2d el CLI-3 de otro cliente abre igual que hoy', await esperar(() => C.getOrigen('200') === 'b-1' &&
+    C.cantidadDe('P003', '200') === 4) && vista() === '200' && C.getOrigen('100') === 'a-1');
+
+  // El segundo pedido de la 100, con el CLI-1 abierto y cargado: aviso, sin tocar nada
+  ver('2d (premisa) carrito cerrado', cerrarCarrito());
+  await bandeja();
+  let antes = detalles();
+  fila('a-2')?.click();
+  ver('2d el CLI-2 con el CLI-1 abierto: aviso con el numero del abierto',
+    await esperar(() => !!bloqueo()) && bloqueo()?.dataset.motivo === 'otro' &&
+    bloqueo()?.querySelector('p')?.textContent === TEXTO_EN_BANDEJA('CLI-1') && !!bloqueo()?.querySelector('.rv-ir-carrito'),
+    bloqueo()?.textContent);
+  await tick(10);
+  ver('2d ... el origen sigue siendo el CLI-1 y el carrito no cambio', C.getOrigen('100') === 'a-1' &&
+    C.cantidadDe('P001', '100') === 2 && C.cantidadDe('P002', '100') === 0, JSON.stringify(C.leer('100')));
+  ver('2d ... sin pedir el detalle al servidor, sin abrir el carrito, y el boton sigue disponible', detalles() === antes &&
+    !carritoAbierto() && fila('a-2')?.disabled === false && fila('a-2')?.textContent === 'Revisar');
+  ver('2d ... el aviso queda debajo de su fila', !!bloqueo() && bloqueo().previousElementSibling === fila('a-2')?.closest('.pp-fila'));
+
+  // En la bandeja pero sin numero (vacio o sin la propiedad: el servidor de hoy siempre lo
+  // manda, uno anterior a la v49 no): el texto neutro, igual que fuera de la bandeja
+  for (const [modo, quitarNumero] of [['vacio', x => { x.numero = ''; }], ['sin la propiedad', x => { delete x.numero; }]]) {
+    p.ctl.numeroDe = x => { if (x.id === 'a-1') quitarNumero(x); };
+    await bandeja();
+    ver(`2d (premisa) numero ${modo}: el CLI-1 esta en la bandeja y su fila no muestra numero`,
+      !!fila('a-1') && !fila('a-1').closest('.pp-fila')?.querySelector('.pp-numero'));
+    antes = detalles();
+    fila('a-2')?.click();
+    ver(`2d en la bandeja con el numero ${modo}: texto neutro, sin "N°" ni "undefined", con "Ir al carrito"`,
+      await esperar(() => !!bloqueo()) && bloqueo()?.dataset.motivo === 'otro' &&
+      bloqueo()?.querySelector('p')?.textContent === TEXTO_FUERA_DE_BANDEJA &&
+      !/N°|Confirmalo|undefined|null/.test(bloqueo()?.textContent || '') && !!bloqueo()?.querySelector('.rv-ir-carrito'),
+      bloqueo()?.textContent);
+    ver(`2d ... numero ${modo}: el origen sigue en el CLI-1, el carrito no cambio y sin pedir el detalle`,
+      C.getOrigen('100') === 'a-1' && C.cantidadDe('P001', '100') === 2 && C.cantidadDe('P002', '100') === 0 &&
+      detalles() === antes);
+  }
+  // De vuelta al caso normal: el aviso se regenera con el numero del CLI-1, y de ese sale
+  // el clic de "Ir al carrito" (el recorrido que ya estaba probado no cambia)
+  p.ctl.numeroDe = null;
+  await bandeja();
+  fila('a-2')?.click();
+  ver('2d con el numero de vuelta: el aviso vuelve a decir N° CLI-1', await esperar(() => !!bloqueo()) &&
+    bloqueo()?.querySelector('p')?.textContent === TEXTO_EN_BANDEJA('CLI-1'), bloqueo()?.textContent);
+  p.Q('#panel-revision .rv-ir-carrito')?.click();
+  ver('2d "Ir al carrito" elige la 100 y abre su carrito', await esperar(() => vista() === '100' && carritoAbierto()) &&
+    !p.Q('#panel-revision'), String(vista()));
+
+  // El mismo pedido otra vez, con una cantidad cambiada por el vendedor: no se pisa
+  C.agregar('P001', 5, '100');
+  ver('2d (premisa) carrito cerrado otra vez', cerrarCarrito());
+  await bandeja();
+  antes = detalles();
+  fila('a-1')?.click();
+  ver('2d reabrir el CLI-1: abre el carrito sin recargar (queda el 5 del vendedor)',
+    await esperar(() => carritoAbierto() && !p.Q('#panel-revision')) && C.cantidadDe('P001', '100') === 5 &&
+    detalles() === antes && C.getOrigen('100') === 'a-1', JSON.stringify(C.leer('100')));
+
+  // Un pedido esperando confirmacion en la 100: aviso propio, el origen no se toca
+  // (con el carrito cerrado: lo que sigue toca el carrito por debajo)
+  cerrarCarrito();
+  C.setPendiente({ id: 'en-vuelo', lineas: [] }, '100');
+  await bandeja();
+  antes = detalles();
+  fila('a-2')?.click();
+  ver('2d con un pedido esperando confirmacion: aviso y nada cambia', await esperar(() => !!bloqueo()) &&
+    bloqueo()?.dataset.motivo === 'pendiente' && bloqueo()?.textContent.includes('esperando confirmación') &&
+    C.getOrigen('100') === 'a-1' && detalles() === antes, bloqueo()?.textContent);
+  C.borrarPendiente('100');
+
+  // Solo observaciones (sin articulos): tambien es algo cargado
+  C.quitar('P001', '100');
+  C.setAjustePedido({ observaciones: [{ clave: 'x', items: [] }] }, '100');
+  await bandeja();
+  fila('a-2')?.click();
+  ver('2d sin articulos pero con una observacion: aviso', await esperar(() => !!bloqueo()) &&
+    bloqueo()?.dataset.motivo === 'otro' && C.getOrigen('100') === 'a-1');
+  C.setAjustePedido({ observaciones: [] }, '100');
+
+  // El hueco: el vendedor quito todo con la X. quitar no borra el origen y la caja
+  // vacia no tiene Vaciar: si la guarda bloqueara, no tendria salida
+  ver('2d (premisa) sin articulos el origen sigue anotado', C.leer('100').length === 0 && C.getOrigen('100') === 'a-1');
+  await bandeja();
+  fila('a-2')?.click();
+  ver('2d con el carrito vacio el CLI-2 abre: se toma el CLI-1 como abandonado',
+    await esperar(() => C.getOrigen('100') === 'a-2' && C.cantidadDe('P002', '100') === 1) && !bloqueo(),
+    JSON.stringify([C.getOrigen('100'), C.leer('100')]));
+
+  // Salir con Vaciar (el boton del carrito, con su confirmacion) y abrir el otro
+  await esperar(() => !!p.Q('#carrito-panel .cp-vaciar'));
+  p.Q('#carrito-panel .cp-vaciar')?.click();
+  await esperar(() => !!p.Q('#carrito-panel .cp-confirma-vaciar'));
+  p.Q('#carrito-panel .cp-confirma-vaciar')?.click();
+  ver('2d Vaciar borra el origen', await esperar(() => C.getOrigen('100') === '' && C.leer('100').length === 0));
+  await bandeja();
+  fila('a-1')?.click();
+  ver('2d despues de vaciar, el CLI-1 abre', await esperar(() => C.getOrigen('100') === 'a-1' &&
+    C.cantidadDe('P001', '100') === 2) && !bloqueo());
+
+  // La lista se actualizo con el panel abierto: el CLI-2 ya se reviso en otra parte y
+  // su fila quedo vieja. La guarda se aplica con la cuenta del detalle
+  await bandeja();
+  const tV = sessionStorage.getItem('authToken');
+  srv.post({ accion: 'guardar_pedido', token: tV, pedido: { ...pedCli('rev-a2', '100', [['P002', 1]]), idOrigen: 'a-2', revision: 1 } });
+  await p.w.Revision.consultarPendientes();
+  ver('2d (premisa) el panel sigue mostrando la fila vieja del CLI-2', !!fila('a-2'));
+  fila('a-2')?.click();
+  ver('2d fila vieja: la guarda igual avisa y el origen sigue en el CLI-1', await esperar(() => !!bloqueo()) &&
+    C.getOrigen('100') === 'a-1' && C.cantidadDe('P002', '100') === 0 && fila('a-2')?.textContent === 'Revisar',
+    JSON.stringify([C.getOrigen('100'), bloqueo()?.textContent]));
+
+  // ---- Volver a las lineas originales del CLI. Antes de la guarda, tocar Revisar otra
+  // vez recargaba; ahora no (para no pisar lo cambiado). El camino es Vaciar y Revisar
+  const vaciarUI = async () => {
+    if (!carritoAbierto()) p.w.CarritoPanel.abrir();
+    await esperar(() => !!p.Q('#carrito-panel .cp-vaciar'));
+    p.Q('#carrito-panel .cp-vaciar')?.click();
+    await esperar(() => !!p.Q('#carrito-panel .cp-confirma-vaciar'));
+    p.Q('#carrito-panel .cp-confirma-vaciar')?.click();
+    return esperar(() => C.getOrigen('100') === '' && C.leer('100').length === 0);
+  };
+  const lineasDe = c => C.leer(c).sort((x, y) => x.orden - y.orden).map(l => [l.sku, l.cantidad]);
+  const ORIGINAL_A3 = JSON.stringify([['P001', 3], ['P002', 2], ['P003', 1]]);
+  ver('2d (premisa) el CLI-4 de tres lineas', g4.numero === 'CLI-4', JSON.stringify(g4));
+  ver('2d (premisa) se vacia el CLI-1 con Vaciar', await vaciarUI());
+  cerrarCarrito();
+  await bandeja();
+  fila('a-3')?.click();
+  ver('2d abre el CLI-4 con sus tres lineas', await esperar(() => C.getOrigen('100') === 'a-3' &&
+    JSON.stringify(lineasDe('100')) === ORIGINAL_A3), JSON.stringify(lineasDe('100')));
+  C.quitar('P002', '100');                 // borra una linea por error
+  C.agregar('P001', 7, '100');             // y cambia otra cantidad
+  cerrarCarrito();
+  await bandeja();
+  antes = detalles();
+  fila('a-3')?.click();
+  ver('2d tocar Revisar otra vez ya no recarga (queda lo cambiado)', await esperar(() => carritoAbierto()) &&
+    detalles() === antes && JSON.stringify(lineasDe('100')) === JSON.stringify([['P001', 7], ['P003', 1]]),
+    JSON.stringify(lineasDe('100')));
+  ver('2d Vaciar', await vaciarUI());
+  cerrarCarrito();
+  await bandeja();
+  fila('a-3')?.click();
+  ver('2d Vaciar y Revisar el mismo CLI: vuelven las tres lineas originales, con sus cantidades y su orden',
+    await esperar(() => C.getOrigen('100') === 'a-3' && JSON.stringify(lineasDe('100')) === ORIGINAL_A3) && !bloqueo(),
+    JSON.stringify(lineasDe('100')));
+  ver('2d ... sin marcas de "vos tenias" y con los tres articulos como del cliente',
+    C.leer('100').every(l => !l.cantVendedor) &&
+    JSON.stringify(C.getOrigenSkus('100').slice().sort()) === JSON.stringify(['P001', 'P002', 'P003']),
+    JSON.stringify([C.leer('100'), C.getOrigenSkus('100')]));
+
+  // ---- El origen fantasma: el carrito apunta al CLI-4 y tiene articulos, pero el CLI-4
+  // ya no esta en la bandeja (otro lo confirmo desde otra maquina). Queda el CLI-1 pendiente
+  srv.post({ accion: 'guardar_pedido', token: tV, pedido: { ...pedCli('rev-a3', '100', [['P001', 3]]), idOrigen: 'a-3', revision: 1 } });
+  cerrarCarrito();
+  await bandeja();
+  ver('2d (premisa) el CLI-4 ya no esta en la bandeja, el CLI-1 si, y el carrito sigue apuntando al CLI-4 con articulos',
+    !fila('a-3') && !!fila('a-1') && C.getOrigen('100') === 'a-3' && C.leer('100').length === 3);
+  antes = detalles();
+  fila('a-1')?.click();
+  ver('2d origen fuera de la bandeja: bloquea el CLI-1 con el otro texto (sin numero y sin "Confirmalo"), con "Ir al carrito"',
+    await esperar(() => !!bloqueo()) && bloqueo()?.dataset.motivo === 'otro' &&
+    bloqueo()?.querySelector('p')?.textContent === TEXTO_FUERA_DE_BANDEJA &&
+    !/N°|Confirmalo|undefined|null/.test(bloqueo()?.textContent || '') && !!bloqueo()?.querySelector('.rv-ir-carrito'),
+    bloqueo()?.textContent);
+  ver('2d ... sin pedir el detalle, y el carrito no cambio', detalles() === antes && C.getOrigen('100') === 'a-3' &&
+    JSON.stringify(lineasDe('100')) === ORIGINAL_A3);
+  p.Q('#panel-revision .rv-ir-carrito')?.click();
+  ver('2d ... "Ir al carrito" lleva al carrito de la 100', await esperar(() => vista() === '100' && carritoAbierto()));
+  ver('2d ... Vaciar sigue siendo la salida', await vaciarUI());
+  cerrarCarrito();
+  await bandeja();
+  fila('a-1')?.click();
+  ver('2d ... despues de vaciar, el CLI-1 abre', await esperar(() => C.getOrigen('100') === 'a-1' &&
+    JSON.stringify(lineasDe('100')) === JSON.stringify([['P001', 2]])) && !bloqueo(), JSON.stringify(lineasDe('100')));
+}
 await terminar(p);
 
 // 3. Cuenta fuera de la lista: como hoy (en la app y en el servidor)

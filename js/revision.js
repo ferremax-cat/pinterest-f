@@ -176,7 +176,81 @@ function abrirPanel(opc = {}) {
   });
 }
 
+/**
+ * Guarda antes de cargar un pedido del cliente en el carrito de su cuenta. El
+ * carrito recuerda un solo pedido de origen: abrir otro encima lo pisaba y el
+ * primero quedaba en la bandeja, aunque sus lineas viajaran en la revision.
+ * Devuelve:
+ *  - 'pendiente': ese carrito tiene un pedido esperando confirmacion (agregar
+ *    no carga nada ahi, pero el origen se pisaba igual);
+ *  - 'otro': ya esta revisando otro pedido de ese cliente y tiene algo cargado
+ *    (articulos u observaciones). Para salir sin confirmar esta Vaciar;
+ *  - 'mismo': ese mismo pedido ya esta abierto con articulos: se abre el
+ *    carrito sin volver a cargar las lineas (pisaria lo que cambio el vendedor);
+ *  - '': se puede cargar. Un origen con el carrito vacio se toma como
+ *    abandonado: quitar las lineas con la X no borra el origen y la caja vacia
+ *    no tiene Vaciar, asi que bloquear ahi dejaria al vendedor sin salida
+ */
+function estadoCarritoDe(cuenta, id) {
+  const C = window.Carrito;
+  if (C.getPendiente(cuenta)) return 'pendiente';
+  const actual = C.getOrigen(cuenta);
+  if (!actual) return '';
+  const conArticulos = C.leer(cuenta).length > 0;
+  if (actual === id) return conArticulos ? 'mismo' : '';
+  const conObs = (C.getAjustePedido(cuenta).observaciones || []).length > 0;
+  return conArticulos || conObs ? 'otro' : '';
+}
+
+/** Elige la cuenta y abre su carrito (el del pedido que ya se esta revisando) */
+async function irAlCarrito(cuenta) {
+  await window.busquedaClientes.seleccionarCliente(cuenta);
+  document.getElementById('panel-revision')?.remove();
+  window.CarritoPanel.abrir();
+}
+
+/**
+ * Debajo de la fila: por que no se abre ese pedido, con un boton para ir al
+ * carrito, donde se confirma o se vacia. Texto con textContent (el numero
+ * viene del servidor)
+ */
+function avisarBloqueo(motivo, cuenta, boton) {
+  document.querySelectorAll('#panel-revision .rv-bloqueo').forEach(x => x.remove());
+  const actual = window.Carrito.getOrigen(cuenta);
+  const abierto = pendientes.find(p => p.id === actual);   // el pedido abierto, si esta en la bandeja (puede venir sin numero)
+  const aviso = document.createElement('div');
+  aviso.className = 'rv-bloqueo';
+  aviso.dataset.motivo = motivo;
+  aviso.style.cssText = 'margin:0 0 8px;padding:8px 10px;border-radius:6px;background:#fff7ed;color:#9a3412;font-size:13px';
+  aviso.innerHTML = '<p style="margin:0 0 6px"></p><button type="button" class="rv-ir-carrito">Ir al carrito</button>';
+  aviso.querySelector('p').textContent = motivo === 'pendiente'
+    ? 'Este cliente tiene un pedido esperando confirmación. Resolvelo en el carrito antes de revisar otro.'
+    : abierto?.numero ? `Ya estás revisando el pedido N° ${abierto.numero} de este cliente. Confirmalo o vacialo antes de abrir otro.`
+    // Texto neutro en dos casos: el pedido abierto no esta en la bandeja (la lista
+    // del panel puede estar vieja, la bandeja viene filtrada por vendedor, o el
+    // cliente cambio de vendedor y el pedido sigue pendiente), o esta pero llego sin
+    // numero. No se dice por que, y no se invita a confirmar: si ese pedido ya tiene
+    // revision, confirmar guardaria una segunda del mismo origen
+    : 'Ya estás revisando otro pedido de este cliente. Andá al carrito, revisalo y decidí antes de abrir otro.';
+  aviso.querySelector('.rv-ir-carrito').addEventListener('click', () => irAlCarrito(cuenta));
+  const fila = boton.closest('.pp-fila');
+  if (fila) fila.after(aviso);
+  else document.querySelector('#panel-revision .pp-lista')?.prepend(aviso);
+}
+
+/** Aplica la guarda: true si ya se resolvio (aviso o carrito abierto) y no hay que cargar */
+async function resueltoPorGuarda(cuenta, id, boton) {
+  const estado = estadoCarritoDe(cuenta, id);
+  if (estado === 'pendiente' || estado === 'otro') { avisarBloqueo(estado, cuenta, boton); return true; }
+  if (estado === 'mismo') { await irAlCarrito(cuenta); return true; }
+  return false;
+}
+
 async function revisar(id, boton) {
+  // La cuenta sale de la fila de la bandeja: la guarda se decide sin consultar
+  const enLista = pendientes.find(p => p.id === id);
+  if (enLista && await resueltoPorGuarda(String(enLista.cliente), id, boton)) return;
+
   boton.disabled = true;
   boton.textContent = 'Cargando...';
 
@@ -187,6 +261,14 @@ async function revisar(id, boton) {
       id
     });
     if (!d.ok) throw new Error(d.error);
+
+    // La fila ya no esta en la lista (se actualizo con el panel abierto): la
+    // guarda con la cuenta del pedido, antes de tocar el carrito
+    if (!enLista && await resueltoPorGuarda(String(d.cliente), id, boton)) {
+      boton.disabled = false;
+      boton.textContent = 'Revisar';
+      return;
+    }
 
     // Seleccionar el cliente igual que desde el buscador: lista, barra y cupo
     await window.busquedaClientes.seleccionarCliente(d.cliente);
