@@ -895,6 +895,34 @@ function nuevoId() {
 
 // Motivo que se muestra en la vista de confirmacion pendiente
 let motivoPendiente = '';
+// El error que dejo la confirmacion pendiente: decide si se ofrece "Volver al carrito"
+let errorPendiente = '';
+
+// Los motivos van dentro del HTML de la vista pendiente: el N° que manda el
+// servidor se escapa siempre, y si no vino el texto no lo menciona (nunca
+// "N° undefined"). El mismo criterio para todos los motivos con N°
+const numeroServidor = n => (n === undefined || n === null ? '' : String(n).trim());
+function escaparTexto(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/**
+ * Motivo de origen_ya_revisado: otra revision ya tomo este pedido del cliente.
+ * No dice "Vaciá": el carrito puede tener trabajo del vendedor ademas de lo del
+ * cliente. La salida es "Volver al carrito" (volverAlCarrito)
+ */
+function textoOrigenRevisado(numero) {
+  const n = numeroServidor(numero);
+  if (!n) return 'Este pedido del cliente ya tiene otra revisión y esta no se guardó. Consultá con la oficina antes de continuar.';
+  return `Este pedido del cliente ya fue revisado en el N° ${escaparTexto(n)} y esta revisión no se guardó. Consultá con la oficina antes de continuar.`;
+}
+
+/** Motivo de id_con_otro_contenido, con el mismo criterio para el N° */
+function textoOtroContenido(numero) {
+  const n = numeroServidor(numero);
+  return 'Este pedido figura guardado' + (n ? ' (N° ' + escaparTexto(n) + ')' : '') +
+    ' con otro contenido. Consultá con la oficina antes de continuar.';
+}
 
 // Errores con los que el servidor rechaza el pedido antes de escribir nada
 const RECHAZOS_PREVIOS = ['token_invalido', 'pedido_vacio', 'falta_cliente',
@@ -911,7 +939,11 @@ const RECHAZOS_PREVIOS = ['token_invalido', 'pedido_vacio', 'falta_cliente',
   'faltan_datos_alta', 'datos_alta_incompletos', 'formula_alta_invalida', 'alta_no_permitida',
   'faltan_columnas_alta',
   // Cliente cuya cuenta no esta en clientes_carrito (o la sacaron mientras armaba el pedido)
-  'carrito_no_habilitado'];
+  'carrito_no_habilitado',
+  // Una linea con una cantidad que no vale, o el registro de cambios respecto de
+  // lo que pidio el cliente mal armado: el servidor los rechaza antes de escribir
+  // nada. Un servidor que todavia no los da no los manda nunca
+  'cantidad_invalida', 'diferencias_invalidas'];
 
 // Texto de un rechazo; los que no estan se muestran con su codigo
 const TEXTOS_RECHAZO = {
@@ -924,7 +956,9 @@ const TEXTOS_RECHAZO = {
   entrega_despues_invalido: 'El cliente de "después de quién" no se puede usar y el pedido no se guardó. Elegí otro cliente y confirmá de nuevo.',
   entrega_falta_viaje: 'Falta el viaje (1 o 2) de la entrega especial y el pedido no se guardó. Elegilo y confirmá de nuevo.',
   entrega_viaje_invalido: 'El viaje de la entrega especial no es válido (tiene que ser 1 o 2). Revisalo y confirmá de nuevo.',
-  carrito_no_habilitado: 'Tu cuenta todavía no tiene habilitados los pedidos desde la app. Consultá con tu vendedor.'
+  carrito_no_habilitado: 'Tu cuenta todavía no tiene habilitados los pedidos desde la app. Consultá con tu vendedor.',
+  cantidad_invalida: 'Hay un artículo con una cantidad que no vale y el pedido no se guardó. Revisá las cantidades y confirmá de nuevo.',
+  diferencias_invalidas: 'No se pudo registrar lo que cambió respecto del pedido del cliente y el pedido no se guardó. Confirmá de nuevo; si se repite, consultá con la oficina.'
 };
 
 // Rechazos de la entrega especial que se corrigen en la hoja. El servidor los
@@ -1053,7 +1087,8 @@ async function corregirEntrega(error) {
 
 /**
  * Vista del carrito mientras no se sabe si el pedido se guardo: no permite
- * editar, solo reintentar con el mismo pedido o cerrar el panel.
+ * editar, solo reintentar con el mismo pedido o cerrar el panel. Con
+ * origen_ya_revisado, ademas, volver al carrito (volverAlCarrito).
  */
 function dibujarPendiente(pend) {
   const cont = document.getElementById('carrito-panel');
@@ -1074,12 +1109,31 @@ function dibujarPendiente(pend) {
         <p class="cp-exito-det">${texto}</p>
         <p class="cp-exito-det">Pedido ${idCorto} · ${hora}</p>
         <button class="cp-reintentar cp-cerrar-exito">Reintentar confirmación</button>
+        ${motivoPendiente && errorPendiente === 'origen_ya_revisado'
+          ? '<button class="cp-volver-carrito" style="display:block;margin:10px auto 0">Volver al carrito</button>' : ''}
         <button class="cp-pend-cerrar" style="display:block;margin:10px auto 0;background:none;border:none;text-decoration:underline;cursor:pointer">Cerrar</button>
       </div>
     </div>`;
 
   cont.querySelector('.cp-reintentar').addEventListener('click', confirmarPedido);
   cont.querySelector('.cp-pend-cerrar').addEventListener('click', cerrar);
+  cont.querySelector('.cp-volver-carrito')?.addEventListener('click', volverAlCarrito);
+}
+
+/**
+ * "Volver al carrito", solo con origen_ya_revisado: el servidor lo rechazo antes
+ * de escribir y un reintento nunca va a andar (el estado del servidor no cambia
+ * solo). Ese error ademas prueba que este pedido NO esta guardado: si lo
+ * estuviera, el servidor responde como duplicado antes de controlar el origen.
+ * Se saca solo el pendiente: las lineas, el origen y los ajustes quedan como
+ * estaban. Con otros errores la duda sigue (puede estar guardado) y volver a
+ * editar invitaria a guardarlo dos veces: por eso el boton no esta
+ */
+function volverAlCarrito() {
+  window.Carrito.borrarPendiente();
+  motivoPendiente = '';
+  errorPendiente = '';
+  dibujar();
 }
 
 
@@ -1444,10 +1498,16 @@ async function confirmarPedido() {
         return;
       }
       // En cualquier otro caso la duda sigue: el carrito queda bloqueado
-      motivoPendiente = resp.error === 'token_invalido'
+      // Pedido del cliente que ya tiene otra revision: guardar esta prepararia dos
+      // veces lo mismo. El servidor la rechaza antes de escribir, pero el carrito
+      // queda bloqueado igual, con el pedido en ::pendiente: nada se borra solo
+      errorPendiente = resp.error;
+      motivoPendiente = resp.error === 'origen_ya_revisado'
+        ? textoOrigenRevisado(resp.numero)
+        : resp.error === 'token_invalido'
         ? 'Tu sesión venció. Volvé a iniciar sesión y tocá Reintentar.'
         : resp.error === 'id_con_otro_contenido'
-          ? 'Este pedido figura guardado (N° ' + resp.numero + ') con otro contenido. Consultá con la oficina antes de continuar.'
+          ? textoOtroContenido(resp.numero)
           // Quedaron lineas de un intento anterior distintas a este pedido:
           // reintentar no lo arregla
           : resp.error === 'lineas_con_otro_contenido'
