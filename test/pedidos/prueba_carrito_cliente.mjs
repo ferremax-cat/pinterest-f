@@ -9,7 +9,11 @@
 // - el token rechazado: sin carrito, sin franja, y queda registrado;
 // - una sola consulta de pendientes al arrancar;
 // - la guarda del origen (2d): abrir un segundo pedido del mismo cliente con el
-//   primero abierto y cargado avisa y no pisa nada; el carrito vacio no bloquea.
+//   primero abierto y cargado avisa y no pisa nada; el carrito vacio no bloquea;
+// - los errores nuevos del servidor (2e, tanda 0): origen_ya_revisado deja el pedido
+//   bloqueado con su texto y sin borrar nada, y "Volver al carrito" lo saca sin
+//   borrar lineas; cantidad_invalida y diferencias_invalidas se rechazan antes de
+//   escribir y el carrito sigue entero; el N° de id_con_otro_contenido se escapa.
 // Uso, desde la raiz del proyecto: node test/pedidos/prueba_carrito_cliente.mjs
 import { createRequire } from 'module';
 import { join } from 'path';
@@ -70,8 +74,10 @@ async function pagina(quien, cuenta, opc = {}) {
   // Lo que dejaria el login: cliente sin token; vendedor con su token (lo pide la pagina)
   const llamadas = [], registros = [];
   // Para los casos del toque: demorar o hacer fallar pedidos_pendientes. numeroDe(pedido):
-  // cambia el numero de cada pedido de la respuesta (2d: en la bandeja pero sin numero)
-  const ctl = { demoraPendientesMs: 0, fallarPendientes: false, numeroDe: null };
+  // cambia el numero de cada pedido de la respuesta (2d: en la bandeja pero sin numero).
+  // respuestaGuardar(body): responde guardar_pedido sin pasar por el servidor (2e: un
+  // servidor nuevo que rechaza antes de escribir)
+  const ctl = { demoraPendientesMs: 0, fallarPendientes: false, numeroDe: null, respuestaGuardar: null };
   if (quien === 'cliente') {
     localStorage.setItem('clientData', JSON.stringify({ account: cuenta, priceList: 'D' }));
     w.menuFuncionalidades = { usuarioActual: { clave: cuenta, rol: 'cliente_estandar' } };
@@ -100,6 +106,10 @@ async function pagina(quien, cuenta, opc = {}) {
         if (body.accion === 'pedidos_pendientes' && ctl.demoraPendientesMs) await dormir(ctl.demoraPendientesMs);
         if (body.accion === 'pedidos_pendientes' && ctl.fallarPendientes) {
           return { ok: true, text: async () => '{"ok":false,"error":"falla_simulada"}' };
+        }
+        if (body.accion === 'guardar_pedido' && ctl.respuestaGuardar) {
+          const r = ctl.respuestaGuardar(body);
+          return { ok: true, text: async () => JSON.stringify(r), json: async () => r };
         }
         const resp = srv.post(body);
         if (body.accion === 'pedidos_pendientes' && ctl.numeroDe) (resp.pedidos || []).forEach(ctl.numeroDe);
@@ -485,6 +495,159 @@ prepararServidor({ lista: '100,200' });
   fila('a-1')?.click();
   ver('2d ... despues de vaciar, el CLI-1 abre', await esperar(() => C.getOrigen('100') === 'a-1' &&
     JSON.stringify(lineasDe('100')) === JSON.stringify([['P001', 2]])) && !bloqueo(), JSON.stringify(lineasDe('100')));
+}
+await terminar(p);
+
+// 2e. Errores nuevos del servidor (tanda 0). Codigo.gs todavia no los da: la respuesta
+// la arma ctl.respuestaGuardar, como la daria un servidor nuevo que rechaza antes de escribir
+prepararServidor({ lista: '100' });
+{
+  const t100 = srv.post({ accion: 'login', clave: '100' }).token;
+  srv.post({ accion: 'guardar_pedido', token: t100, pedido: { id: 'e-1', cliente: '100', lista: 'D', canal: 'app',
+    totalBruto: 300, totalNeto: 300, lineas: [['P001', 2], ['P002', 1]].map(([sku, cantidad]) => ({ sku, nombre: 'x', cantidad,
+      listaAplicada: 'D', mecanismo: 'lista_cliente', precioBase: 100, precio: 100, subtotal: 100 * cantidad })) } });
+
+  p = await pagina('vendedor', null, { tokenYa: true });
+  await dormir(3300);
+  await tick(10);
+  const C = p.w.Carrito;
+  const panel = () => p.Q('#carrito-panel');
+  const enPendiente = () => !!p.Q('#carrito-panel .cp-reintentar');
+  const textoPendiente = () => p.QQ('#carrito-panel .cp-exito-det')[0]?.textContent ?? '';
+  const avisoError = () => p.Q('#carrito-panel .cp-aviso-error')?.childNodes[0]?.textContent ?? '';
+  const guardados = () => p.llamadas.filter(a => a === 'guardar_pedido').length;
+  const lineas = () => JSON.stringify(C.leer('100').map(l => [l.sku, l.cantidad]).sort());
+  const ORIGINAL = JSON.stringify([['P001', 2], ['P002', 1]]);
+  const escrito = () => [cab().length, srv.estado.hojas.pedidos_lineas.length].join('/');
+  const confirmar = async () => {
+    if (panel()?.style.display !== 'flex') p.w.CarritoPanel.abrir();
+    await esperar(() => !!p.Q('#carrito-panel .cp-confirmar'));
+    await dormir(300);
+    p.Q('#carrito-panel .cp-confirmar')?.click();
+  };
+  // Los textos, escritos aca y no tomados de la app: si la app los cambia, la prueba lo ve
+  const TEXTO_REVISADO = n => `Este pedido del cliente ya fue revisado en el N° ${n} y esta revisión no se guardó. Consultá con la oficina antes de continuar.`;
+  const TEXTO_REVISADO_SIN_NUMERO = 'Este pedido del cliente ya tiene otra revisión y esta no se guardó. Consultá con la oficina antes de continuar.';
+  const TEXTO_CANTIDAD = 'Hay un artículo con una cantidad que no vale y el pedido no se guardó. Revisá las cantidades y confirmá de nuevo.';
+  const TEXTO_DIFERENCIAS = 'No se pudo registrar lo que cambió respecto del pedido del cliente y el pedido no se guardó. Confirmá de nuevo; si se repite, consultá con la oficina.';
+
+  p.Q('#btn-revision').click();
+  await esperar(() => p.Q('#panel-revision')?.dataset.estado === 'listo');
+  p.Q('#panel-revision .rv-abrir[data-id="e-1"]')?.click();
+  ver('2e (premisa) el CLI cargado en el carrito de la 100, con su origen',
+    await esperar(() => C.getOrigen('100') === 'e-1' && lineas() === ORIGINAL), lineas());
+  // Trabajo del vendedor ademas de lo del cliente (una observacion libre): tiene que
+  // sobrevivir a "Volver al carrito". Va antes del rechazo: con un pendiente no se puede editar
+  C.setAjustePedido({ ...C.getAjustePedido('100'), obsLibre: 'trabajo del vendedor' }, '100');
+
+  // ---- origen_ya_revisado, con el N° de la revision que ya existe
+  p.ctl.respuestaGuardar = () => ({ ok: false, error: 'origen_ya_revisado', numero: 7 });
+  const antes = escrito();
+  await confirmar();
+  ver('2e origen_ya_revisado: queda la confirmacion pendiente, con el texto y el N° de la otra revision',
+    await esperar(() => enPendiente() && textoPendiente() === TEXTO_REVISADO(7)), textoPendiente());
+  ver('2e ... sin el codigo crudo, sin "Vaciá" (la vista no tiene ese boton) y sin "undefined"',
+    !/origen_ya_revisado|Vaci|undefined/.test(panel()?.textContent || ''), panel()?.textContent);
+  ver('2e ... el pedido sigue en ::pendiente, con su origen, y el carrito no se vacio',
+    C.getPendiente('100')?.pedido?.idOrigen === 'e-1' && lineas() === ORIGINAL && C.getOrigen('100') === 'e-1',
+    JSON.stringify([C.getPendiente('100'), C.leer('100')]));
+  ver('2e ... en el servidor no se escribio nada', escrito() === antes, escrito());
+  const idPendiente = C.getPendiente('100')?.pedido?.id;
+  let g = guardados();
+  p.Q('#carrito-panel .cp-reintentar')?.click();
+  ver('2e Reintentar manda el mismo pedido y vuelve el mismo texto, sin borrar nada',
+    await esperar(() => guardados() === g + 1) && await esperar(() => enPendiente() && textoPendiente() === TEXTO_REVISADO(7)) &&
+    C.getPendiente('100')?.pedido?.id === idPendiente && lineas() === ORIGINAL, textoPendiente());
+
+  // Sin N° en la respuesta: el texto no lo menciona
+  p.ctl.respuestaGuardar = () => ({ ok: false, error: 'origen_ya_revisado' });
+  g = guardados();
+  p.Q('#carrito-panel .cp-reintentar')?.click();
+  ver('2e origen_ya_revisado sin N°: el texto sin numero, sin "N°" ni "undefined"',
+    await esperar(() => guardados() === g + 1) && await esperar(() => enPendiente() && textoPendiente() === TEXTO_REVISADO_SIN_NUMERO) &&
+    !/N°|undefined|null/.test(textoPendiente()), textoPendiente());
+
+  // Un N° con caracteres de HTML: se ve como texto, no se interpreta
+  p.ctl.respuestaGuardar = () => ({ ok: false, error: 'origen_ya_revisado', numero: '<img src="x" class="inyectada">' });
+  g = guardados();
+  p.Q('#carrito-panel .cp-reintentar')?.click();
+  ver('2e el N° se escapa: se lee tal cual y no se crea ningun elemento',
+    await esperar(() => guardados() === g + 1) && await esperar(() => textoPendiente() === TEXTO_REVISADO('<img src="x" class="inyectada">')) &&
+    !p.Q('#carrito-panel img.inyectada'), textoPendiente());
+
+  // ---- "Volver al carrito": saca el pendiente sin borrar ninguna linea
+  const volver = () => p.Q('#carrito-panel .cp-volver-carrito');
+  ver('2e con origen_ya_revisado esta el boton "Volver al carrito"', !!volver() && volver().textContent === 'Volver al carrito',
+    panel()?.innerHTML.slice(0, 300));
+  volver()?.click();
+  ver('2e "Volver al carrito" saca el pendiente y muestra el carrito para editar',
+    await esperar(() => !C.getPendiente('100') && !enPendiente() && !!p.Q('#carrito-panel .cp-confirmar')), panel()?.textContent.slice(0, 200));
+  ver('2e ... no borra ninguna linea, ni el origen, ni el ajuste del vendedor',
+    lineas() === ORIGINAL && C.getOrigen('100') === 'e-1' && C.getAjustePedido('100').obsLibre === 'trabajo del vendedor',
+    JSON.stringify([C.leer('100'), C.getOrigen('100'), C.getAjustePedido('100')]));
+
+  // ---- id_con_otro_contenido: el mismo criterio para el N° (escapado), y sin "Volver al carrito"
+  p.ctl.respuestaGuardar = () => ({ ok: false, error: 'id_con_otro_contenido', numero: '<img src="x" class="inyectada2">' });
+  await confirmar();
+  ver('2e id_con_otro_contenido: el N° se escapa, se lee tal cual y no se crea ningun elemento',
+    await esperar(() => enPendiente() && textoPendiente() ===
+      'Este pedido figura guardado (N° <img src="x" class="inyectada2">) con otro contenido. Consultá con la oficina antes de continuar.') &&
+    !p.Q('#carrito-panel img.inyectada2'), textoPendiente());
+  ver('2e ... con ese error no esta "Volver al carrito" (puede estar guardado: volver invitaria a duplicarlo)', !volver());
+  p.ctl.respuestaGuardar = () => ({ ok: false, error: 'id_con_otro_contenido' });
+  g = guardados();
+  p.Q('#carrito-panel .cp-reintentar')?.click();
+  ver('2e id_con_otro_contenido sin N°: sin "N°", sin "undefined" y sin parentesis vacios',
+    await esperar(() => guardados() === g + 1) && await esperar(() => textoPendiente() ===
+      'Este pedido figura guardado con otro contenido. Consultá con la oficina antes de continuar.'), textoPendiente());
+
+  // Para seguir: la oficina resolvio y se saca el pendiente
+  C.borrarPendiente('100');
+  p.Q('#carrito-panel .cp-pend-cerrar')?.click();
+  ver('2e (premisa) sin pendiente, el carrito y su origen siguen enteros',
+    !C.getPendiente('100') && lineas() === ORIGINAL && C.getOrigen('100') === 'e-1');
+
+  // ---- cantidad_invalida y diferencias_invalidas: rechazados antes de escribir, en el primer intento
+  for (const [codigo, texto] of [['cantidad_invalida', TEXTO_CANTIDAD], ['diferencias_invalidas', TEXTO_DIFERENCIAS]]) {
+    p.ctl.respuestaGuardar = () => ({ ok: false, error: codigo });
+    const antesE = escrito();
+    g = guardados();
+    await confirmar();
+    ver(`2e ${codigo}: aviso con su texto, sin pendiente y sin la vista de confirmacion pendiente`,
+      await esperar(() => guardados() === g + 1) && await esperar(() => avisoError() === texto) &&
+      !C.getPendiente('100') && !enPendiente(), JSON.stringify([avisoError(), panel()?.textContent.slice(0, 200)]));
+    ver(`2e ... ${codigo}: el carrito sigue entero, con su origen, y en el servidor no se escribio nada`,
+      lineas() === ORIGINAL && C.getOrigen('100') === 'e-1' && escrito() === antesE, JSON.stringify([C.leer('100'), escrito()]));
+  }
+
+  // ---- Sin error: el mismo carrito se confirma como siempre y la revision queda con su origen
+  p.ctl.respuestaGuardar = null;
+  await confirmar();
+  ver('2e despues de los rechazos, el mismo carrito se confirma y la revision queda vinculada al CLI',
+    await esperar(() => !!p.Q('#carrito-panel .cp-exito-num'), 8000) && cab().some(f => col(f, 'id_pedido_origen') === 'e-1'),
+    panel()?.textContent.slice(0, 200));
+
+  // ---- "Volver al carrito" y despues Vaciar: la otra salida normal
+  srv.post({ accion: 'guardar_pedido', token: t100, pedido: { id: 'e-2', cliente: '100', lista: 'D', canal: 'app',
+    totalBruto: 400, totalNeto: 400, lineas: [{ sku: 'P003', nombre: 'x', cantidad: 4, listaAplicada: 'D',
+      mecanismo: 'lista_cliente', precioBase: 100, precio: 100, subtotal: 400 }] } });
+  p.Q('#panel-revision')?.remove();
+  p.Q('#btn-revision').click();
+  await esperar(() => p.Q('#panel-revision')?.dataset.estado === 'listo');
+  p.Q('#panel-revision .rv-abrir[data-id="e-2"]')?.click();
+  ver('2e (premisa) el segundo CLI cargado', await esperar(() => C.getOrigen('100') === 'e-2' && lineas() === '[["P003",4]]'), lineas());
+  p.ctl.respuestaGuardar = () => ({ ok: false, error: 'origen_ya_revisado', numero: 9 });
+  await confirmar();
+  ver('2e (premisa) origen_ya_revisado con el boton', await esperar(() => !!volver()));
+  volver()?.click();
+  ver('2e ... "Volver al carrito" deja las lineas', await esperar(() => !C.getPendiente('100') && !!p.Q('#carrito-panel .cp-vaciar')) &&
+    lineas() === '[["P003",4]]');
+  p.Q('#carrito-panel .cp-vaciar')?.click();
+  await esperar(() => !!p.Q('#carrito-panel .cp-confirma-vaciar'));
+  p.Q('#carrito-panel .cp-confirma-vaciar')?.click();
+  ver('2e ... y despues Vaciar funciona como siempre: sin lineas, sin origen y sin pendiente',
+    await esperar(() => lineas() === '[]' && C.getOrigen('100') === '' && !C.getPendiente('100')), lineas());
+  p.ctl.respuestaGuardar = null;
 }
 await terminar(p);
 
