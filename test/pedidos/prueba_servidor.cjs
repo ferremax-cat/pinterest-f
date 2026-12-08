@@ -1,4 +1,6 @@
 // PRUEBA OFFLINE DEL SERVIDOR (apps-script/Codigo.gs): guardar_pedido,
+// (Tanda 1: la seccion "T1" al final prueba P como lista, origen_ya_revisado,
+// origen_no_permitido y cantidad_invalida)
 // pedidos_para_imprimir y pedidos_pendientes, con las hojas simuladas en
 // memoria y fallas de Google inyectadas (transitorias, ambiguas y "fantasma":
 // Google acepta la escritura sin error pero no la guarda). No conecta a nada.
@@ -1138,7 +1140,7 @@ if (!SOLO_CASO_REAL) {
   ver('P6 semaforo: la promocion queda fuera del descuento sobre el total (655 en verde)', fc[C('verde')] === 655 &&
     fc[C('total_neto')] === 655, `${fc[C('verde')]} ${fc[C('total_neto')]}`);
   const regPP = hojas.registro_guardados.slice(1).find(f => f[1] === pp.id);
-  ver('P7 version del servidor: v50-devoluciones-facturado', regPP?.[8] === 'v50-devoluciones-facturado', regPP?.[8]);
+  ver('P7 version del servidor: v51-origenes-lista', regPP?.[8] === 'v51-origenes-lista', regPP?.[8]);
 
   const bp = ctx.accionPedidosParaImprimir({ token: 'ofi', modo: 'pendientes' });
   const lp = (bp.pedidos.find(x => x.id === pp.id) || {}).lineas || [];
@@ -1760,7 +1762,7 @@ if (!SOLO_CASO_REAL) {
     cb[CB('nombre_nueva')] === 'Cliente 200' && cb[CB('lista_anterior')] === 'D' && cb[CB('lista_nueva')] === 'E' &&
     cb[CB('quien')] === 'V1' && cb[CB('rol')] === 'vendedor_estandar' && cb[CB('estaba_impreso')] === 'NO' &&
     cb[CB('total_anterior')] === 800 && cb[CB('total_nuevo')] === 1010 && cb[CB('lineas_cambiadas')] === 2 &&
-    cb[CB('version')] === 'v50-devoluciones-facturado' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
+    cb[CB('version')] === 'v51-origenes-lista' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
   let det = [];
   try { det = JSON.parse(cb[CB('detalle_lineas')]); } catch (e) {}
   ver('C4 cambios_cuenta: detalle de las lineas que cambiaron (antes -> despues)', det.length === 2 &&
@@ -2043,7 +2045,7 @@ if (!SOLO_CASO_REAL) {
   // VP11. ver_pedido: campos, lineas y observaciones, nada de finanzas
   r = verP('vend', c1.id);
   ver('VP11 cabecera: solo estos campos', JSON.stringify(Object.keys(r)) === JSON.stringify(['ok', 'id', 'numero', 'fecha',
-    'cliente', 'nombre', 'cargadoPor', 'delCliente', 'revisadoEn', 'revisionDe', 'revisionDeId', 'prueba', 'impreso', 'fechaImpresion', 'cambiado', 'lista',
+    'cliente', 'nombre', 'cargadoPor', 'delCliente', 'revisadoEn', 'revisionDe', 'revisionDeId', 'revisionesDe', 'prueba', 'impreso', 'fechaImpresion', 'cambiado', 'lista',
     'totalBruto', 'descTotalPct', 'descExtraPct', 'totalNeto', 'obsLibre', 'sePuedeCambiar', 'lineas', 'obsLeidas', 'observaciones']),
     JSON.stringify(Object.keys(r)));
   ver('VP11 lineas: en orden, solo estos campos', r.lineas.length === 4 && r.lineas.every((l, k) => l.orden === k + 1 &&
@@ -2419,7 +2421,7 @@ if (!SOLO_CASO_REAL) {
   ver('CC4 y no duplica nada', cabDe(pd.id).length === 1 && lin(pd.id).length === 2);
 
   // CC5. Version
-  ver('CC5 version del servidor: v50-devoluciones-facturado', get({ accion: 'version' }).version === 'v50-devoluciones-facturado');
+  ver('CC5 version del servidor: v51-origenes-lista', get({ accion: 'version' }).version === 'v51-origenes-lista');
   } catch (e) {
     ver('carrito por cliente: la seccion se corto con un error de JavaScript: ' + String((e && e.message) || e).slice(0, 160), false);
   } finally {
@@ -2700,6 +2702,172 @@ if (!SOLO_CASO_REAL) {
     delete tokens.cli200; delete tokens.cli999;
   }
   console.log(`Casos de la serie CLI: ${ok + fallas - antesL}`);
+}
+
+// ===================== Tanda 1: P como lista y controles de origen =====================
+{
+  const antesT1 = ok + fallas;
+  const configT1 = ctx.getConfig;
+  try {
+    // origenesDe
+    const od = v => JSON.stringify(ctx.origenesDe(v));
+    ver('T1 origenesDe: vacio, null, undefined y solo comas dan []',
+      od('') === '[]' && od(null) === '[]' && od(undefined) === '[]' && od(' , ,') === '[]');
+    ver('T1 origenesDe: un id suelto es una lista de uno, recortado', od('abc') === '["abc"]' && od('  abc ') === '["abc"]');
+    ver('T1 origenesDe: lista con espacios, vacios y repetidos', od('a, b,,a , c') === '["a","b","c"]', od('a, b,,a , c'));
+
+    const filaCab = id => hojas.pedidos_cabecera.find(r => r[0] === id);
+    const nCab = () => hojas.pedidos_cabecera.length, nLin = () => hojas.pedidos_lineas.length;
+    const pendIds = () => ctx.accionPedidosPendientes({ token: 'vend' }).pedidos.map(x => x.id);
+
+    // Bandeja: una revision con P = lista saca a todos sus origenes
+    reiniciar();
+    hojas.pedidos_cabecera[0] = ENC_CAB.concat(['cuenta_anterior', 'nombre_anterior', 'impresion_anterior', 'cambio_cuenta', 'cambio_cuenta_por']);
+    const c1 = pedido(1), c2 = pedido(2), c3 = pedido(1), c4 = pedido(1);
+    [c1, c2, c3, c4].forEach(x => guardar(x, 'cli'));
+    const rL = pedido(2, { idOrigen: ' ' + c1.id + ' , ' + c2.id + ',' + c1.id, revision: 1 });
+    let r1 = guardar(rL);
+    ver('T1 una revision de dos pedidos del cliente se guarda', r1.ok && /^APP-/.test(r1.numero), JSON.stringify(r1));
+    ver('T1 P se escribe normalizada: sin espacios ni repetidos', filaCab(rL.id)[C('id_pedido_origen')] === c1.id + ',' + c2.id,
+      JSON.stringify(filaCab(rL.id)[C('id_pedido_origen')]));
+    let ids = pendIds();
+    ver('T1 bandeja: la lista saca a los dos de la bandeja', !ids.includes(c1.id) && !ids.includes(c2.id), JSON.stringify(ids));
+    ver('T1 bandeja: los otros siguen', ids.includes(c3.id) && ids.includes(c4.id));
+    // Un id suelto, como hoy
+    const rS = pedido(1, { idOrigen: c3.id, revision: 1 });
+    guardar(rS);
+    ver('T1 un id suelto se escribe igual que antes', filaCab(rS.id)[C('id_pedido_origen')] === c3.id);
+    ids = pendIds();
+    ver('T1 bandeja: un id suelto saca a ese pedido, como hoy', !ids.includes(c3.id) && ids.includes(c4.id), JSON.stringify(ids));
+    // P editada a mano con espacios
+    filaCab(rL.id)[C('id_pedido_origen')] = c1.id + ', ' + c2.id + ' ';
+    ids = pendIds();
+    ver('T1 bandeja: "a, b" con espacios (edicion a mano) tambien funciona', !ids.includes(c1.id) && !ids.includes(c2.id), JSON.stringify(ids));
+
+    // "Por cliente": los originales de la lista no aparecen, la revision si
+    const pc = ctx.accionPedidosDeCliente({ token: 'vend', cuenta: '100', periodo: '3meses' });
+    const pcIds = (pc.pedidos || []).map(x => x.id);
+    ver('T1 "Por cliente": la revision aparece y sus dos originales no',
+      pc.ok && pcIds.includes(rL.id) && !pcIds.includes(c1.id) && !pcIds.includes(c2.id) && pcIds.includes(c4.id), JSON.stringify(pcIds));
+
+    // ver_pedido: revisadoEn en cada original, revisionesDe en la revision
+    const vp = id => ctx.accionVerPedido({ token: 'vend', id });
+    const v1 = vp(c1.id), v2 = vp(c2.id), vR = vp(rL.id);
+    ver('T1 ver_pedido: cada original de la lista dice "revisado en" la revision',
+      v1.ok && v2.ok && v1.revisadoEn === r1.numero && v2.revisadoEn === r1.numero, JSON.stringify([v1.revisadoEn, v2.revisadoEn, v1.error]));
+    ver('T1 ver_pedido: revisionesDe con los dos, en el orden de P, numero e id',
+      vR.ok && JSON.stringify(vR.revisionesDe) === JSON.stringify([{ numero: 'CLI-1', id: c1.id }, { numero: 'CLI-2', id: c2.id }]),
+      JSON.stringify(vR.revisionesDe));
+    ver('T1 ver_pedido: revisionDe y revisionDeId siguen siendo el primero (app vieja)',
+      vR.revisionDe === 'CLI-1' && vR.revisionDeId === c1.id, JSON.stringify([vR.revisionDe, vR.revisionDeId]));
+    const vS = vp(rS.id);
+    ver('T1 ver_pedido: revision de un id suelto, como hoy', vS.ok && vS.revisionDe === 'CLI-3' && vS.revisionDeId === c3.id &&
+      JSON.stringify(vS.revisionesDe) === JSON.stringify([{ numero: 'CLI-3', id: c3.id }]), JSON.stringify(vS.revisionesDe));
+    const vN = vp(c4.id);
+    ver('T1 ver_pedido: un pedido que no es revision trae revisionesDe vacio', vN.ok && vN.revisionDe === '' &&
+      JSON.stringify(vN.revisionesDe) === '[]');
+    // Uno de los originales anulado: queda afuera, el otro sigue
+    filaCab(c1.id)[C('estado')] = 'anulado';
+    const vRa = vp(rL.id);
+    ver('T1 ver_pedido: un original anulado queda afuera de revisionesDe; revisionDe pasa al siguiente',
+      vRa.ok && JSON.stringify(vRa.revisionesDe) === JSON.stringify([{ numero: 'CLI-2', id: c2.id }]) && vRa.revisionDe === 'CLI-2' &&
+      vRa.revisionDeId === c2.id, JSON.stringify(vRa.revisionesDe));
+    filaCab(c1.id)[C('estado')] = 'recibido';
+    // Quien ve la revision pero no los originales: ninguno
+    const finT1 = ctx.getFinanzasCliente;
+    ctx.getFinanzasCliente = c => (String(c) === '300' ? { vendedor: 'V2', nombre: 'Cliente 300', cupoMes: 0, pgProm3M: 0 } : finT1(c));
+    filaCab(rL.id)[C('cliente')] = '300';
+    const vV2 = ctx.accionVerPedido({ token: 'vend2', id: rL.id });
+    ver('T1 ver_pedido: quien no puede ver los originales no recibe ninguno', vV2.ok && JSON.stringify(vV2.revisionesDe) === '[]' &&
+      vV2.revisionDe === '' && vV2.revisionDeId === '', JSON.stringify([vV2.ok, vV2.error, vV2.revisionesDe]));
+    ctx.getFinanzasCliente = finT1;
+    filaCab(rL.id)[C('cliente')] = '100';
+
+    // Revision anulada con lista: los dos vuelven a la bandeja
+    filaCab(rL.id)[C('estado')] = 'Anulado - mal cargado';
+    ids = pendIds();
+    ver('T1 bandeja: una revision con lista anulada devuelve los dos originales', ids.includes(c1.id) && ids.includes(c2.id), JSON.stringify(ids));
+    filaCab(rL.id)[C('estado')] = 'recibido';
+
+    // origen_ya_revisado
+    reiniciar();
+    const o1 = pedido(1), o2 = pedido(1), o3 = pedido(1);
+    [o1, o2, o3].forEach(x => guardar(x, 'cli'));
+    const revA = pedido(1, { idOrigen: o1.id, revision: 1 });
+    const rA = guardar(revA);
+    ver('T1 primera revision de un pedido del cliente: ok', rA.ok, JSON.stringify(rA));
+    let c0 = nCab(), l0 = nLin();
+    const revB = pedido(2, { idOrigen: o1.id, revision: 1 });
+    let rB = guardar(revB);
+    ver('T1 origen_ya_revisado: segunda revision del mismo pedido rechazada, con el numero de la primera',
+      !rB.ok && rB.error === 'origen_ya_revisado' && rB.numero === rA.numero && rB.id === revB.id, JSON.stringify(rB));
+    ver('T1 origen_ya_revisado: no escribe ninguna fila de cabecera ni de lineas', nCab() === c0 && nLin() === l0 && !filaCab(revB.id));
+    const regB = hojas.registro_guardados.slice(1).filter(r => r[1] === revB.id);
+    ver('T1 origen_ya_revisado: queda en el registro de guardados', regB.length === 1 && String(regB[0][7]).indexOf('origen_ya_revisado') === 0,
+      JSON.stringify(regB));
+    // Parcial: una lista donde uno ya esta revisado
+    const revC = pedido(1, { idOrigen: o2.id + ',' + o1.id, revision: 1 });
+    const rC = guardar(revC);
+    ver('T1 origen_ya_revisado: una lista con uno ya revisado se rechaza entera', !rC.ok && rC.error === 'origen_ya_revisado' &&
+      rC.numero === rA.numero && !filaCab(revC.id), JSON.stringify(rC));
+    ver('T1 origen_ya_revisado: el otro de la lista sigue en la bandeja', pendIds().includes(o2.id));
+    // Un origen que ya esta dentro de una lista de otra revision
+    const revL = pedido(1, { idOrigen: o2.id + ',' + o3.id, revision: 1 });
+    const rLl = guardar(revL);
+    const revD = pedido(1, { idOrigen: o3.id, revision: 1 });
+    const rD = guardar(revD);
+    ver('T1 origen_ya_revisado: tambien si el origen ya esta dentro de una lista', rLl.ok && !rD.ok && rD.error === 'origen_ya_revisado' &&
+      rD.numero === rLl.numero, JSON.stringify([rLl, rD]));
+    // El reintento de la misma revision responde duplicado, no el rechazo
+    const rA2 = guardar(revA);
+    ver('T1 reintento de la misma revision: duplicado ok, no origen_ya_revisado', rA2.ok && rA2.duplicado === true && rA2.numero === rA.numero,
+      JSON.stringify(rA2));
+    // Anulada la primera, la nueva revision se guarda
+    filaCab(revA.id)[C('estado')] = 'anulado';
+    rB = guardar(revB);
+    ver('T1 anulada la primera revision, la segunda se guarda', rB.ok && filaCab(revB.id) && filaCab(revB.id)[C('id_pedido_origen')] === o1.id,
+      JSON.stringify(rB));
+    // Un pedido sin origen no se controla
+    ver('T1 un pedido sin origen se guarda como siempre', guardar(pedido(1)).ok);
+
+    // origen_no_permitido
+    reiniciar();
+    const k1 = pedido(1), k2 = pedido(1);
+    guardar(k1, 'cli');
+    c0 = nCab(); l0 = nLin();
+    const rk = guardar({ ...k2, idOrigen: k1.id }, 'cli');
+    ver('T1 origen_no_permitido: un cliente que manda idOrigen es rechazado', !rk.ok && rk.error === 'origen_no_permitido', JSON.stringify(rk));
+    ver('T1 origen_no_permitido: no escribe ninguna fila', nCab() === c0 && nLin() === l0);
+    ver('T1 origen_no_permitido: su otro pedido sigue en la bandeja', pendIds().includes(k1.id));
+    const rkd = guardar({ ...k2, diferencias: { v: 1, items: [] } }, 'cli');
+    ver('T1 origen_no_permitido: tambien si manda diferencias', !rkd.ok && rkd.error === 'origen_no_permitido', JSON.stringify(rkd));
+    const rk2 = guardar(k2, 'cli');
+    ver('T1 un cliente sin idOrigen guarda igual que hoy', rk2.ok && /^CLI-/.test(rk2.numero), JSON.stringify(rk2));
+    const rkv = guardar(pedido(1, { idOrigen: k1.id, revision: 1 }));
+    ver('T1 el vendedor si revisa ese pedido', rkv.ok, JSON.stringify(rkv));
+
+    // cantidad_invalida
+    reiniciar();
+    const conCant = c => { const x = pedido(2); x.lineas[1].cantidad = c; return x; };
+    c0 = nCab(); l0 = nLin();
+    const malas = [0, -1, 'abc', '', null, undefined, NaN, Infinity, true];
+    const rm = malas.map(c => guardar(conCant(c)).error);
+    ver('T1 cantidad_invalida: 0, negativa, texto, vacia, null, sin dato, NaN, infinita y booleano',
+      rm.every(e => e === 'cantidad_invalida'), JSON.stringify(rm));
+    ver('T1 cantidad_invalida: no escribe ninguna fila', nCab() === c0 && nLin() === l0);
+    const rcl = guardar(conCant(0), 'cli');
+    ver('T1 cantidad_invalida: tambien para un cliente', rcl.error === 'cantidad_invalida', JSON.stringify(rcl));
+    const buenas = [1, 2.5, '3'].map(c => guardar(conCant(c)));
+    ver('T1 cantidades validas (entera, decimal, numero como texto) se guardan', buenas.every(x => x.ok), JSON.stringify(buenas.map(x => x.error)));
+    // El control de cantidad va despues del de duplicado: un reintento sigue respondiendo duplicado
+    const yaG = pedido(1); guardar(yaG);
+    ver('T1 el reintento de un pedido guardado sigue respondiendo duplicado', guardar(yaG).duplicado === true);
+  } catch (e) {
+    ver('T1: la seccion se corto con un error de JavaScript: ' + String((e && e.stack) || e).slice(0, 300), false);
+  } finally {
+    ctx.getConfig = configT1;
+  }
+  console.log(`Casos de la tanda 1: ${ok + fallas - antesT1}`);
 }
 
 console.log(`\n${ok}/${ok + fallas} pruebas bien`);

@@ -882,7 +882,7 @@ function calcularSemaforo(lineas, cupo, totalNeto) {
 
 // "El servicio Hojas de calculo fallo al acceder al documento" y parecidos:
 // se reintenta dentro del mismo bloqueo, con pausas cortas (3 intentos)
-const VERSION_API = 'v50-devoluciones-facturado';
+const VERSION_API = 'v51-origenes-lista';
 // Registro de cada guardado (solo se agregan filas). Si la hoja no existe se
 // omite: se crea una vez desde el editor con crearRegistroGuardados()
 const HOJA_REGISTRO = 'registro_guardados';
@@ -1508,6 +1508,30 @@ function esAnulado(estado) {
   return String(estado || '').trim().toLowerCase().indexOf('anulado') === 0;
 }
 
+/**
+ * Los ids de la columna P (id_pedido_origen): uno solo o varios separados por
+ * coma (una revision de varios pedidos del cliente). Recortados, sin vacios y
+ * sin repetidos, en el orden en que estan. Un id suelto es una lista de uno:
+ * las filas viejas se leen igual que antes. Toda lectura de P pasa por aca
+ */
+function origenesDe(v) {
+  const vistos = {};
+  return String(v === null || v === undefined ? '' : v).split(',')
+    .map(s => s.trim())
+    .filter(s => s && !vistos[s] && (vistos[s] = true));
+}
+
+/**
+ * Cantidad de una linea que no vale: no es un numero, o no es mayor que cero.
+ * La app nunca la manda (agregar rechaza cant <= 0): esto cubre una llamada
+ * armada a mano o un error de la app
+ */
+function cantidadInvalida(c) {
+  if (c === null || c === undefined || c === '' || typeof c === 'boolean') return true;
+  const n = Number(c);
+  return !Number.isFinite(n) || n <= 0;
+}
+
 function accionGuardarPedido(body) {
   const p = verificarToken(body.token);
   if (!p) return responder({ ok: false, error: 'token_invalido' });
@@ -1526,6 +1550,14 @@ function accionGuardarPedido(body) {
   const conObs = Array.isArray(ped.observaciones) && ped.observaciones.length > 0;
   if (conObs && String(p.rol || '').trim() === 'cliente_estandar') {
     return responder({ ok: false, error: 'observaciones_no_permitidas' });
+  }
+  // Un cliente no revisa pedidos: si trae origen (o diferencias, que son de una
+  // revision), se rechaza antes de escribir. Sin esto, mandando el id de otro de
+  // sus pedidos lo sacaria de la bandeja sin que nadie lo revise. La app del
+  // cliente manda idOrigen vacio
+  if (String(p.rol || '').trim() === 'cliente_estandar' &&
+      (origenesDe(ped.idOrigen).length || (ped.diferencias !== undefined && ped.diferencias !== null))) {
+    return responder({ ok: false, error: 'origen_no_permitido' });
   }
   const vo = validarObservaciones(conObs ? ped.observaciones : null);
   if (vo.error) return responder({ ok: false, error: vo.error });
@@ -1651,6 +1683,29 @@ function accionGuardarPedido(body) {
       return responder({ ok: false, error: 'carrito_no_habilitado' });
     }
 
+    // Cada linea con una cantidad que sea un numero mayor que cero. Va despues
+    // del control de duplicado: el reintento de un pedido ya guardado responde
+    // como siempre. No escribe nada
+    if (ped.lineas.some(l => !l || cantidadInvalida(l.cantidad))) {
+      return responder({ ok: false, error: 'cantidad_invalida' });
+    }
+
+    // Un pedido del cliente se revisa una sola vez: si alguno de los origenes de
+    // este pedido ya figura en P de otra fila no anulada (sola o en una lista),
+    // se rechaza antes de escribir y se dice cual es esa revision. Va despues del
+    // control de duplicado: el reintento de esta misma revision responde como
+    // duplicado. Con la cabecera ya leida: ninguna lectura de mas
+    const origenesPed = origenesDe(ped.idOrigen);
+    for (let i = 1; origenesPed.length && i < filasCab.length; i++) {
+      if (esAnulado(filasCab[i][14])) continue;
+      const ya = origenesDe(filasCab[i][15]);
+      if (!origenesPed.some(o => ya.indexOf(o) >= 0)) continue;
+      const numRev = etiquetaGuardada(filasCab[i][COL_NUMERO - 1], i);
+      registrarGuardado(ss, { ...reg, fila: i + 1, verificacion: 'origen_ya_revisado ' + numRev });
+      confirmarEscrituras();
+      return responder({ ok: false, error: 'origen_ya_revisado', numero: numRev, id: ped.id });
+    }
+
     // Con observaciones, su hoja tiene que estar bien armada antes de escribir nada
     const hObs = obs.length ? hojaObsPedidos(ss) : null;
     if (obs.length && !hObs) {
@@ -1725,7 +1780,8 @@ function accionGuardarPedido(body) {
       obs.length ? resumenObservaciones(obs) : (ped.motivo || ''),
       ped.obsLibre || '',
       alta ? ESTADO_FALTA_CUENTA : 'recibido',
-      ped.idOrigen || '',
+      // P: los origenes normalizados (sin espacios, vacios ni repetidos)
+      origenesDe(ped.idOrigen).join(','),
       ped.revision || 0,
       ped.lista || '',
       sem.cupo,
@@ -2313,8 +2369,7 @@ function accionPedidosPendientes(body) {
   // para revisar. Columna estado: O (14)
   const revisados = new Set();
   for (let i = 1; i < cab.length; i++) {
-    const origen = String(cab[i][15]).trim();
-    if (origen && !esAnulado(cab[i][14])) revisados.add(origen);
+    if (!esAnulado(cab[i][14])) origenesDe(cab[i][15]).forEach(o => revisados.add(o));
   }
 
   // Vendedor de cada cliente, para mostrar solo los propios
@@ -2697,8 +2752,7 @@ function puedeVerPedidosDe(p, cuenta, vendedorPedido, esPrueba, vendedorDe) {
 function idsRevisados(cab, I) {
   const s = new Set();
   for (let i = 1; i < cab.length; i++) {
-    const o = String(cab[i][15] || '').trim();
-    if (o && !esAnulado(cab[i][I.estado])) s.add(o);
+    if (!esAnulado(cab[i][I.estado])) origenesDe(cab[i][15]).forEach(o => s.add(o));
   }
   return s;
 }
@@ -2838,27 +2892,33 @@ function accionVerPedido(body) {
   // Un pedido del cliente ya revisado: se avisa cual es su revision
   let revisadoEn = '';
   for (let k = 1; k < cab.length && !revisadoEn; k++) {
-    if (String(cab[k][15] || '').trim() === id && !esAnulado(cab[k][I.estado])) {
+    if (origenesDe(cab[k][15]).indexOf(id) >= 0 && !esAnulado(cab[k][I.estado])) {
       revisadoEn = etiquetaGuardada(cab[k][COL_NUMERO - 1], k);
     }
   }
-  // Una revision: el pedido del cliente que reemplaza (CLI-n), el unico registro
-  // de lo que pidio el cliente. Su numero y su id (para abrirlo desde la vista),
-  // solo si quien mira puede ver ese original (el mismo control de siempre,
-  // puedeVerPedidosDe) y no esta anulado. Vacios en un pedido que no es revision
-  const origenId = String(f[15] || '').trim();
-  let revisionDe = '', revisionDeId = '';
-  for (let k = 1; origenId && k < cab.length; k++) {
-    if (String(cab[k][0]).trim() !== origenId) continue;
+  // Una revision: los pedidos del cliente que reemplaza (CLI-n), el unico
+  // registro de lo que pidio el cliente. Numero e id de cada uno (para abrirlo
+  // desde la vista), en el orden de P, solo si quien mira puede ver ese
+  // original (el mismo control de siempre, puedeVerPedidosDe) y no esta
+  // anulado. revisionDe y revisionDeId: el primero, para la app que espera uno
+  // solo. Vacios en un pedido que no es revision
+  const origenIds = origenesDe(f[15]);
+  const encontrado = {}, mirado = {};
+  for (let k = 1; origenIds.length && k < cab.length; k++) {
+    const oid = String(cab[k][0]).trim();
+    // Solo la primera fila con ese id, como antes
+    if (origenIds.indexOf(oid) < 0 || mirado[oid]) continue;
+    mirado[oid] = true;
     const o = cab[k];
     const oPuente = esFaltaCuenta(o[I.estado]) || esCuentaAlta(o[2]);
     if (!esAnulado(o[I.estado]) &&
         puedeVerPedidosDe(p, oPuente ? '' : o[2], o[4], esPedidoPrueba(o[COL_NUMERO - 1], o[2], cp), {})) {
-      revisionDe = etiquetaGuardada(o[COL_NUMERO - 1], k);
-      revisionDeId = origenId;
+      encontrado[oid] = { numero: etiquetaGuardada(o[COL_NUMERO - 1], k), id: oid };
     }
-    break;
   }
+  const revisionesDe = origenIds.filter(o => encontrado[o]).map(o => encontrado[o]);
+  const revisionDe = revisionesDe.length ? revisionesDe[0].numero : '';
+  const revisionDeId = revisionesDe.length ? revisionesDe[0].id : '';
 
   const hLin = ss.getSheetByName('pedidos_lineas');
   const corridasL = lineasCorridas(hLin.getRange(1, 1, 1, N_COLS_LIN).getValues()[0].map(x => String(x).trim()));
@@ -2915,6 +2975,7 @@ function accionVerPedido(body) {
     revisadoEn,
     revisionDe,
     revisionDeId,
+    revisionesDe,
     prueba,
     impreso: imp,
     fechaImpresion: fechaImp instanceof Date ? fechaImp.toISOString() : '',
