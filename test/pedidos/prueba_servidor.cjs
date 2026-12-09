@@ -1,6 +1,8 @@
 // PRUEBA OFFLINE DEL SERVIDOR (apps-script/Codigo.gs): guardar_pedido,
 // (Tanda 1: la seccion "T1" al final prueba P como lista, origen_ya_revisado,
 // origen_no_permitido y cantidad_invalida)
+// (Tanda 2: la seccion "T2" prueba pedido_detalle con grupo, la lectura
+// acotada de lineas, la antiguedad en la bandeja y conObservaciones)
 // pedidos_para_imprimir y pedidos_pendientes, con las hojas simuladas en
 // memoria y fallas de Google inyectadas (transitorias, ambiguas y "fantasma":
 // Google acepta la escritura sin error pero no la guarda). No conecta a nada.
@@ -103,16 +105,21 @@ function hoja(nombre) {
       createTextFinder: txt => {
         cuenta('createTextFinder');
         lecturas.push([nombre, 'textFinder', abierto ? 'A' + r + ':A' : r + ',' + c]);
+        // useRegularExpression(true): txt es una expresion regular (la que
+        // arma filasDeIds ya trae ^ y $)
+        let regex = false;
         const buscar = () => {
           const res = [];
+          const re = regex ? new RegExp(String(txt)) : null;
           for (let i = 0; i < filasDe(); i++) {
             const v = filas()[r - 1 + i]?.[c - 1];
-            if (v !== undefined && String(v) === String(txt)) res.push({ getRow: () => r + i });
+            if (v !== undefined && (re ? re.test(String(v)) : String(v) === String(txt))) res.push({ getRow: () => r + i });
           }
           return res;
         };
         const tf = {
           matchEntireCell: () => tf, matchCase: () => tf,
+          useRegularExpression: b => { regex = b !== false; return tf; },
           findAll: () => { cuenta('findAll'); return buscar(); },
           findNext: () => { cuenta('findNext'); return buscar()[0] || null; }
         };
@@ -1140,7 +1147,7 @@ if (!SOLO_CASO_REAL) {
   ver('P6 semaforo: la promocion queda fuera del descuento sobre el total (655 en verde)', fc[C('verde')] === 655 &&
     fc[C('total_neto')] === 655, `${fc[C('verde')]} ${fc[C('total_neto')]}`);
   const regPP = hojas.registro_guardados.slice(1).find(f => f[1] === pp.id);
-  ver('P7 version del servidor: v51-origenes-lista', regPP?.[8] === 'v51-origenes-lista', regPP?.[8]);
+  ver('P7 version del servidor: v52-grupo-pedidos', regPP?.[8] === 'v52-grupo-pedidos', regPP?.[8]);
 
   const bp = ctx.accionPedidosParaImprimir({ token: 'ofi', modo: 'pendientes' });
   const lp = (bp.pedidos.find(x => x.id === pp.id) || {}).lineas || [];
@@ -1762,7 +1769,7 @@ if (!SOLO_CASO_REAL) {
     cb[CB('nombre_nueva')] === 'Cliente 200' && cb[CB('lista_anterior')] === 'D' && cb[CB('lista_nueva')] === 'E' &&
     cb[CB('quien')] === 'V1' && cb[CB('rol')] === 'vendedor_estandar' && cb[CB('estaba_impreso')] === 'NO' &&
     cb[CB('total_anterior')] === 800 && cb[CB('total_nuevo')] === 1010 && cb[CB('lineas_cambiadas')] === 2 &&
-    cb[CB('version')] === 'v51-origenes-lista' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
+    cb[CB('version')] === 'v52-grupo-pedidos' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
   let det = [];
   try { det = JSON.parse(cb[CB('detalle_lineas')]); } catch (e) {}
   ver('C4 cambios_cuenta: detalle de las lineas que cambiaron (antes -> despues)', det.length === 2 &&
@@ -2421,7 +2428,7 @@ if (!SOLO_CASO_REAL) {
   ver('CC4 y no duplica nada', cabDe(pd.id).length === 1 && lin(pd.id).length === 2);
 
   // CC5. Version
-  ver('CC5 version del servidor: v51-origenes-lista', get({ accion: 'version' }).version === 'v51-origenes-lista');
+  ver('CC5 version del servidor: v52-grupo-pedidos', get({ accion: 'version' }).version === 'v52-grupo-pedidos');
   } catch (e) {
     ver('carrito por cliente: la seccion se corto con un error de JavaScript: ' + String((e && e.message) || e).slice(0, 160), false);
   } finally {
@@ -2868,6 +2875,202 @@ if (!SOLO_CASO_REAL) {
     ctx.getConfig = configT1;
   }
   console.log(`Casos de la tanda 1: ${ok + fallas - antesT1}`);
+}
+
+// ===================== Tanda 2: grupo, lectura acotada y antiguedad =====================
+{
+  const antesT2 = ok + fallas;
+  const configT2 = ctx.getConfig;
+  const base = configT2();
+  const conCfg = extra => { ctx.getConfig = () => ({ ...base, clientes_carrito: '100,200,999', ...extra }); };
+  tokens.cli200 = { rol: 'cliente_estandar', cod: '200', usr: '200' };
+  tokens.cli999 = { rol: 'cliente_estandar', cod: '999', usr: '999' };
+  try {
+    const det = (id, t = 'vend', extra = {}) => ctx.accionPedidoDetalle({ token: t, id, ...extra });
+    const pendDe = (t = 'vend') => ctx.accionPedidosPendientes({ token: t }).pedidos;
+    const filaCab = id => hojas.pedidos_cabecera.find(r => r[0] === id);
+    const ponerFecha = (id, d) => { filaCab(id)[C('timestamp')] = d; };
+    // Mediodia de hace n dias, en Argentina
+    const haceDias = n => new Date(ctx.medianocheAR(n) + 12 * 3600000);
+    // Las lineas de un pedido leyendo la hoja entera, como lo hacia pedido_detalle antes
+    const ref = id => hojas.pedidos_lineas.slice(1).filter(r => String(r[0]).trim() === id)
+      .map(r => ({ orden: Number(r[1]), sku: String(r[2]).trim(), nombre: String(r[3]), cantidad: Number(r[4]) }))
+      .sort((a, b) => a.orden - b.orden);
+    const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const idsDe = r => (r.pedidos || []).map(x => x.id);
+
+    // Escenario: cliente 100 con tres pendientes (uno de hace 6 dias), uno
+    // revisado, uno anulado, uno cargado por el vendedor y uno de hace 8 dias;
+    // el cliente 200 con uno pendiente
+    reiniciar();
+    conCfg({ unificar_pedidos: 'si' });
+    const a1 = pedido(2), a2 = pedido(3), a3 = pedido(1), a4 = pedido(1), a5 = pedido(2), a6 = pedido(1);
+    [a1, a2, a3, a4, a5, a6].forEach(x => guardar(x, 'cli'));
+    guardar(pedido(1, { idOrigen: a4.id, revision: 1 }));
+    filaCab(a5.id)[C('estado')] = 'anulado';
+    const v1 = pedido(2); guardar(v1);
+    const b1 = pedido(1, { cliente: '200' }); guardar(b1, 'cli200');
+    ponerFecha(a3.id, haceDias(6));
+    ponerFecha(a6.id, haceDias(8));
+
+    let r = det(a1.id, 'vend', { grupo: true });
+    ver('T2 grupo: trae los pendientes del cliente que no son antiguos', r.ok && igual(idsDe(r).slice().sort(), [a1.id, a2.id, a3.id].sort()),
+      JSON.stringify(idsDe(r)));
+    const enBandeja = pendDe().filter(x => x.cliente === '100' && !x.antiguo).map(x => x.id).sort();
+    ver('T2 grupo: los mismos que la bandeja para ese cliente (sin los antiguos)', igual(idsDe(r).slice().sort(), enBandeja),
+      JSON.stringify([idsDe(r), enBandeja]));
+    ver('T2 grupo: del mas viejo al mas nuevo', idsDe(r)[0] === a3.id, JSON.stringify(idsDe(r)));
+    ver('T2 grupo: sin el revisado, el anulado, el del vendedor, otro cliente ni el antiguo',
+      ![a4.id, a5.id, v1.id, b1.id, a6.id].some(k => idsDe(r).includes(k)));
+    ver('T2 grupo: cada pedido con numero CLI, fecha y sus lineas, iguales a leer la hoja entera',
+      (r.pedidos || []).every(x => /^CLI-\d+$/.test(x.numero) && x.fecha && igual(x.lineas, ref(x.id))) && r.pedidos.length === 3,
+      JSON.stringify(r.pedidos));
+    ver('T2 grupo: siguen id, cliente, nombre y lineas del pedido pedido (app vieja)',
+      r.id === a1.id && r.cliente === '100' && r.nombre === 'Cliente 100' && igual(r.lineas, ref(a1.id)));
+    const r2 = det(a2.id, 'vend', { grupo: true });
+    ver('T2 grupo: desde cualquier pedido del grupo, el mismo grupo', igual(idsDe(r2), idsDe(r)), JSON.stringify(idsDe(r2)));
+
+    // Antiguedad en la bandeja
+    const bp = pendDe();
+    const de = k => bp.find(x => x.id === k) || {};
+    ver('T2 bandeja: el de hace 8 dias sigue, marcado antiguo, con dias 8', de(a6.id).antiguo === true && de(a6.id).dias === 8,
+      JSON.stringify(de(a6.id)));
+    ver('T2 bandeja: el de hace 6 dias no es antiguo (dias 6) y el de hoy tampoco (dias 0)',
+      de(a3.id).antiguo === false && de(a3.id).dias === 6 && de(a1.id).antiguo === false && de(a1.id).dias === 0,
+      JSON.stringify([de(a3.id), de(a1.id)]));
+    ver('T2 bandeja: ningun pendiente desaparece por antiguedad (los 4 del cliente 100 y el del 200)',
+      [a1.id, a2.id, a3.id, a6.id, b1.id].every(k => bp.some(x => x.id === k)) && bp.length === 5, JSON.stringify(bp.map(x => x.id)));
+    ver('T2 bandeja: los campos de antes siguen, mas antiguo y dias',
+      igual(Object.keys(bp[0]), ['id', 'numero', 'prueba', 'fecha', 'cliente', 'nombre', 'lineas', 'total', 'antiguo', 'dias']),
+      JSON.stringify(Object.keys(bp[0])));
+    const r6 = det(a6.id, 'vend', { grupo: true });
+    ver('T2 el detalle de un antiguo trae solo ese pedido', r6.ok && igual(idsDe(r6), [a6.id]) && igual(r6.pedidos[0].lineas, ref(a6.id)),
+      JSON.stringify(idsDe(r6)));
+    const r4 = det(a4.id, 'vend', { grupo: true });
+    ver('T2 el detalle de uno ya revisado trae solo ese pedido', r4.ok && igual(idsDe(r4), [a4.id]), JSON.stringify(idsDe(r4)));
+
+    // El limite exacto, en la zona de Argentina
+    ponerFecha(a2.id, new Date(ctx.medianocheAR(7)));
+    ver('T2 limite: a las 0:00 de hace 7 dias no es antiguo (dias 7) y entra al grupo',
+      pendDe().find(x => x.id === a2.id).antiguo === false && pendDe().find(x => x.id === a2.id).dias === 7 &&
+      idsDe(det(a1.id, 'vend', { grupo: true })).includes(a2.id));
+    ponerFecha(a2.id, new Date(ctx.medianocheAR(7) - 1));
+    ver('T2 limite: un milisegundo antes es antiguo (dias 8) y no entra al grupo',
+      pendDe().find(x => x.id === a2.id).antiguo === true && pendDe().find(x => x.id === a2.id).dias === 8 &&
+      !idsDe(det(a1.id, 'vend', { grupo: true })).includes(a2.id));
+    ponerFecha(a2.id, 'fecha escrita a mano');
+    ver('T2 fecha ilegible: antiguo, sin dias, sigue en la bandeja y no entra al grupo',
+      pendDe().find(x => x.id === a2.id)?.antiguo === true && pendDe().find(x => x.id === a2.id)?.dias === null &&
+      !idsDe(det(a1.id, 'vend', { grupo: true })).includes(a2.id));
+    ponerFecha(a2.id, new Date());
+
+    // dias_grupo
+    conCfg({ unificar_pedidos: 'si', dias_grupo: '3' });
+    ver('T2 dias_grupo 3: el de hace 6 dias pasa a antiguo y sale del grupo',
+      pendDe().find(x => x.id === a3.id).antiguo === true && !idsDe(det(a1.id, 'vend', { grupo: true })).includes(a3.id));
+    for (const malo of ['', 'x', '0', '-2', '2.5', '9999']) {
+      conCfg({ unificar_pedidos: 'si', dias_grupo: malo });
+      ver('T2 dias_grupo invalido (' + JSON.stringify(malo) + '): 7', ctx.diasGrupo() === 7, String(ctx.diasGrupo()));
+    }
+    conCfg({ unificar_pedidos: 'si' });
+
+    // Interruptor apagado (sin la fila o con otro valor): sin pedidos
+    for (const apagado of [undefined, 'no', '']) {
+      conCfg(apagado === undefined ? {} : { unificar_pedidos: apagado });
+      const ra = det(a1.id, 'vend', { grupo: true });
+      ver('T2 interruptor apagado (' + JSON.stringify(apagado) + '): sin pedidos, con las lineas de siempre',
+        ra.ok && !('pedidos' in ra) && igual(ra.lineas, ref(a1.id)), JSON.stringify(Object.keys(ra)));
+    }
+    conCfg({ unificar_pedidos: 'SI' });
+    ver('T2 interruptor "SI" en mayusculas: encendido', 'pedidos' in det(a1.id, 'vend', { grupo: true }));
+    conCfg({ unificar_pedidos: 'si' });
+    // Sin grupo: como antes, sin pedidos y sin leer la hoja de lineas entera
+    lecturas.length = 0;
+    const rs = det(a1.id);
+    ver('T2 sin grupo: sin pedidos, con las mismas lineas que leer la hoja entera', rs.ok && !('pedidos' in rs) && igual(rs.lineas, ref(a1.id)),
+      JSON.stringify(rs));
+    ver('T2 sin grupo: no lee pedidos_lineas entera', !lecturas.some(x => x[0] === 'pedidos_lineas' && x[1] === 'getDataRange'),
+      JSON.stringify(lecturas.filter(x => x[0] === 'pedidos_lineas')));
+    lecturas.length = 0;
+    det(a1.id, 'vend', { grupo: true });
+    ver('T2 con grupo: no lee pedidos_lineas entera', !lecturas.some(x => x[0] === 'pedidos_lineas' && x[1] === 'getDataRange'));
+    ver('T2 un pedido sin lineas: lista vacia, sin error', det(pedido(0).id).error === 'no_encontrado' &&
+      (() => { const s = pedido(1); guardar(s, 'cli'); hojas.pedidos_lineas = hojas.pedidos_lineas.filter(x => x[0] !== s.id);
+        const q = det(s.id); return q.ok && igual(q.lineas, []); })());
+
+    // Permisos y prueba
+    ver('T2 otro vendedor: no_autorizado, tambien con grupo', det(a1.id, 'vend2', { grupo: true }).error === 'no_autorizado');
+    ver('T2 un cliente: no_autorizado', det(a1.id, 'cli', { grupo: true }).error === 'no_autorizado');
+    const pr1 = pedido(1, { cliente: '999' }), pr2 = pedido(2, { cliente: '999' });
+    guardar(pr1, 'cli999'); guardar(pr2, 'cli999');
+    const radm = det(pr1.id, 'admin', { grupo: true });
+    ver('T2 prueba: un admin ve el grupo de la cuenta de prueba, igual que en su bandeja',
+      igual(idsDe(radm).slice().sort(), [pr1.id, pr2.id].sort()) &&
+      igual(pendDe('admin').filter(x => x.cliente === '999').map(x => x.id).sort(), [pr1.id, pr2.id].sort()), JSON.stringify(idsDe(radm)));
+    ver('T2 prueba: el vendedor no los ve en la bandeja ni los recibe agrupados',
+      !pendDe().some(x => x.cliente === '999') && idsDe(det(pr1.id, 'vend', { grupo: true })).length === 1);
+
+    // conObservaciones
+    hojas.pedidos_observaciones.push([a2.id, new Date(), '100', 'CLI-2', 1, '113', '113', 'MERCADERIA EN MAL ESTADO', 'mercaderia', 'informativa']);
+    ver('T2 conObservaciones: true en el que tiene, false en el que no', det(a2.id).conObservaciones === true && det(a1.id).conObservaciones === false);
+    const rg = det(a1.id, 'vend', { grupo: true });
+    ver('T2 conObservaciones en el grupo: por pedido, y arriba si alguno tiene',
+      rg.conObservaciones === true && rg.pedidos.find(x => x.id === a2.id).conObservaciones === true &&
+      rg.pedidos.find(x => x.id === a1.id).conObservaciones === false, JSON.stringify(rg.pedidos.map(x => [x.id, x.conObservaciones])));
+    const obsGuardadas = hojas.pedidos_observaciones;
+    delete hojas.pedidos_observaciones;
+    const sinHoja = det(a2.id);
+    ver('T2 conObservaciones sin la hoja: false, y el detalle sale igual', sinHoja.ok && sinHoja.conObservaciones === false && igual(sinHoja.lineas, ref(a2.id)));
+    hojas.pedidos_observaciones = obsGuardadas;
+
+    // Ids con caracteres especiales y prefijos: la expresion va anclada y escapada
+    reiniciar();
+    conCfg({ unificar_pedidos: 'si' });
+    const x1 = pedido(1, { id: 'x.1' }), xa = pedido(2, { id: 'xa1' }), q1 = pedido(1, { id: 'p-1' }), q10 = pedido(3, { id: 'p-10' });
+    [x1, xa, q1, q10].forEach(x => guardar(x, 'vend'));
+    // El bloque filtra por id exacto, asi que las lineas salen bien igual: lo
+    // que cambia es cuanto se lee. Una expresion sin escapar o sin anclas
+    // encuentra filas de otros pedidos y agranda el bloque (y puede pasar el tope)
+    const filasLeidas = id => { lecturas.length = 0; const q = det(id);
+      return [q, lecturas.filter(x => x[0] === 'pedidos_lineas' && x[1] === 'getValues').map(x => x[2] / 5)]; };
+    let [qx, lx] = filasLeidas('x.1');
+    ver('T2 id con un punto: solo sus lineas, y lee solo su fila (expresion escapada)', igual(qx.lineas, ref('x.1')) &&
+      igual(lx, [1]), JSON.stringify([qx.lineas, lx]));
+    [qx, lx] = filasLeidas('p-1');
+    ver('T2 id prefijo de otro (p-1 y p-10): solo sus lineas, y lee solo su fila (expresion anclada)', igual(qx.lineas, ref('p-1')) &&
+      qx.lineas.length === 1 && igual(lx, [1]), JSON.stringify([qx.lineas, lx]));
+
+    // Tope del bloque: pedidos muy separados en la hoja de lineas
+    reiniciar();
+    conCfg({ unificar_pedidos: 'si' });
+    const s1 = pedido(2); guardar(s1, 'cli');
+    for (let k = 0; k < 6000; k++) hojas.pedidos_lineas.push(['relleno-' + k, 1, 'R', 'Relleno', 1]);
+    const s2 = pedido(3); guardar(s2, 'cli');
+    lecturas.length = 0;
+    const rt = det(s1.id, 'vend', { grupo: true });
+    const leidas = lecturas.filter(x => x[0] === 'pedidos_lineas' && x[1] === 'getValues').map(x => x[2]);
+    ver('T2 tope: con los pedidos a mas de 5000 filas, las lineas igual de completas',
+      rt.ok && rt.pedidos.length === 2 && rt.pedidos.every(x => igual(x.lineas, ref(x.id))), JSON.stringify(rt.pedidos && rt.pedidos.map(x => x.lineas.length)));
+    ver('T2 tope: no lee el bloque de mas de 5000 filas, lee por id', leidas.length >= 2 && Math.max(...leidas) <= 5000 * 5,
+      JSON.stringify(leidas));
+    // Sin tope: un solo bloque
+    reiniciar();
+    conCfg({ unificar_pedidos: 'si' });
+    const u1 = pedido(2), u2 = pedido(1);
+    guardar(u1, 'cli'); guardar(u2, 'cli');
+    lecturas.length = 0;
+    det(u1.id, 'vend', { grupo: true });
+    const leidasU = lecturas.filter(x => x[0] === 'pedidos_lineas' && x[1] === 'getValues').map(x => x[2]);
+    ver('T2 juntos: un solo TextFinder y un solo bloque de lineas',
+      leidasU.length === 1 && leidasU[0] === 3 * 5 &&
+      lecturas.filter(x => x[0] === 'pedidos_lineas' && x[1] === 'textFinder').length === 1, JSON.stringify(lecturas));
+  } catch (e) {
+    ver('T2: la seccion se corto con un error de JavaScript: ' + String((e && e.stack) || e).slice(0, 300), false);
+  } finally {
+    ctx.getConfig = configT2;
+    delete tokens.cli200; delete tokens.cli999;
+  }
+  console.log(`Casos de la tanda 2: ${ok + fallas - antesT2}`);
 }
 
 console.log(`\n${ok}/${ok + fallas} pruebas bien`);
