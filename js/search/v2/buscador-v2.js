@@ -690,27 +690,70 @@
   // Cada caso puede pedir además: primero (código en el puesto 1), grupoInicial
   // (grupo del primer resultado: no hay ninguno superior y ese no está vacío),
   // enElGrupo {grupo, codigos}, fueraDelGrupo {grupo, codigos}, enLosPrimeros
-  // {n, codigos} y minimoResultados. Ninguna cantidad puede depender de cuántos
+  // {n, codigos}, enLosPrimerosNombre {n, primeraPalabra} y minimoResultados.
+  // enLosPrimerosNombre no depende de ningún código: entre los primeros n tiene que
+  // haber al menos un artículo cuyo nombre empiece con esa palabra, entera (REP no
+  // la cumple REPUESTO). Ninguna cantidad puede depender de cuántos
   // artículos tiene el catálogo: enLosPrimeros es para "tiene que verse arriba"
   // dentro de un grupo grande, no para el tamaño del grupo (eso es enElGrupo).
   // Los grupos se nombran como en GRUPO (articuloCompleto, lineaCodigo, ...).
   // El detalle está escrito para quien no lee código. Sin fetch: la usan
-  // probarBusquedas (navegador) y probar_busquedas.js (Node)
-  function evaluarCasosBusqueda(d, casos) {
+  // probarBusquedas (navegador) y probar_busquedas.js (Node).
+  // Un código esperado que ya no existe en el catálogo no es una falla del
+  // buscador: es un caso que quedó viejo (el artículo se dio de baja). Ese código
+  // no se controla y el caso queda "a actualizar" (resultado 'actualizar', con
+  // aActualizar y detalleActualizar), sin contar como falla. Si además falla
+  // otra cosa, el resultado es 'FALLA' y aActualizar va igual.
+  // catalogo (opcional): Set con los códigos del catálogo (json/productos.json).
+  // Con él, un código que está en el catálogo y falta en el índice es una falla
+  // (el índice perdió un artículo), no un caso viejo. Sin él (navegador), el
+  // catálogo es el índice cargado.
+  // nombres (opcional): los nombres de los artículos del catálogo, para
+  // enLosPrimerosNombre. Si ningún artículo del catálogo empieza con esa palabra,
+  // el caso quedó viejo ('actualizar'); si alguno empieza y en el índice no hay
+  // ninguno, es una falla. Sin nombres (navegador), los del índice cargado
+  const CLAVES_CASO = ['consulta', 'primero', 'grupoInicial', 'enElGrupo', 'fueraDelGrupo',
+    'enLosPrimeros', 'enLosPrimerosNombre', 'minimoResultados', 'primerosEnGrupo'];
+  function evaluarCasosBusqueda(d, casos, catalogo, nombres) {
     const codigo = (x) => d.productos[x.id][0];
+    const enIndice = (cod) => d.productos.some((p) => p[0] === cod);
+    const existe = (cod) => (catalogo ? catalogo.has(cod) : enIndice(cod));
     const describir = (cod) => {
       const p = d.productos.find((q) => q[0] === cod);
       return p ? cod + ' (' + String(p[1]).trim() + ')' : cod;
     };
+    // La primera palabra del nombre es pal, entera: "REP DUCHA" sí, "REPUESTO" no
+    const empiezaCon = (nombre, pal) => {
+      const x = String(nombre || '').trim().toUpperCase();
+      return x.startsWith(pal) && !/[A-Z0-9ÁÉÍÓÚÜÑ]/.test(x.charAt(pal.length));
+    };
+    const nombresDelIndice = () => d.productos.map((p) => p[1]);
     const dondeEsta = (r, cod) => {
       const i = r.findIndex((x) => codigo(x) === cod);
       if (i >= 0) return 'está en el puesto ' + (i + 1) + ', en el grupo "' + NOMBRE_GRUPO[r[i].grupo] + '"';
-      return d.productos.some((p) => p[0] === cod) ? 'no aparece en los resultados' : 'ya no existe en el catálogo';
+      return enIndice(cod) ? 'no aparece en los resultados'
+        : 'está en el catálogo pero falta en el índice de búsqueda';
     };
     return casos.map((c) => {
       const r = buscarEnDatos(d, c.consulta);
       const fallas = [];
-      if (c.primero && (!r[0] || codigo(r[0]) !== c.primero)) {
+      // Una clave mal escrita se ignoraría y el caso pasaría sin probar nada
+      const desconocidas = Object.keys(c).filter((k) => CLAVES_CASO.indexOf(k) < 0);
+      if (desconocidas.length) {
+        fallas.push('El caso tiene ' + (desconocidas.length === 1 ? 'una clave' : 'claves') +
+          ' que la prueba no conoce (¿mal escrita?): ' + desconocidas.join(', ') +
+          '. Las válidas son ' + CLAVES_CASO.join(', ') + '.');
+      }
+      // Códigos esperados que ya no existen: se anotan una vez y no se controlan
+      const viejos = [];
+      // Palabras de enLosPrimerosNombre que ningún artículo del catálogo tiene primero
+      const sinArticulos = [];
+      const vigente = (cod) => {
+        if (existe(cod)) return true;
+        if (viejos.indexOf(cod) < 0) viejos.push(cod);
+        return false;
+      };
+      if (c.primero && vigente(c.primero) && (!r[0] || codigo(r[0]) !== c.primero)) {
         fallas.push('Se esperaba primero ' + describir(c.primero) + ', pero ' +
           (r[0] ? 'sale primero ' + describir(codigo(r[0])) : 'no hay resultados') +
           '; ' + c.primero + ' ' + dondeEsta(r, c.primero) + '.');
@@ -747,7 +790,7 @@
           fallas.push('El caso pide un grupo que no existe: "' + c.enElGrupo.grupo + '".');
         } else {
           for (const cod of c.enElGrupo.codigos) {
-            if (!r.some((x) => codigo(x) === cod && x.grupo === g)) {
+            if (vigente(cod) && !r.some((x) => codigo(x) === cod && x.grupo === g)) {
               fallas.push(describir(cod) + ' tendría que estar en "' + NOMBRE_GRUPO[g] + '" y ' + dondeEsta(r, cod) + '.');
             }
           }
@@ -756,15 +799,35 @@
       if (c.enLosPrimeros) {
         const top = new Set(r.slice(0, c.enLosPrimeros.n).map(codigo));
         for (const cod of c.enLosPrimeros.codigos) {
-          if (!top.has(cod)) {
+          if (vigente(cod) && !top.has(cod)) {
             fallas.push(describir(cod) + ' tendría que estar entre los primeros ' + c.enLosPrimeros.n +
               ' y ' + dondeEsta(r, cod) + '.');
           }
         }
       }
+      if (c.enLosPrimerosNombre) {
+        const n = Number(c.enLosPrimerosNombre.n);
+        const pal = String(c.enLosPrimerosNombre.primeraPalabra || '').trim().toUpperCase();
+        if (!(n > 0) || !pal) {
+          fallas.push('enLosPrimerosNombre necesita n (mayor que 0) y primeraPalabra.');
+        } else if (!(nombres || nombresDelIndice()).some((x) => empiezaCon(x, pal))) {
+          // Se dieron de baja todos los artículos que empiezan con esa palabra
+          sinArticulos.push(pal);
+        } else if (!r.slice(0, n).some((x) => empiezaCon(d.productos[x.id][1], pal))) {
+          const i = r.findIndex((x) => empiezaCon(d.productos[x.id][1], pal));
+          fallas.push('Entre los primeros ' + n + ' tendría que haber un artículo cuyo nombre empiece con la palabra ' +
+            pal + ' y no hay ninguno; ' + (i >= 0
+            ? 'el primero que sale es ' + describir(codigo(r[i])) + ', en el puesto ' + (i + 1) + '.'
+            : (nombresDelIndice().some((x) => empiezaCon(x, pal))
+              ? 'no aparece ninguno en los resultados.'
+              : 'en el catálogo hay, pero falta en el índice de búsqueda.')));
+        }
+      }
       if (c.fueraDelGrupo) {
         const g = GRUPO[c.fueraDelGrupo.grupo];
         for (const cod of c.fueraDelGrupo.codigos) {
+          // Uno que ya no existe no puede estar en el grupo: el control no prueba nada
+          if (!vigente(cod)) continue;
           const i = r.findIndex((x) => codigo(x) === cod && x.grupo === g);
           if (i >= 0) {
             fallas.push(describir(cod) + ' no debería estar en "' + NOMBRE_GRUPO[g] +
@@ -775,7 +838,19 @@
       if (c.minimoResultados && r.length < c.minimoResultados) {
         fallas.push('Se esperaban al menos ' + c.minimoResultados + ' resultados y hay ' + r.length + '.');
       }
-      return { consulta: c.consulta, resultado: fallas.length ? 'FALLA' : 'ok', detalle: fallas.join(' ') };
+      const textos = [];
+      if (viejos.length) {
+        textos.push((viejos.length === 1 ? viejos[0] + ' ya no existe' : viejos.join(', ') + ' ya no existen') +
+          ' en el catálogo: reemplazar o sacar ' + (viejos.length === 1 ? 'ese código' : 'esos códigos') +
+          ' en casos_busqueda.json.');
+      }
+      for (const pal of sinArticulos) {
+        textos.push('Ningún artículo del catálogo empieza con la palabra ' + pal +
+          ': reemplazar o sacar enLosPrimerosNombre en casos_busqueda.json.');
+      }
+      const aActualizar = viejos.concat(sinArticulos.map((pal) => 'primera palabra ' + pal));
+      return { consulta: c.consulta, resultado: fallas.length ? 'FALLA' : aActualizar.length ? 'actualizar' : 'ok',
+        detalle: fallas.join(' '), aActualizar: aActualizar, detalleActualizar: textos.join(' ') };
     });
   }
 
@@ -797,9 +872,13 @@
     const r0 = await fetch(RUTA_CASOS_BUSQUEDA, { cache: 'no-cache' });
     const filas = evaluarCasosBusqueda(d, (await r0.json()).casos);
     console.table(filas);
-    const ok = filas.filter((f) => f.resultado === 'ok').length;
-    console.log('[BuscadorV2] casos de búsqueda: ' + ok + ' de ' + filas.length + ' correctos');
-    return ok === filas.length;
+    // Un caso a actualizar no es una falla del buscador
+    const fallan = filas.filter((f) => f.resultado === 'FALLA').length;
+    const viejos = filas.filter((f) => f.aActualizar.length);
+    console.log('[BuscadorV2] casos de búsqueda: ' + (filas.length - fallan) + ' de ' + filas.length + ' sin fallas' +
+                (viejos.length ? ', ' + viejos.length + ' a actualizar' : ''));
+    viejos.forEach((f) => console.warn('[BuscadorV2] caso a actualizar «' + f.consulta + '»: ' + f.detalleActualizar));
+    return fallan === 0;
   }
 
   async function probar(consulta, limite) {
