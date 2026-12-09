@@ -1,9 +1,9 @@
 {
   "3": {
-    "nombre": "CONSUMIDOR FINAL 3",
-    "margen": 50,
+    "nombre": "CONSUMIDOR FINAL",
+    "margen": 5,
     "mostrar": "venta",
-    "ultima_actualizacion": "Date(2026,11,7,16,37,54)"
+    "ultima_actualizacion": "Date(2026,11,8,23,17,11)"
   },
   "20257": {
     "nombre": "FERNANDEZ RUBEN FERRETERIA",
@@ -823,9 +823,9 @@
   },
   "20333": {
     "nombre": "LINA FERRETERIA",
-    "margen": 100,
+    "margen": 0,
     "mostrar": "venta",
-    "ultima_actualizacion": "Date(2026,11,7,18,24,28)"
+    "ultima_actualizacion": "Date(2026,11,8,15,24,45)"
   },
   "1050": {
     "nombre": "FERRETERIA SENILLOSA",
@@ -1018,5 +1018,11 @@
     "margen": 30,
     "mostrar": "venta",
     "ultima_actualizacion": "Date(2026,11,5,12,3,53)"
+  },
+  "20361": {
+    "nombre": "P y P FERRETERIA",
+    "margen": 0,
+    "mostrar": "venta",
+    "ultima_actualizacion": "Date(2026,11,8,17,32,32)"
   }
 }
