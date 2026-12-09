@@ -65,15 +65,20 @@ function crearServidor(opc = {}) {
         setValues: vals => { vals.forEach((fila, i) => fila.forEach((v, j) => escribirCelda(r + i, c + j, v))); anotar('setValues'); },
         setValue: v => { escribirCelda(r, c, v); anotar('setValue'); },
         createTextFinder: txt => {
+          // useRegularExpression(true): txt es una expresion regular (la que
+          // arma filasDeIds de Codigo.gs ya trae ^ y $)
+          let regex = false;
           const buscar = () => {
             const res = [];
+            const re = regex ? new RegExp(String(txt)) : null;
             for (let i = 0; i < filasDe(); i++) {
               const v = filas()[r - 1 + i]?.[c - 1];
-              if (v !== undefined && String(v) === String(txt)) res.push({ getRow: () => r + i });
+              if (v !== undefined && (re ? re.test(String(v)) : String(v) === String(txt))) res.push({ getRow: () => r + i });
             }
             return res;
           };
           const tf = { matchEntireCell: () => tf, matchCase: () => tf,
+            useRegularExpression: b => { regex = b !== false; return tf; },
             findAll: () => buscar(), findNext: () => buscar()[0] || null };
           return tf;
         }

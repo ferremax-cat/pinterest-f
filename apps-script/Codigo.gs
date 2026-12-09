@@ -882,7 +882,7 @@ function calcularSemaforo(lineas, cupo, totalNeto) {
 
 // "El servicio Hojas de calculo fallo al acceder al documento" y parecidos:
 // se reintenta dentro del mismo bloqueo, con pausas cortas (3 intentos)
-const VERSION_API = 'v51-origenes-lista';
+const VERSION_API = 'v52-grupo-pedidos';
 // Registro de cada guardado (solo se agregan filas). Si la hoja no existe se
 // omite: se crea una vez desde el editor con crearRegistroGuardados()
 const HOJA_REGISTRO = 'registro_guardados';
@@ -1252,6 +1252,47 @@ function filasConId(hoja, id, nCols) {
   return hoja.getRange(desde, 1, hasta - desde + 1, nCols).getValues()
     .map((v, k) => [desde + k, v])
     .filter(x => String(x[1][0]).trim() === String(id));
+}
+
+// Mas filas que esto entre la primera y la ultima: se lee por id (filasConId)
+// en vez del bloque continuo. Pedidos muy separados en el tiempo
+const TOPE_BLOQUE_LINEAS = 5000;
+
+/** Un id como texto literal dentro de una expresion regular */
+function escaparRegex(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Filas de una hoja cuyo id (columna A) esta en ids, como
+ * { id: [[numero de fila, valores]] } (todos los ids, aunque no tengan filas).
+ * Un solo TextFinder con expresion regular ^(id1|id2|...)$ da los numeros de
+ * fila y se lee el bloque continuo entre la primera y la ultima: medido el
+ * 30/11, unos 500 ms de TextFinder y 500 de bloque, contra 2 s o mas de la hoja
+ * entera, que crece. Si el bloque pasa de TOPE_BLOQUE_LINEAS filas, se lee por
+ * id. Sin coincidencias, no lee nada
+ */
+function filasDeIds(hoja, ids, nCols) {
+  const lista = [];
+  ids.forEach(x => { const k = String(x).trim(); if (k && lista.indexOf(k) < 0) lista.push(k); });
+  const res = {};
+  lista.forEach(k => { res[k] = []; });
+  if (!lista.length) return res;
+  const patron = '^(' + lista.map(escaparRegex).join('|') + ')$';
+  const nums = hoja.getRange('A2:A').createTextFinder(patron).useRegularExpression(true).matchCase(true)
+    .findAll().map(c => c.getRow());
+  if (!nums.length) return res;
+  const desde = Math.min.apply(null, nums);
+  const hasta = Math.max.apply(null, nums);
+  if (hasta - desde + 1 > TOPE_BLOQUE_LINEAS) {
+    lista.forEach(k => { res[k] = filasConId(hoja, k, nCols); });
+    return res;
+  }
+  hoja.getRange(desde, 1, hasta - desde + 1, nCols).getValues().forEach((v, j) => {
+    const k = String(v[0]).trim();
+    if (res.hasOwnProperty(k)) res[k].push([desde + j, v]);
+  });
+  return res;
 }
 
 /**
@@ -2352,10 +2393,80 @@ function prepararCambioCuenta() {
 
 // ---------- revision de pedidos ----------
 
+// Dias de un grupo (config dias_grupo) si la fila falta o no vale
+const DIAS_GRUPO_DEFECTO = 7;
+
 /**
- * Pedidos que hizo un cliente y todavia no tienen revision.
- * Se deduce de la planilla: lo cargo el propio cliente (usuario = cuenta)
- * y ningun otro pedido lo tiene como origen.
+ * Corte de antiguedad de los pedidos del cliente: config dias_grupo, un entero
+ * de 1 a 365. Vacio o invalido: 7. Un pedido de mas de esos dias no entra a un
+ * grupo y la bandeja lo muestra aparte; nunca se oculta
+ */
+function diasGrupo() {
+  const n = Number(String(getConfig().dias_grupo || '').trim());
+  return Number.isInteger(n) && n >= 1 && n <= 365 ? n : DIAS_GRUPO_DEFECTO;
+}
+
+/**
+ * Interruptor de la revision unificada: config unificar_pedidos = si. Apagado,
+ * pedido_detalle no devuelve el grupo y las apps cargan los pedidos de a uno.
+ * Se apaga sin publicar
+ */
+function unificarPedidos() {
+  return String(getConfig().unificar_pedidos || '').trim().toLowerCase() === 'si';
+}
+
+/**
+ * Antiguedad de un pedido (celda de fecha): dias de calendario de Argentina
+ * desde ese dia hasta hoy (hoy = 0) y si es antiguo (de antes del inicio del
+ * dia de hace dias_grupo dias: corte = medianocheAR(dias_grupo), es decir, mas
+ * de dias_grupo dias). Una fecha que no se puede leer cuenta como antigua, sin
+ * dias: no entra a un grupo y sigue en la bandeja. hoyAR: el 'yyyy-MM-dd' de hoy
+ */
+function antiguedad(v, corte, hoyAR) {
+  const t = instanteDe(v);
+  if (!Number.isFinite(t)) return { antiguo: true, dias: null };
+  const d = Utilities.formatDate(new Date(t), 'America/Argentina/Buenos_Aires', 'yyyy-MM-dd').split('-').map(Number);
+  const h = String(hoyAR).split('-').map(Number);
+  const dias = Math.round((Date.UTC(h[0], h[1] - 1, h[2]) - Date.UTC(d[0], d[1] - 1, d[2])) / 86400000);
+  return { antiguo: t < corte, dias };
+}
+
+/**
+ * Pedidos del cliente pendientes de revision que puede ver quien pregunta: los
+ * cargo el propio cliente (usuario = cuenta), no estan anulados y no tienen una
+ * revision vigente (P de una fila no anulada, sola o en una lista). Los de la
+ * cuenta de prueba, solo un admin. La misma regla para la bandeja y para el
+ * grupo de pedido_detalle: no pueden diferir. vendedorDe(cuenta): el vendedor
+ * de esa cuenta (se mira solo para un vendedor). cuenta (opcional): solo esa.
+ * [{ i, f, id, cliente, prueba }] en el orden de la hoja
+ */
+function filasPendientes(cab, p, vendedorDe, cuenta) {
+  // Una revision anulada no cuenta: el pedido del cliente vuelve a quedar
+  // para revisar. Columna estado: O (14)
+  const revisados = idsRevisados(cab, { estado: 14 });
+  const cp = cuentaPrueba();
+  const esAdmin = String(p.rol || '').trim() === 'admin';
+  const res = [];
+  for (let i = 1; i < cab.length; i++) {
+    const f = cab[i];
+    const id = String(f[0]).trim();
+    const cliente = String(f[2]).trim();
+    if (cuenta !== undefined && cliente !== cuenta) continue;
+    if (!id || revisados.has(id)) continue;
+    if (esAnulado(f[14])) continue;                  // anulado a mano en la planilla
+    if (String(f[5]).trim() !== cliente) continue;   // lo cargo un vendedor
+    if (p.rol === 'vendedor_estandar' && vendedorDe(cliente) !== p.cod) continue;
+    const prueba = esPedidoPrueba(f[COL_NUMERO - 1], cliente, cp);
+    if (prueba && !esAdmin) continue;
+    res.push({ i, f, id, cliente, prueba });
+  }
+  return res;
+}
+
+/**
+ * Pedidos que hizo un cliente y todavia no tienen revision (filasPendientes).
+ * Cada uno con su antiguedad: antiguo (mas de dias_grupo dias) y dias. Ninguno
+ * se filtra por fecha: los antiguos vienen igual, marcados
  */
 function accionPedidosPendientes(body) {
   const p = verificarToken(body.token);
@@ -2365,13 +2476,6 @@ function accionPedidosPendientes(body) {
   const ss = SpreadsheetApp.openById(PLANILLA_ID);
   const cab = ss.getSheetByName('pedidos_cabecera').getDataRange().getValues();
 
-  // Una revision anulada no cuenta: el pedido del cliente vuelve a quedar
-  // para revisar. Columna estado: O (14)
-  const revisados = new Set();
-  for (let i = 1; i < cab.length; i++) {
-    if (!esAnulado(cab[i][14])) origenesDe(cab[i][15]).forEach(o => revisados.add(o));
-  }
-
   // Vendedor de cada cliente, para mostrar solo los propios
   const fin = ss.getSheetByName('finanzas').getDataRange().getValues();
   const vendedorDe = {};
@@ -2379,42 +2483,59 @@ function accionPedidosPendientes(body) {
     vendedorDe[String(fin[i][0]).trim()] = String(fin[i][2]).trim();
   }
 
-  // Los pedidos de prueba los ve solo un admin, marcados
-  const cp = cuentaPrueba();
-  const esAdmin = String(p.rol || '').trim() === 'admin';
-
-  const pedidos = [];
-  for (let i = 1; i < cab.length; i++) {
-    const f = cab[i];
-    const id = String(f[0]).trim();
-    const cliente = String(f[2]).trim();
-
-    if (!id || revisados.has(id)) continue;
-    if (esAnulado(f[14])) continue;                  // anulado a mano en la planilla
-    if (String(f[5]).trim() !== cliente) continue;   // lo cargo un vendedor
-    if (p.rol === 'vendedor_estandar' && vendedorDe[cliente] !== p.cod) continue;
-    const prueba = esPedidoPrueba(f[COL_NUMERO - 1], cliente, cp);
-    if (prueba && !esAdmin) continue;
-
-    pedidos.push({
-      id,
+  const hoyAR = Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyy-MM-dd');
+  const corte = medianocheAR(diasGrupo(), hoyAR);
+  const pedidos = filasPendientes(cab, p, c => vendedorDe[c]).map(x => {
+    const ant = antiguedad(x.f[1], corte, hoyAR);
+    return {
+      id: x.id,
       // El numero del pedido del cliente (CLI-n), para hablar de el con el cliente
-      numero: etiquetaGuardada(f[COL_NUMERO - 1], i),
-      prueba,
-      fecha: f[1] instanceof Date ? f[1].toISOString() : String(f[1]),
-      cliente,
-      nombre: String(f[3]),
-      lineas: Number(f[7]) || 0,
-      total: Number(f[10]) || 0
-    });
-  }
+      numero: etiquetaGuardada(x.f[COL_NUMERO - 1], x.i),
+      prueba: x.prueba,
+      fecha: x.f[1] instanceof Date ? x.f[1].toISOString() : String(x.f[1]),
+      cliente: x.cliente,
+      nombre: String(x.f[3]),
+      lineas: Number(x.f[7]) || 0,
+      total: Number(x.f[10]) || 0,
+      antiguo: ant.antiguo,
+      dias: ant.dias
+    };
+  });
 
   pedidos.sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
   return responder({ ok: true, pedidos });
 }
 
 /**
- * Lineas de un pedido, para cargarlo en el carrito del vendedor.
+ * Ids (de los pedidos dados) que tienen alguna fila en pedidos_observaciones:
+ * { id: true }. Sin la hoja, ninguno. Si no se pudo leer, null (no se sabe)
+ */
+function idsConObservaciones(ss, ids) {
+  try {
+    const h = ss.getSheetByName(HOJA_PED_OBS);
+    if (!h) return {};
+    const por = filasDeIds(h, ids, 1);
+    const r = {};
+    Object.keys(por).forEach(k => { if (por[k].length) r[k] = true; });
+    return r;
+  } catch (e) {
+    console.warn('pedido_detalle: no se pudo mirar las observaciones: ' + e);
+    return null;
+  }
+}
+
+/**
+ * Lineas de un pedido, para cargarlo en el carrito del vendedor. Las lineas se
+ * leen por id (filasDeIds): la hoja de lineas ya no se lee entera.
+ * conObservaciones: si el pedido tiene alguna observacion (un pedido del
+ * cliente no deberia tenerla: la app lo avisa); null si no se pudo saber.
+ * grupo: true (y config unificar_pedidos = si): ademas pedidos, los pendientes
+ * de ese cliente que entran a una sola revision (filasPendientes, la misma
+ * regla que la bandeja, sin los de mas de dias_grupo dias), del mas viejo al
+ * mas nuevo, cada uno con numero, fecha, lineas y conObservaciones. Si el
+ * pedido pedido es antiguo o ya no esta pendiente, pedidos trae solo ese. El
+ * grupo lo arma el servidor: sabe cuales siguen pendientes ahora. Sin pedidos
+ * en la respuesta (servidor viejo o interruptor apagado), la app carga uno
  */
 function accionPedidoDetalle(body) {
   const p = verificarToken(body.token);
@@ -2425,33 +2546,56 @@ function accionPedidoDetalle(body) {
   const ss = SpreadsheetApp.openById(PLANILLA_ID);
   const cab = ss.getSheetByName('pedidos_cabecera').getDataRange().getValues();
 
-  let cabecera = null;
+  let iCab = -1;
   for (let i = 1; i < cab.length; i++) {
-    if (String(cab[i][0]).trim() === id) { cabecera = cab[i]; break; }
+    if (String(cab[i][0]).trim() === id) { iCab = i; break; }
   }
-  if (!cabecera) return responder({ ok: false, error: 'no_encontrado' });
+  if (iCab < 0) return responder({ ok: false, error: 'no_encontrado' });
+  const cabecera = cab[iCab];
 
   const cliente = String(cabecera[2]).trim();
+  let vendedorCliente = '';
   if (p.rol === 'vendedor_estandar') {
     const datos = getFinanzasCliente(cliente);
     if (!datos || datos.vendedor !== p.cod) return responder({ ok: false, error: 'no_autorizado' });
+    vendedorCliente = datos.vendedor;
   }
 
-  const lin = ss.getSheetByName('pedidos_lineas').getDataRange().getValues();
-  const lineas = [];
-  for (let i = 1; i < lin.length; i++) {
-    const f = lin[i];
-    if (String(f[0]).trim() !== id) continue;
-    lineas.push({
-      orden: Number(f[1]),
-      sku: String(f[2]).trim(),
-      nombre: String(f[3]),
-      cantidad: Number(f[4])
-    });
+  let grupo = null;
+  if (body.grupo === true && unificarPedidos()) {
+    const hoyAR = Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyy-MM-dd');
+    const corte = medianocheAR(diasGrupo(), hoyAR);
+    const delGrupo = filasPendientes(cab, p, () => vendedorCliente, cliente)
+      .filter(x => !antiguedad(x.f[1], corte, hoyAR).antiguo);
+    grupo = delGrupo.some(x => x.id === id) ? delGrupo : [{ i: iCab, f: cabecera, id }];
+    // Del mas viejo al mas nuevo; a igual instante, por fila
+    grupo.sort((a, b) => (instanteDe(a.f[1]) - instanteDe(b.f[1])) || (a.i - b.i));
   }
-  lineas.sort((a, b) => a.orden - b.orden);
 
-  return responder({ ok: true, id, cliente, nombre: String(cabecera[3]), lineas });
+  const ids = grupo ? grupo.map(x => x.id) : [id];
+  const porId = filasDeIds(ss.getSheetByName('pedidos_lineas'), ids, 5);
+  const lineasDe = k => (porId[k] || []).map(x => ({
+    orden: Number(x[1][1]),
+    sku: String(x[1][2]).trim(),
+    nombre: String(x[1][3]),
+    cantidad: Number(x[1][4])
+  })).sort((a, b) => a.orden - b.orden);
+  const conObs = idsConObservaciones(ss, ids);
+  const obsDe = k => (conObs ? !!conObs[k] : null);
+
+  const resp = { ok: true, id, cliente, nombre: String(cabecera[3]), lineas: lineasDe(id),
+    // Con grupo: si alguno del grupo tiene observaciones
+    conObservaciones: conObs ? ids.some(k => conObs[k]) : null };
+  if (grupo) {
+    resp.pedidos = grupo.map(x => ({
+      id: x.id,
+      numero: etiquetaGuardada(x.f[COL_NUMERO - 1], x.i),
+      fecha: x.f[1] instanceof Date ? x.f[1].toISOString() : String(x.f[1]),
+      lineas: lineasDe(x.id),
+      conObservaciones: obsDe(x.id)
+    }));
+  }
+  return responder(resp);
 }
 
 // ---------- ver pedidos: el pedido entero y los pedidos de un cliente ----------
