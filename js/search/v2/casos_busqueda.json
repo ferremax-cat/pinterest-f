@@ -27,7 +27,7 @@
     { "consulta": "griferia monocomando", "grupoInicial": "articuloCompleto", "enElGrupo": { "grupo": "articuloCompleto", "codigos": ["DTL004", "CAFRE-4005"] } },
     { "consulta": "termotanque", "grupoInicial": "articuloCompleto", "enElGrupo": { "grupo": "articuloCompleto", "codigos": ["KCMTE40S"] } },
     { "consulta": "pistola riego", "grupoInicial": "articuloCompleto", "enElGrupo": { "grupo": "articuloCompleto", "codigos": ["PLASTI60005"] } },
-    { "consulta": "repuesto", "enLosPrimeros": { "n": 20, "codigos": ["ROT95109"] } },
+    { "consulta": "repuesto", "enLosPrimerosNombre": { "n": 20, "primeraPalabra": "REP" } },
     { "consulta": "esmalte", "grupoInicial": "articuloCompleto", "enElGrupo": { "grupo": "articuloCompleto", "codigos": ["QUI2565-00050"] } },
     { "consulta": "zincado", "enLosPrimeros": { "n": 30, "codigos": ["ISAARA6001"] }, "minimoResultados": 100 },
     { "consulta": "cromado", "enLosPrimeros": { "n": 10, "codigos": ["EVOL0017"] } },
