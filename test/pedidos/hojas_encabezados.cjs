@@ -6,7 +6,9 @@ const ENC_CAB = ['id_pedido', 'timestamp', 'cliente', 'nombre_cliente', 'vendedo
   'total_bruto', 'desc_total_pct', 'total_neto', 'desc_efectivo_global', 'motivo_obs', 'obs_libre', 'estado',
   'id_pedido_origen', 'revision', 'lista', 'cupo', 'excedente', 'semaforo', 'verde', 'amarillo', 'rojo', 'pg_prom_3m',
   'impreso', 'fecha_impresion', 'impreso_por', 'rol_creador', 'numero',
-  'semaforo_base', 'desc_total_extra_pct', 'intento_impresion', 'intento_por', 'alta'];
+  'semaforo_base', 'desc_total_extra_pct', 'intento_impresion', 'intento_por', 'alta',
+  // Tanda 2b: lo que cambio el vendedor respecto del cliente (por nombre; en la planilla, AO)
+  'diferencias_cliente'];
 const ENC_ALTAS = ['id_pedido', 'alta', 'fecha', 'vendedor', 'cuenta_puente', 'comercio', 'apellido', 'contacto',
   'domicilio', 'localidad', 'telefono', 'horario', 'formula', 'total_neto', 'cuenta_asignada', 'fecha_asignacion',
   'asignada_por', 'numero_pedido', 'impreso', 'fecha_impresion', 'impreso_por'];
