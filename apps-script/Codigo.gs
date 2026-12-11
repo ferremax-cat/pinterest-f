@@ -882,7 +882,7 @@ function calcularSemaforo(lineas, cupo, totalNeto) {
 
 // "El servicio Hojas de calculo fallo al acceder al documento" y parecidos:
 // se reintenta dentro del mismo bloqueo, con pausas cortas (3 intentos)
-const VERSION_API = 'v52-grupo-pedidos';
+const VERSION_API = 'v53-diferencias-cliente';
 // Registro de cada guardado (solo se agregan filas). Si la hoja no existe se
 // omite: se crea una vez desde el editor con crearRegistroGuardados()
 const HOJA_REGISTRO = 'registro_guardados';
@@ -1573,6 +1573,220 @@ function cantidadInvalida(c) {
   return !Number.isFinite(n) || n <= 0;
 }
 
+// ---------- diferencias con lo que pidio el cliente (tanda 2b) ----------
+// Una revision de pedidos del cliente (P con uno o varios CLI) guarda en la
+// columna diferencias_cliente de pedidos_cabecera (por nombre) que cambio el
+// vendedor respecto de lo que pidio el cliente. Es texto para leer a mano en la
+// planilla, con una gramatica fija para leerlo desde el codigo:
+//   v1 · CLI-13 + CLI-15
+//   ROT123 · pidió 10 · va 4 · TORNILLO AUTOPERF 8X1
+//   ROT9 · pidió 2 · no va · ARANDELA PLANA 1/4
+//   ROT7 · no pidió · va 3 · CINTA AISLADORA 20M
+//   BM6911 · pidió 5 (CLI-13: 2, CLI-15: 3) · va 3 · LLAVE TERMICA 2X20
+// La primera linea: version y los pedidos del cliente, y a veces una marca:
+// "sin diferencias" (se midio y el vendedor no cambio nada), "sin calcular:
+// motivo" (no se pudo medir) o "sin nombres (no entraban)". Despues, una linea
+// por codigo que cambio: los del cliente en el orden de sus lineas y despues los
+// agregados. El nombre va ultimo: todo lo que sigue al tercer separador es el
+// nombre. Celda vacia: el pedido no viene de un CLI, o es anterior a esta tanda
+const SEP_DIF = ' · ';
+const COL_DIFERENCIAS = 'diferencias_cliente';
+// Una celda admite 50.000 caracteres: margen para no llegar nunca
+const TOPE_DIFERENCIAS = 45000;
+
+/** Cantidad comparable: numero con 3 decimales como mucho (0 si no es numero) */
+function numDif(x) {
+  const n = Number(x);
+  return Number.isFinite(n) ? Math.round(n * 1000) / 1000 : 0;
+}
+
+/** Texto de un campo en una sola linea, sin el separador */
+function campoDif(s) {
+  return String(s === null || s === undefined ? '' : s).replace(/[\r\n]+/g, ' ').trim();
+}
+
+/** El codigo para comparar: sin espacios alrededor y en mayusculas */
+function claveSkuDif(s) {
+  return campoDif(s).toUpperCase();
+}
+
+/**
+ * El texto de la celda. origenes: [{ numero, lineas }] en el orden de P, con
+ * lineas = filas [id, orden, sku, nombre, cantidad] de pedidos_lineas.
+ * lineasRev: las lineas de la revision (las del pedido que se guarda). motivo:
+ * por que no se pudo medir ('' si se pudo). Un codigo repetido se suma (en los
+ * CLI y en la revision). Devuelve { texto, nota } (nota, para el registro de
+ * guardados: '' o lo que paso)
+ */
+function textoDiferencias(origenes, lineasRev, motivo) {
+  const nombreOrigen = o => campoDif(o.numero).split(SEP_DIF).join(' - ') || 'sin número';
+  const cab = 'v1' + SEP_DIF + origenes.map(nombreOrigen).join(' + ');
+  if (motivo) return { texto: cab + SEP_DIF + 'sin calcular: ' + campoDif(motivo), nota: 'diferencias sin calcular' };
+  const pidio = {}, ordenP = [];
+  origenes.forEach((o, j) => {
+    o.lineas.slice().sort((a, b) => (Number(a[1]) || 0) - (Number(b[1]) || 0)).forEach(v => {
+      const k = claveSkuDif(v[2]);
+      const c = numDif(v[4]);
+      if (!k || !(c > 0)) return;
+      if (!pidio[k]) { pidio[k] = { sku: campoDif(v[2]), nombre: campoDif(v[3]), total: 0, por: {} }; ordenP.push(k); }
+      pidio[k].total = numDif(pidio[k].total + c);
+      pidio[k].por[j] = numDif((pidio[k].por[j] || 0) + c);
+    });
+  });
+  const va = {}, ordenV = [];
+  lineasRev.forEach(l => {
+    const k = claveSkuDif(l && l.sku);
+    if (!k) return;
+    if (!va[k]) { va[k] = { sku: campoDif(l.sku), nombre: campoDif(l.nombre), total: 0 }; ordenV.push(k); }
+    va[k].total = numDif(va[k].total + numDif(l.cantidad));
+  });
+  const items = [];
+  ordenP.forEach(k => {
+    const p = pidio[k], q = va[k] ? va[k].total : 0;
+    if (p.total === q) return;
+    const por = origenes.map((o, j) => (p.por[j] ? nombreOrigen(o) + ': ' + p.por[j] : '')).filter(Boolean);
+    items.push({ sku: p.sku, nombre: (va[k] && va[k].nombre) || p.nombre, pidio: p.total, por, va: q });
+  });
+  ordenV.forEach(k => {
+    if (!pidio[k] && va[k].total > 0) items.push({ sku: va[k].sku, nombre: va[k].nombre, pidio: 0, por: [], va: va[k].total });
+  });
+  if (!items.length) return { texto: cab + SEP_DIF + 'sin diferencias', nota: '' };
+  const varios = origenes.length > 1;
+  const linea = (it, conNombre) => [it.sku.split(SEP_DIF).join(' - '),
+    it.pidio ? 'pidió ' + it.pidio + (varios ? ' (' + it.por.join(', ') + ')' : '') : 'no pidió',
+    it.va ? 'va ' + it.va : 'no va'].concat(conNombre && it.nombre ? [it.nombre] : []).join(SEP_DIF);
+  let texto = [cab].concat(items.map(it => linea(it, true))).join('\n');
+  if (texto.length <= TOPE_DIFERENCIAS) return { texto, nota: '' };
+  // No entra con los nombres: sin nombres (codigo y cantidades)
+  const cabSin = cab + SEP_DIF + 'sin nombres (no entraban)';
+  const sin = items.map(it => linea(it, false));
+  texto = [cabSin].concat(sin).join('\n');
+  if (texto.length <= TOPE_DIFERENCIAS) return { texto, nota: 'diferencias sin nombres' };
+  // Tampoco: se corta, y la ultima linea dice cuantas faltan
+  const cola = n => '… y ' + n + (n === 1 ? ' diferencia más que no entra' : ' diferencias más que no entran') + ' en la celda';
+  const partes = [cabSin];
+  let largo = cabSin.length, k = 0;
+  while (k < sin.length && largo + 1 + sin[k].length + 1 + cola(sin.length).length <= TOPE_DIFERENCIAS) {
+    partes.push(sin[k]);
+    largo += 1 + sin[k].length;
+    k++;
+  }
+  partes.push(cola(sin.length - k));
+  return { texto: partes.join('\n'), nota: 'diferencias recortadas' };
+}
+
+/**
+ * Las diferencias de una revision, con la cabecera ya leida (para los numeros
+ * de los CLI). lineasOrigen: { id: [[fila, valores]] } de filasDeIds, o null si
+ * la lectura fallo (errorLectura dice que paso). Nunca lanza: si algo falla, el
+ * texto dice "sin calcular" y el pedido se guarda igual
+ */
+function diferenciasDelPedido(origenes, lineasOrigen, errorLectura, filasCab, lineasRev) {
+  const numeroDe = {};
+  for (let k = 1; k < filasCab.length; k++) {
+    const id = String(filasCab[k][0]).trim();
+    if (origenes.indexOf(id) >= 0 && !(id in numeroDe)) numeroDe[id] = etiquetaGuardada(filasCab[k][COL_NUMERO - 1], k);
+  }
+  const lista = origenes.map(id => ({ numero: numeroDe[id] || '',
+    lineas: lineasOrigen ? (lineasOrigen[id] || []).map(x => x[1]) : null }));
+  try {
+    let motivo = errorLectura || '';
+    if (!motivo) {
+      const sinLineas = lista.filter(o => !o.lineas.length);
+      if (sinLineas.length) motivo = sinLineas.map(o => o.numero || 'un pedido sin número').join(', ') + ' sin líneas';
+    }
+    return textoDiferencias(lista, lineasRev, motivo);
+  } catch (e) {
+    console.warn('guardar_pedido: diferencias: ' + e);
+    return textoDiferencias(lista, [], 'error al calcular');
+  }
+}
+
+/**
+ * Lee la celda diferencias_cliente. null si esta vacia (el pedido no viene de
+ * un CLI, o es anterior a la tanda 2b). Si el texto respeta la gramatica:
+ * { texto, legible: true, medido, sinDiferencias, sinCalcular, sinNombres,
+ * recortado, faltan, pedidos, items: [{ sku, nombre, pidio, porOrigen:
+ * [{ numero, cantidad }], va }] }. medido: false si dice "sin calcular". Si no
+ * la respeta (alguien la edito a mano): { texto: <tal cual>, legible: false,
+ * items: [] }. Nunca lanza: ver_pedido no se rompe por esta celda
+ */
+function leerDiferencias(v) {
+  let texto = '';
+  try {
+    texto = v === null || v === undefined ? '' : v instanceof Date ? v.toISOString() : String(v);
+  } catch (e) {
+    return null;
+  }
+  if (!texto.trim()) return null;
+  const crudo = { texto, legible: false, medido: null, sinDiferencias: false, sinCalcular: '', sinNombres: false,
+    recortado: false, faltan: 0, pedidos: [], items: [] };
+  try {
+    const L = SEP_DIF.length;
+    const lineas = texto.replace(/\r\n?/g, '\n').split('\n');
+    while (lineas.length > 1 && lineas[lineas.length - 1].trim() === '') lineas.pop();
+    if (lineas[0].indexOf('v1' + SEP_DIF) !== 0) return crudo;
+    const partes = lineas[0].slice(2 + L).split(SEP_DIF);
+    const pedidos = partes[0].split(' + ').map(s => s.trim());
+    if (pedidos.some(s => !s)) return crudo;
+    const marca = partes.slice(1).join(SEP_DIF);
+    const r = { texto, legible: true, medido: true, sinDiferencias: false, sinCalcular: '', sinNombres: false,
+      recortado: false, faltan: 0, pedidos, items: [] };
+    if (marca === 'sin diferencias' || marca.indexOf('sin calcular: ') === 0) {
+      if (lineas.length !== 1) return crudo;
+      if (marca === 'sin diferencias') r.sinDiferencias = true;
+      else { r.medido = false; r.sinCalcular = marca.slice('sin calcular: '.length); }
+      return r;
+    }
+    if (marca === 'sin nombres (no entraban)') r.sinNombres = true;
+    else if (marca) return crudo;
+    const cuerpo = lineas.slice(1);
+    const cola = /^… y (\d+) diferencias? más que no entran? en la celda$/.exec(cuerpo[cuerpo.length - 1] || '');
+    if (cola) { r.recortado = true; r.faltan = Number(cola[1]); cuerpo.pop(); }
+    if (!cuerpo.length && !r.recortado) return crudo;
+    const NUM = /^\d+(?:\.\d+)?$/;
+    for (const l of cuerpo) {
+      const i1 = l.indexOf(SEP_DIF);
+      const i2 = i1 < 0 ? -1 : l.indexOf(SEP_DIF, i1 + L);
+      if (i2 < 0) return crudo;
+      const i3 = l.indexOf(SEP_DIF, i2 + L);
+      const sku = l.slice(0, i1).trim();
+      const cp = l.slice(i1 + L, i2), cv = i3 < 0 ? l.slice(i2 + L) : l.slice(i2 + L, i3);
+      const nombre = i3 < 0 ? '' : l.slice(i3 + L);
+      if (!sku) return crudo;
+      let pidio = 0, porOrigen = [];
+      if (cp !== 'no pidió') {
+        const m = /^pidió (\S+)(?: \((.+)\))?$/.exec(cp);
+        if (!m || !NUM.test(m[1])) return crudo;
+        pidio = Number(m[1]);
+        if (m[2] !== undefined) {
+          for (const x of m[2].split(', ')) {
+            const mm = /^(.+): (\S+)$/.exec(x);
+            if (!mm || !NUM.test(mm[2])) return crudo;
+            porOrigen.push({ numero: mm[1], cantidad: Number(mm[2]) });
+          }
+          if (Math.abs(porOrigen.reduce((a, x) => a + x.cantidad, 0) - pidio) > 0.0005) return crudo;
+        } else if (pedidos.length === 1) {
+          porOrigen = [{ numero: pedidos[0], cantidad: pidio }];
+        } else {
+          return crudo;
+        }
+      }
+      let vaN = 0;
+      if (cv !== 'no va') {
+        const m = /^va (\S+)$/.exec(cv);
+        if (!m || !NUM.test(m[1])) return crudo;
+        vaN = Number(m[1]);
+      }
+      if (pidio === vaN) return crudo;
+      r.items.push({ sku, nombre, pidio, porOrigen, va: vaN });
+    }
+    return r;
+  } catch (e) {
+    return crudo;
+  }
+}
+
 function accionGuardarPedido(body) {
   const p = verificarToken(body.token);
   if (!p) return responder({ ok: false, error: 'token_invalido' });
@@ -1649,6 +1863,23 @@ function accionGuardarPedido(body) {
   // Datos del registro de guardados; numero, fila y verificacion se completan despues
   const reg = { inicio, id: ped.id, cuenta, lineas: ped.lineas.length, neto: ped.totalNeto || 0 };
 
+  // Diferencias con lo que pidio el cliente (tanda 2b): las lineas de los
+  // pedidos de origen se leen ANTES del bloqueo, asi los demas guardados no
+  // esperan esta lectura. Las lineas de un pedido del cliente no cambian despues
+  // de guardado (cambiar_cuenta no cambia sku ni cantidad), asi que no hace falta
+  // el bloqueo. Lo que mande la app en ped.diferencias no se usa. Si la lectura
+  // falla, el pedido se guarda igual y la celda dice "sin calcular"
+  const origenesDif = origenesDe(ped.idOrigen);
+  let lineasOrigen = null, errorOrigen = '';
+  if (origenesDif.length) {
+    try {
+      lineasOrigen = filasDeIds(hLin, origenesDif, 5);
+    } catch (e) {
+      errorOrigen = 'no se pudieron leer las líneas';
+      console.warn('guardar_pedido: lineas de los pedidos del cliente: ' + e);
+    }
+  }
+
   const lock = LockService.getScriptLock();
   try {
     lock.waitLock(20000);
@@ -1707,8 +1938,22 @@ function accionGuardarPedido(body) {
           return responder({ ok: false, error: 'verificacion_fallida', id: ped.id });
         }
         if (completadas) console.warn('guardar_pedido: ' + ped.id + ' completado con ' + completadas + ' filas');
+        // Diferencias: si el primer intento no llego a escribirlas (por ejemplo,
+        // fallo despues de verificar), se completan. Una celda escrita no se toca
+        let notaDup = '';
+        const cDifDup = encCab.indexOf(COL_DIFERENCIAS);
+        const yaDif = cDifDup >= 0 ? filasCab[i][cDifDup] : '';
+        if (origenesDif.length && cDifDup >= 0 && String(yaDif === null || yaDif === undefined ? '' : yaDif).trim() === '') {
+          try {
+            const dd = diferenciasDelPedido(origenesDif, lineasOrigen, errorOrigen, filasCab, ped.lineas);
+            hCab.getRange(i + 1, cDifDup + 1).setValue(dd.texto);
+            notaDup = ', diferencias completadas';
+          } catch (e) {
+            console.warn('guardar_pedido: diferencias del duplicado ' + ped.id + ': ' + e);
+          }
+        }
         registrarGuardado(ss, { ...reg, fila: vd.fila,
-          verificacion: completadas ? 'duplicado, completadas ' + completadas : 'duplicado' });
+          verificacion: (completadas ? 'duplicado, completadas ' + completadas : 'duplicado') + notaDup });
         confirmarEscrituras();
         return responder({ ok: true, duplicado: true, numero: numGuardado, id: ped.id,
                            ...(faltaCuenta ? { alta: true } : {}),
@@ -1805,6 +2050,13 @@ function accionGuardarPedido(body) {
     // alta: el ALTA-n queda en la cabecera aun despues de asignar la cuenta, asi
     // un rojo de cliente nuevo se distingue de un rojo real en el analisis
     if (alta) porNombre.alta = etiqueta;
+    // diferencias_cliente: solo en una revision de pedidos del cliente
+    let notaDif = '';
+    if (origenesDif.length) {
+      const dif = diferenciasDelPedido(origenesDif, lineasOrigen, errorOrigen, filasCab, ped.lineas);
+      porNombre[COL_DIFERENCIAS] = dif.texto;
+      notaDif = encCab.indexOf(COL_DIFERENCIAS) < 0 ? 'sin columna ' + COL_DIFERENCIAS : dif.nota;
+    }
     const filaCab = [
       ped.id,
       ahora,
@@ -1868,7 +2120,8 @@ function accionGuardarPedido(body) {
     } catch (e) {
       console.warn('guardar_pedido: columnas por nombre de ' + ped.id + ': ' + e);
     }
-    registrarGuardado(ss, { ...reg, fila: v.fila, verificacion: alta ? 'ok, alta sin cuenta' : 'ok' });
+    registrarGuardado(ss, { ...reg, fila: v.fila,
+      verificacion: (alta ? 'ok, alta sin cuenta' : 'ok') + (notaDif ? ', ' + notaDif : '') });
     confirmarEscrituras();
     return responder({
       ok: true,
@@ -2647,7 +2900,9 @@ function comprobarEncabezados() {
   const ss = SpreadsheetApp.openById(PLANILLA_ID);
   const letra = k => { let s = '', n = k + 1; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
   let problemas = 0;
-  [['pedidos_cabecera', CAB_POR_POSICION, CAB_POR_NOMBRE], ['pedidos_lineas', LIN_POR_POSICION, []],
+  // diferencias_cliente se informa con las de nombre, pero no esta en
+  // CAB_POR_NOMBRE: si faltara, ver_pedido no tiene que dar columnas_corridas
+  [['pedidos_cabecera', CAB_POR_POSICION, CAB_POR_NOMBRE.concat([COL_DIFERENCIAS])], ['pedidos_lineas', LIN_POR_POSICION, []],
    [HOJA_PED_OBS, COLS_PED_OBS.map((n, k) => [k, n]), []]].forEach(([nombre, porPos, porNombre]) => {
     const h = ss.getSheetByName(nombre);
     if (!h) { problemas++; console.log(nombre + ': NO ESTA LA HOJA'); return; }
@@ -3107,6 +3362,10 @@ function accionVerPedido(body) {
   const imp = estadoImpresion(f, I);
   const fechaImp = imp === 'si' ? f[I.fechaImp] : imp === 'intento' ? f[I.intento] : '';
   const t = instanteDe(f[1]);
+  // Diferencias con lo que pidio el cliente (solo en una revision): ya leidas.
+  // null si la celda esta vacia o la columna no esta
+  const cDif = enc.indexOf(COL_DIFERENCIAS);
+  const diferencias = cDif >= 0 ? leerDiferencias(f[cDif]) : null;
   return responder({
     ok: true,
     id,
@@ -3120,6 +3379,7 @@ function accionVerPedido(body) {
     revisionDe,
     revisionDeId,
     revisionesDe,
+    diferencias,
     prueba,
     impreso: imp,
     fechaImpresion: fechaImp instanceof Date ? fechaImp.toISOString() : '',
@@ -3617,6 +3877,23 @@ function accionPedidosParaImprimir(body) {
       reemplaza
     });
   }
+
+  // Origenes de cada revision (tanda 2b): numero y fecha de cada pedido del
+  // cliente de P, para mostrarlos en la hoja. Con la cabecera ya leida, y solo
+  // si hay alguna revision. Un id que no esta: numero y fecha vacios. Las
+  // diferencias con el cliente NO van: no son de la impresion
+  const origenDe = Object.create(null);
+  pedidos.forEach(pd => origenesDe(pd.idOrigen).forEach(o => { origenDe[o] = null; }));
+  if (Object.keys(origenDe).length) {
+    for (let i = 1; i < cab.length; i++) {
+      const oid = String(cab[i][I.id]).trim();
+      if (!(oid in origenDe) || origenDe[oid]) continue;
+      const t = instanteDe(cab[i][I.ts]);
+      origenDe[oid] = { numero: etiquetaGuardada(I.numero >= 0 ? cab[i][I.numero] : '', i),
+        fecha: Number.isFinite(t) ? new Date(t).toISOString() : '' };
+    }
+  }
+  pedidos.forEach(pd => { pd.origenes = origenesDe(pd.idOrigen).map(o => origenDe[o] || { numero: '', fecha: '' }); });
 
   // Lineas de los pedidos elegidos, tambien con campos explicitos
   const ids = new Set(pedidos.map(x => x.id));

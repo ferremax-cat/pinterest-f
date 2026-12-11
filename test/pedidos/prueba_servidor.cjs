@@ -3,6 +3,8 @@
 // origen_no_permitido y cantidad_invalida)
 // (Tanda 2: la seccion "T2" prueba pedido_detalle con grupo, la lectura
 // acotada de lineas, la antiguedad en la bandeja y conObservaciones)
+// (Tanda 2b: la seccion "T2b" prueba diferencias_cliente, los origenes en
+// pedidos_para_imprimir y comprobarEncabezados)
 // pedidos_para_imprimir y pedidos_pendientes, con las hojas simuladas en
 // memoria y fallas de Google inyectadas (transitorias, ambiguas y "fantasma":
 // Google acepta la escritura sin error pero no la guarda). No conecta a nada.
@@ -149,7 +151,10 @@ const ctx = {
     } }; },
     flush: () => { cuenta('flush'); revisarFalla('*', 'flush', () => {}); }
   },
-  LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+  // El bloqueo queda anotado en lecturas (['*', 'waitLock'] y ['*', 'releaseLock']),
+  // en orden con las lecturas: asi se prueba que algo se lee antes o dentro del bloqueo
+  LockService: { getScriptLock: () => ({ waitLock() { lecturas.push(['*', 'waitLock']); },
+    releaseLock() { lecturas.push(['*', 'releaseLock']); } }) },
   PropertiesService: { getScriptProperties: () => ({
     getProperty: k => (k in props ? props[k] : null),
     setProperty: (k, v) => { if (falloProp) throw new Error('Exception: Service error: Properties'); props[k] = v; }
@@ -1147,7 +1152,7 @@ if (!SOLO_CASO_REAL) {
   ver('P6 semaforo: la promocion queda fuera del descuento sobre el total (655 en verde)', fc[C('verde')] === 655 &&
     fc[C('total_neto')] === 655, `${fc[C('verde')]} ${fc[C('total_neto')]}`);
   const regPP = hojas.registro_guardados.slice(1).find(f => f[1] === pp.id);
-  ver('P7 version del servidor: v52-grupo-pedidos', regPP?.[8] === 'v52-grupo-pedidos', regPP?.[8]);
+  ver('P7 version del servidor: v53-diferencias-cliente', regPP?.[8] === 'v53-diferencias-cliente', regPP?.[8]);
 
   const bp = ctx.accionPedidosParaImprimir({ token: 'ofi', modo: 'pendientes' });
   const lp = (bp.pedidos.find(x => x.id === pp.id) || {}).lineas || [];
@@ -1769,7 +1774,7 @@ if (!SOLO_CASO_REAL) {
     cb[CB('nombre_nueva')] === 'Cliente 200' && cb[CB('lista_anterior')] === 'D' && cb[CB('lista_nueva')] === 'E' &&
     cb[CB('quien')] === 'V1' && cb[CB('rol')] === 'vendedor_estandar' && cb[CB('estaba_impreso')] === 'NO' &&
     cb[CB('total_anterior')] === 800 && cb[CB('total_nuevo')] === 1010 && cb[CB('lineas_cambiadas')] === 2 &&
-    cb[CB('version')] === 'v52-grupo-pedidos' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
+    cb[CB('version')] === 'v53-diferencias-cliente' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
   let det = [];
   try { det = JSON.parse(cb[CB('detalle_lineas')]); } catch (e) {}
   ver('C4 cambios_cuenta: detalle de las lineas que cambiaron (antes -> despues)', det.length === 2 &&
@@ -2052,7 +2057,7 @@ if (!SOLO_CASO_REAL) {
   // VP11. ver_pedido: campos, lineas y observaciones, nada de finanzas
   r = verP('vend', c1.id);
   ver('VP11 cabecera: solo estos campos', JSON.stringify(Object.keys(r)) === JSON.stringify(['ok', 'id', 'numero', 'fecha',
-    'cliente', 'nombre', 'cargadoPor', 'delCliente', 'revisadoEn', 'revisionDe', 'revisionDeId', 'revisionesDe', 'prueba', 'impreso', 'fechaImpresion', 'cambiado', 'lista',
+    'cliente', 'nombre', 'cargadoPor', 'delCliente', 'revisadoEn', 'revisionDe', 'revisionDeId', 'revisionesDe', 'diferencias', 'prueba', 'impreso', 'fechaImpresion', 'cambiado', 'lista',
     'totalBruto', 'descTotalPct', 'descExtraPct', 'totalNeto', 'obsLibre', 'sePuedeCambiar', 'lineas', 'obsLeidas', 'observaciones']),
     JSON.stringify(Object.keys(r)));
   ver('VP11 lineas: en orden, solo estos campos', r.lineas.length === 4 && r.lineas.every((l, k) => l.orden === k + 1 &&
@@ -2428,7 +2433,7 @@ if (!SOLO_CASO_REAL) {
   ver('CC4 y no duplica nada', cabDe(pd.id).length === 1 && lin(pd.id).length === 2);
 
   // CC5. Version
-  ver('CC5 version del servidor: v52-grupo-pedidos', get({ accion: 'version' }).version === 'v52-grupo-pedidos');
+  ver('CC5 version del servidor: v53-diferencias-cliente', get({ accion: 'version' }).version === 'v53-diferencias-cliente');
   } catch (e) {
     ver('carrito por cliente: la seccion se corto con un error de JavaScript: ' + String((e && e.message) || e).slice(0, 160), false);
   } finally {
@@ -3071,6 +3076,286 @@ if (!SOLO_CASO_REAL) {
     delete tokens.cli200; delete tokens.cli999;
   }
   console.log(`Casos de la tanda 2: ${ok + fallas - antesT2}`);
+}
+
+// ===================== Tanda 2b: diferencias con lo que pidio el cliente =====================
+{
+  const antesT2b = ok + fallas;
+  const filasDeIdsT2b = ctx.filasDeIds;
+  const logT2b = ctx.console.log;
+  try {
+    const J = x => JSON.stringify(x);
+    const filaCab = id => hojas.pedidos_cabecera.find(r => r[0] === id);
+    const colDif = () => hojas.pedidos_cabecera[0].indexOf('diferencias_cliente');
+    const dif = id => { const f = filaCab(id); const v = f ? f[colDif()] : undefined; return v === undefined || v === null ? '' : v; };
+    const regDe = id => hojas.registro_guardados.slice(1).filter(r => r[1] === id).map(r => String(r[7]));
+    const L2 = (sku, cantidad, nombre) => ({ sku, nombre: nombre === undefined ? 'Art ' + sku : nombre, cantidad,
+      listaAplicada: 'D', mecanismo: 'lista_cliente', precioBase: 100, precio: 100, descEfectivo: 0,
+      subtotal: 100 * Number(cantidad), origenLinea: '', descuentoLinea: 0 });
+    const conLineas = (ls, extra = {}) => { const x = pedido(1, extra); x.lineas = ls;
+      x.totalBruto = x.totalNeto = ls.reduce((a, l) => a + l.subtotal, 0); return x; };
+    // Un pedido del cliente (CLI) y una revision de uno o varios
+    const cli = ls => { const x = conLineas(ls); const r = guardar(x, 'cli'); return { ped: x, numero: r.numero, r }; };
+    const rev = (origenes, ls, extra = {}) => {
+      const x = conLineas(ls, { idOrigen: origenes.map(o => o.ped.id).join(','), revision: 1, ...extra });
+      return { ped: x, r: guardar(x) };
+    };
+    const vp = id => ctx.accionVerPedido({ token: 'vend', id });
+    const preparar2b = () => { reiniciar();
+      hojas.pedidos_cabecera[0] = ENC_CAB.concat(['cuenta_anterior', 'nombre_anterior', 'impresion_anterior', 'cambio_cuenta', 'cambio_cuenta_por']); };
+
+    // 1. Un CLI: cantidad distinta, linea sacada y linea agregada
+    preparar2b();
+    const c1 = cli([L2('A1', 10, 'TORNILLO'), L2('A2', 2, 'ARANDELA'), L2('A3', 1)]);
+    const r1 = rev([c1], [L2('A1', 4, 'TORNILLO'), L2('A3', 1), L2('A4', 3, 'CINTA')]);
+    const esp1 = 'v1 · ' + c1.numero + '\nA1 · pidió 10 · va 4 · TORNILLO\nA2 · pidió 2 · no va · ARANDELA\nA4 · no pidió · va 3 · CINTA';
+    ver('T2b un CLI: cantidad distinta, sacada y agregada, texto exacto', r1.r.ok && dif(r1.ped.id) === esp1, J([r1.r, dif(r1.ped.id)]));
+    ver('T2b la cantidad distinta queda', /\nA1 · pidió 10 · va 4 · /.test(dif(r1.ped.id)));
+    ver('T2b la linea sacada queda', /\nA2 · pidió 2 · no va · /.test(dif(r1.ped.id)));
+    ver('T2b la linea agregada queda', /\nA4 · no pidió · va 3 · /.test(dif(r1.ped.id)));
+    ver('T2b una linea sin cambios no aparece', !/\nA3 · /.test(dif(r1.ped.id)));
+    ver('T2b la celda empieza con v1 (nunca como formula)', /^v1 · /.test(dif(r1.ped.id)));
+    ver('T2b el registro de guardados dice ok, sin notas', J(regDe(r1.ped.id)) === J(['ok']), J(regDe(r1.ped.id)));
+    const v1 = vp(r1.ped.id);
+    ver('T2b ver_pedido de la revision: las diferencias ya leidas', v1.ok && v1.diferencias && v1.diferencias.legible === true &&
+      v1.diferencias.medido === true && v1.diferencias.sinDiferencias === false && J(v1.diferencias.pedidos) === J([c1.numero]) &&
+      J(v1.diferencias.items) === J([
+        { sku: 'A1', nombre: 'TORNILLO', pidio: 10, porOrigen: [{ numero: c1.numero, cantidad: 10 }], va: 4 },
+        { sku: 'A2', nombre: 'ARANDELA', pidio: 2, porOrigen: [{ numero: c1.numero, cantidad: 2 }], va: 0 },
+        { sku: 'A4', nombre: 'CINTA', pidio: 0, porOrigen: [], va: 3 }]), J(v1.diferencias || v1));
+    ver('T2b ver_pedido devuelve tambien el texto crudo', v1.diferencias && v1.diferencias.texto === esp1);
+    const vc1 = vp(c1.ped.id);
+    ver('T2b ver_pedido de un CLI (no es revision): diferencias null', vc1.ok && vc1.diferencias === null, J([vc1.ok, vc1.diferencias]));
+
+    // 2. Medido y sin diferencias: la celda lo dice, no queda vacia
+    const c2 = cli([L2('B1', 2), L2('B2', 5)]);
+    const r2 = rev([c2], [L2('B2', 5), L2('B1', 2)]);
+    const esp2 = dif(r2.ped.id);
+    ver('T2b medido sin diferencias: la celda lo dice (no vacia)', r2.r.ok && esp2 === 'v1 · ' + c2.numero + ' · sin diferencias', J(esp2));
+    const v2 = vp(r2.ped.id);
+    ver('T2b ver_pedido: medido y sin diferencias, no null', v2.ok && v2.diferencias !== null && v2.diferencias.legible === true &&
+      v2.diferencias.medido === true && v2.diferencias.sinDiferencias === true && v2.diferencias.items.length === 0, J(v2.diferencias));
+
+    // 3. Pedido sin origen: celda vacia, null, y no lee lineas antes del bloqueo
+    lecturas.length = 0;
+    const s3 = conLineas([L2('C1', 1)]);
+    const r3 = guardar(s3);
+    const iLock3 = lecturas.findIndex(x => x[1] === 'waitLock');
+    ver('T2b pedido sin origen: celda vacia', r3.ok && dif(s3.id) === '', J(dif(s3.id)));
+    ver('T2b pedido sin origen: no lee lineas antes del bloqueo', iLock3 >= 0 &&
+      !lecturas.slice(0, iLock3).some(x => x[0] === 'pedidos_lineas'), J(lecturas.slice(0, iLock3 + 1)));
+    ver('T2b pedido sin origen: ver_pedido da diferencias null', vp(s3.id).ok && vp(s3.id).diferencias === null);
+    ver('T2b pedido sin origen: el registro dice ok', J(regDe(s3.id)) === J(['ok']), J(regDe(s3.id)));
+
+    // 4. Orden: las lineas de los CLI se leen antes del bloqueo
+    const c4 = cli([L2('D1', 3)]);
+    lecturas.length = 0;
+    const r4 = rev([c4], [L2('D1', 2)]);
+    const iLock4 = lecturas.findIndex(x => x[1] === 'waitLock');
+    const iTf4 = lecturas.findIndex(x => x[0] === 'pedidos_lineas' && x[1] === 'textFinder');
+    ver('T2b el simulado anota el bloqueo en orden con las lecturas', iLock4 >= 0 &&
+      lecturas.findIndex(x => x[1] === 'releaseLock') > iLock4, J(lecturas.filter(x => x[0] === '*')));
+    ver('T2b las lineas de los CLI se leen antes del bloqueo', r4.r.ok && iTf4 >= 0 && iTf4 < iLock4,
+      J(lecturas.slice(0, Math.max(iLock4, iTf4) + 1)));
+    ver('T2b antes del bloqueo, una sola busqueda de lineas', lecturas.slice(0, iLock4)
+      .filter(x => x[0] === 'pedidos_lineas' && x[1] === 'textFinder').length === 1, J(lecturas.slice(0, iLock4)));
+
+    // 5. Dos CLI con el mismo codigo
+    preparar2b();
+    const a = cli([L2('E1', 2), L2('E2', 1)]), b = cli([L2('E1', 3), L2('E3', 4)]);
+    const r5 = rev([a, b], [L2('E1', 5), L2('E2', 1), L2('E3', 4)]);
+    ver('T2b dos CLI: si va la suma, sin diferencias', r5.r.ok && dif(r5.ped.id) === 'v1 · ' + a.numero + ' + ' + b.numero + ' · sin diferencias',
+      J(dif(r5.ped.id)));
+    const a2 = cli([L2('E1', 2), L2('E2', 1)]), b2 = cli([L2('E1', 3), L2('E3', 4)]);
+    const r6 = rev([a2, b2], [L2('E1', 3), L2('E2', 1)]);
+    const esp6 = 'v1 · ' + a2.numero + ' + ' + b2.numero + '\nE1 · pidió 5 (' + a2.numero + ': 2, ' + b2.numero + ': 3) · va 3 · Art E1\n' +
+      'E3 · pidió 4 (' + b2.numero + ': 4) · no va · Art E3';
+    ver('T2b dos CLI: la suma con el desglose, y un codigo que esta en uno solo', r6.r.ok && dif(r6.ped.id) === esp6, J(dif(r6.ped.id)));
+    const v6 = vp(r6.ped.id);
+    ver('T2b ver_pedido de dos CLI: pedidos y porOrigen', v6.ok && J(v6.diferencias.pedidos) === J([a2.numero, b2.numero]) &&
+      J(v6.diferencias.items[0].porOrigen) === J([{ numero: a2.numero, cantidad: 2 }, { numero: b2.numero, cantidad: 3 }]) &&
+      J(v6.diferencias.items[1].porOrigen) === J([{ numero: b2.numero, cantidad: 4 }]), J(v6.diferencias));
+
+    // 6. Codigo repetido dentro de un pedido: se suma
+    const c7 = cli([L2('F1', 2), L2('F1', 3)]);
+    const r7 = rev([c7], [L2('F1', 1), L2('F1', 4)]);
+    ver('T2b codigo repetido: se suma en el CLI y en la revision', r7.r.ok && dif(r7.ped.id) === 'v1 · ' + c7.numero + ' · sin diferencias',
+      J(dif(r7.ped.id)));
+
+    // 7. Decimales; mayusculas y espacios en el codigo
+    const c8 = cli([L2('G1', 2.5), L2(' ab12 ', 3)]);
+    const r8 = rev([c8], [L2('G1', 1.25), L2('AB12', 3)]);
+    ver('T2b decimales, y el codigo se compara sin mayusculas ni espacios',
+      r8.r.ok && dif(r8.ped.id) === 'v1 · ' + c8.numero + '\nG1 · pidió 2.5 · va 1.25 · Art G1', J(dif(r8.ped.id)));
+
+    // 8. Nombre con salto de linea y con el separador; codigo con espacios
+    const c9 = cli([L2('H1', 2, 'CAJA\nROJA'), L2('EGFO 10', 1, 'PAR (X) 3, 4 · AZUL')]);
+    const r9 = rev([c9], [L2('H1', 1, 'CAJA\nROJA')]);
+    const esp9 = 'v1 · ' + c9.numero + '\nH1 · pidió 2 · va 1 · CAJA ROJA\nEGFO 10 · pidió 1 · no va · PAR (X) 3, 4 · AZUL';
+    ver('T2b el salto de linea del nombre se cambia por un espacio', r9.r.ok && dif(r9.ped.id) === esp9, J(dif(r9.ped.id)));
+    const v9 = vp(r9.ped.id);
+    ver('T2b lectura: codigo con espacios, y el nombre es todo lo que sigue al tercer separador',
+      v9.ok && v9.diferencias.legible && v9.diferencias.items.length === 2 &&
+      v9.diferencias.items[1].sku === 'EGFO 10' && v9.diferencias.items[1].nombre === 'PAR (X) 3, 4 · AZUL' &&
+      v9.diferencias.items[0].nombre === 'CAJA ROJA', J(v9.diferencias));
+
+    // 9. Ida y vuelta: todo lo que se escribe se lee
+    const escritos = [esp1, esp2, esp6, esp9, dif(r5.ped.id), dif(r8.ped.id)];
+    ver('T2b ida y vuelta: todo lo escrito se lee legible y con el mismo texto', escritos.every(t => {
+      const x = ctx.leerDiferencias(t); return x && x.legible === true && x.texto === t; }),
+      J(escritos.map(t => (ctx.leerDiferencias(t) || {}).legible)));
+    const ts = ctx.textoDiferencias([{ numero: 'CLI-9', lineas: [['x', 1, 'K · 1', 'N', 2]] }], [], '');
+    ver('T2b un codigo con el separador se escribe con guion y se lee', ts.texto === 'v1 · CLI-9\nK - 1 · pidió 2 · no va · N' &&
+      ctx.leerDiferencias(ts.texto).items[0].sku === 'K - 1', J(ts));
+
+    // 10. Celda editada a mano: legible false con el texto tal cual; ver_pedido no se rompe
+    const malos = ['nota a mano', 'v1 · ' + c1.numero + '\nA1 · pidió 3 · va 3 · IGUAL', 'v1 · ' + c1.numero + '\nlinea rota',
+      'v1 · ' + c1.numero + ' · sin diferencias\nA1 · pidió 1 · no va', 'v2 · algo', 'v1 · \nA1 · pidió 1 · no va',
+      'v1 · CLI-1 + CLI-2\nA1 · pidió 1 · no va', 'v1 · ' + c1.numero, 'v1 · ' + c1.numero + '\nA1 · pidió muchos · va 4'];
+    preparar2b();
+    const c10 = cli([L2('R1', 3), L2('R2', 1)]);
+    const r10 = rev([c10], [L2('R1', 1), L2('R2', 1)]);
+    malos.forEach((m, k) => {
+      filaCab(r10.ped.id)[colDif()] = m;
+      const x = vp(r10.ped.id);
+      ver('T2b celda editada a mano (' + k + '): ver_pedido ok, legible false, el texto tal cual',
+        x.ok && x.diferencias && x.diferencias.legible === false && x.diferencias.texto === m && x.diferencias.items.length === 0 &&
+        x.lineas.length === 2, J(x.diferencias || x.error));
+    });
+    filaCab(r10.ped.id)[colDif()] = 5;
+    const x10 = vp(r10.ped.id);
+    ver('T2b celda con un numero: legible false, el numero como texto', x10.ok && x10.diferencias && x10.diferencias.legible === false &&
+      x10.diferencias.texto === '5', J(x10.diferencias));
+    filaCab(r10.ped.id)[colDif()] = '';
+    ver('T2b celda vaciada a mano: null', vp(r10.ped.id).ok && vp(r10.ped.id).diferencias === null);
+
+    // 11. Limite de la celda: sin nombres, y recortado
+    const mucho = (n, largoNombre) => ctx.textoDiferencias([{ numero: 'CLI-1',
+      lineas: Array.from({ length: n }, (_, k) => ['x', k + 1, 'SKU-' + k, 'N'.repeat(largoNombre), 1]) }], [], '');
+    const m400 = mucho(400, 120);
+    const l400 = ctx.leerDiferencias(m400.texto);
+    ver('T2b 400 diferencias con nombres largos: sin nombres, dentro del tope', m400.texto.length <= 45000 &&
+      m400.nota === 'diferencias sin nombres' && m400.texto.split('\n')[0] === 'v1 · CLI-1 · sin nombres (no entraban)',
+      J([m400.texto.length, m400.nota, m400.texto.split('\n')[0]]));
+    ver('T2b ... se lee: sinNombres, las 400, sin recorte', l400 && l400.legible && l400.sinNombres && l400.items.length === 400 &&
+      !l400.recortado, J(l400 && [l400.legible, l400.items.length, l400.recortado]));
+    const m2000 = mucho(2000, 120);
+    const l2000 = ctx.leerDiferencias(m2000.texto);
+    const ult = m2000.texto.split('\n').pop();
+    ver('T2b 2000 diferencias: recortado, dentro del tope', m2000.texto.length <= 45000 && m2000.nota === 'diferencias recortadas' &&
+      /^… y \d+ diferencias más que no entran en la celda$/.test(ult), J([m2000.texto.length, m2000.nota, ult]));
+    ver('T2b ... la lectura reconoce el recorte y entre las leidas y las que faltan estan todas',
+      l2000 && l2000.legible && l2000.recortado && l2000.items.length > 0 && l2000.items.length + l2000.faltan === 2000,
+      J(l2000 && [l2000.legible, l2000.recortado, l2000.items.length, l2000.faltan]));
+    ver('T2b el tope deja margen bajo el limite de 50000 de una celda', vm.runInContext('TOPE_DIFERENCIAS', ctx) <= 45000);
+    preparar2b();
+    const big = cli(Array.from({ length: 2000 }, (_, k) => L2('Z' + k, 1, 'NOMBRE LARGO '.repeat(8))));
+    const rBig = rev([big], [L2('Z0', 1)]);
+    ver('T2b una revision enorme se guarda y el registro dice recortadas', rBig.r.ok && dif(rBig.ped.id).length <= 45000 &&
+      J(regDe(rBig.ped.id)) === J(['ok, diferencias recortadas']), J([rBig.r, dif(rBig.ped.id).length, regDe(rBig.ped.id)]));
+
+    // 12. Falla la lectura de las lineas de los CLI
+    preparar2b();
+    const c12 = cli([L2('J1', 2)]);
+    ctx.filasDeIds = () => { throw new Error('Exception: Service Spreadsheets failed'); };
+    const r12 = rev([c12], [L2('J1', 1)]);
+    ctx.filasDeIds = filasDeIdsT2b;
+    ver('T2b falla la lectura del CLI: el pedido se guarda', r12.r.ok && !!filaCab(r12.ped.id) && lin(r12.ped.id).length === 1, J(r12.r));
+    ver('T2b ... la celda dice sin calcular (no queda vacia)',
+      dif(r12.ped.id) === 'v1 · ' + c12.numero + ' · sin calcular: no se pudieron leer las líneas', J(dif(r12.ped.id)));
+    ver('T2b ... el registro lo anota', J(regDe(r12.ped.id)) === J(['ok, diferencias sin calcular']), J(regDe(r12.ped.id)));
+    const v12 = vp(r12.ped.id);
+    ver('T2b ... ver_pedido: legible, medido false, con el motivo', v12.ok && v12.diferencias && v12.diferencias.legible &&
+      v12.diferencias.medido === false && v12.diferencias.sinCalcular === 'no se pudieron leer las líneas', J(v12.diferencias));
+
+    // 13. Un CLI sin lineas
+    const c13 = cli([L2('K1', 2)]);
+    hojas.pedidos_lineas = hojas.pedidos_lineas.filter(r => r[0] !== c13.ped.id);
+    const r13 = rev([c13], [L2('K1', 2)]);
+    ver('T2b un CLI sin lineas: sin calcular, con su numero', r13.r.ok &&
+      dif(r13.ped.id) === 'v1 · ' + c13.numero + ' · sin calcular: ' + c13.numero + ' sin líneas', J(dif(r13.ped.id)));
+
+    // 14. Falta la columna
+    preparar2b();
+    const k14 = colDif();
+    hojas.pedidos_cabecera[0][k14] = 'otra_cosa';
+    const c14 = cli([L2('M1', 2)]);
+    const r14 = rev([c14], [L2('M1', 1)]);
+    ver('T2b sin la columna: el pedido se guarda', r14.r.ok && !!filaCab(r14.ped.id), J(r14.r));
+    ver('T2b sin la columna: el registro lo anota', J(regDe(r14.ped.id)) === J(['ok, sin columna diferencias_cliente']), J(regDe(r14.ped.id)));
+    ver('T2b sin la columna: el texto no se escribe en ninguna celda', !filaCab(r14.ped.id).some(v => /^v1 · /.test(String(v))));
+    const v14 = vp(r14.ped.id);
+    ver('T2b sin la columna: ver_pedido ok con diferencias null (no columnas_corridas)', v14.ok && v14.diferencias === null, J([v14.ok, v14.error]));
+
+    // 15. Reintento: completa una celda vacia, no pisa una escrita
+    preparar2b();
+    const c15 = cli([L2('N1', 4)]);
+    const p15 = conLineas([L2('N1', 1)], { idOrigen: c15.ped.id, revision: 1 });
+    falla('pedidos_cabecera', 'setValue');
+    const r15 = guardar(p15);
+    ver('T2b falla la escritura por nombre: el pedido se guarda y la celda queda vacia', r15.ok && dif(p15.id) === '',
+      J([r15, dif(p15.id)]));
+    const r15b = guardar(p15);
+    const esp15 = 'v1 · ' + c15.numero + '\nN1 · pidió 4 · va 1 · Art N1';
+    ver('T2b el reintento completa la celda vacia', r15b.ok && r15b.duplicado === true && dif(p15.id) === esp15, J([r15b, dif(p15.id)]));
+    ver('T2b ... y el registro lo dice', regDe(p15.id).slice(-1)[0] === 'duplicado, diferencias completadas', J(regDe(p15.id)));
+    const aMano = 'v1 · ' + c15.numero + ' · sin diferencias';
+    filaCab(p15.id)[colDif()] = aMano;
+    const r15c = guardar(p15);
+    ver('T2b un reintento no pisa una celda ya escrita', r15c.ok && r15c.duplicado === true && dif(p15.id) === aMano &&
+      regDe(p15.id).slice(-1)[0] === 'duplicado', J([dif(p15.id), regDe(p15.id)]));
+
+    // 16. Lo que manda la app en diferencias no se usa
+    preparar2b();
+    const c16 = cli([L2('P1', 3)]);
+    const r16 = rev([c16], [L2('P1', 3)], { diferencias: 'v1 · CLI-99\nP1 · pidió 1 · va 3 · FALSO' });
+    ver('T2b el campo diferencias de la app se ignora: lo calcula el servidor',
+      r16.r.ok && dif(r16.ped.id) === 'v1 · ' + c16.numero + ' · sin diferencias', J(dif(r16.ped.id)));
+    const rk = guardar(conLineas([L2('P2', 1)], { diferencias: 'v1 · x' }), 'cli');
+    ver('T2b un cliente que manda diferencias sigue rechazado', !rk.ok && rk.error === 'origen_no_permitido', J(rk));
+
+    // 17. pedidos_para_imprimir: origenes, y sin diferencias
+    preparar2b();
+    const i1 = cli([L2('Q1', 2)]), i2 = cli([L2('Q2', 1)]), i3 = cli([L2('Q3', 1)]);
+    const ri1 = rev([i1], [L2('Q1', 1)]);
+    const ri2 = rev([i2, i3], [L2('Q2', 1)]);
+    const sinO = conLineas([L2('Q4', 1)]); guardar(sinO);
+    const fantasma = conLineas([L2('Q5', 1)], { idOrigen: 'no-existe-123', revision: 1 }); guardar(fantasma);
+    const imp = ctx.accionPedidosParaImprimir({ token: 'ofi', modo: 'pendientes' });
+    const de = id => (imp.pedidos || []).find(x => x.id === id) || {};
+    const fechaDe = id => filaCab(id)[C('timestamp')].toISOString();
+    ver('T2b imprimir: una revision de un CLI trae su numero y su fecha',
+      imp.ok && J(de(ri1.ped.id).origenes) === J([{ numero: i1.numero, fecha: fechaDe(i1.ped.id) }]), J(de(ri1.ped.id).origenes));
+    ver('T2b imprimir: una revision de dos CLI, en el orden de P', J(de(ri2.ped.id).origenes) ===
+      J([{ numero: i2.numero, fecha: fechaDe(i2.ped.id) }, { numero: i3.numero, fecha: fechaDe(i3.ped.id) }]), J(de(ri2.ped.id).origenes));
+    ver('T2b imprimir: un pedido que no es revision trae origenes vacio', J(de(sinO.id).origenes) === '[]', J(de(sinO.id).origenes));
+    ver('T2b imprimir: un origen que no esta, numero y fecha vacios', J(de(fantasma.id).origenes) === J([{ numero: '', fecha: '' }]),
+      J(de(fantasma.id).origenes));
+    ver('T2b imprimir: idOrigen sigue igual', de(ri1.ped.id).idOrigen === i1.ped.id);
+    ver('T2b imprimir: las diferencias no van en la respuesta', !/diferencias|pidió|no va ·/.test(J(imp)) &&
+      (imp.pedidos || []).every(x => !('diferencias' in x)), J(imp).match(/.{40}(diferencias|pidió).{40}/));
+
+    // 18. comprobarEncabezados
+    preparar2b();
+    const sal = [];
+    ctx.console.log = (...x) => sal.push(x.join(' '));
+    ctx.comprobarEncabezados();
+    ver('T2b comprobarEncabezados informa la columna y donde esta',
+      sal.some(l => /^ok +por nombre "diferencias_cliente" +en [A-Z]+1$/.test(l)) && /^Todo coincide/.test(sal[sal.length - 1]),
+      J(sal.filter(l => /diferencias/.test(l)).concat(sal.slice(-1))));
+    sal.length = 0;
+    hojas.pedidos_cabecera[0][colDif()] = 'otra_cosa';
+    ctx.comprobarEncabezados();
+    ver('T2b comprobarEncabezados avisa si falta la columna', sal.some(l => /^NO ESTA +por nombre "diferencias_cliente"/.test(l)) &&
+      /^HAY /.test(sal[sal.length - 1]), J(sal.filter(l => /diferencias|HAY/.test(l))));
+    ctx.console.log = logT2b;
+  } catch (e) {
+    ver('T2b: la seccion se corto con un error de JavaScript: ' + String((e && e.stack) || e).slice(0, 300), false);
+  } finally {
+    ctx.filasDeIds = filasDeIdsT2b;
+    ctx.console.log = logT2b;
+  }
+  console.log(`Casos de la tanda 2b: ${ok + fallas - antesT2b}`);
 }
 
 console.log(`\n${ok}/${ok + fallas} pruebas bien`);
