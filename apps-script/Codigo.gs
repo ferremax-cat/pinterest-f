@@ -882,7 +882,7 @@ function calcularSemaforo(lineas, cupo, totalNeto) {
 
 // "El servicio Hojas de calculo fallo al acceder al documento" y parecidos:
 // se reintenta dentro del mismo bloqueo, con pausas cortas (3 intentos)
-const VERSION_API = 'v53-diferencias-cliente';
+const VERSION_API = 'v54-avisos-pedidos';
 // Registro de cada guardado (solo se agregan filas). Si la hoja no existe se
 // omite: se crea una vez desde el editor con crearRegistroGuardados()
 const HOJA_REGISTRO = 'registro_guardados';
@@ -2669,6 +2669,61 @@ function unificarPedidos() {
 }
 
 /**
+ * Interruptor de los avisos de la revision (tanda 2d): config avisos_pedidos =
+ * si. Independiente de unificar_pedidos: los avisos solo informan (que
+ * articulos del pedido estan tambien en otro pedido del cliente), la
+ * unificacion cambia como se revisa. Apagado, pedido_detalle no los manda. Se
+ * apaga sin publicar
+ */
+function avisosPedidos() {
+  return String(getConfig().avisos_pedidos || '').trim().toLowerCase() === 'si';
+}
+
+// Dias de los pedidos ya confirmados (config dias_revisadas) si la fila falta o no vale
+const DIAS_REVISADAS_DEFECTO = 3;
+
+/**
+ * Ventana de los pedidos ya confirmados que entran en los avisos (revisiones y
+ * pedidos cargados por el personal): config dias_revisadas, un entero de 1 a
+ * 30. Vacio o invalido: 3, que cubre un fin de semana (confirmado el viernes,
+ * el otro se abre el lunes). Se cuenta desde la medianoche de Argentina
+ */
+function diasRevisadas() {
+  const n = Number(String(getConfig().dias_revisadas || '').trim());
+  return Number.isInteger(n) && n >= 1 && n <= 30 ? n : DIAS_REVISADAS_DEFECTO;
+}
+
+/**
+ * Pedidos ya confirmados de un cliente desde el instante corte (fecha del
+ * pedido, columna B), para los avisos de la revision: los no anulados de esa
+ * cuenta que no cargo el cliente (usuario distinto de la cuenta). Con P (algun
+ * origen) son revisiones; sin P, pedidos que cargo alguien de la empresa y no
+ * salieron del cliente. Una fecha que no se puede leer no entra. Los de la
+ * cuenta de prueba, solo un admin (como filasPendientes). excluir: el id del
+ * pedido que se abre. Con la cabecera ya leida, sin lecturas. Cada lista del
+ * mas viejo al mas nuevo: { revisadas: [{ i, f, id }], cargadosCasa: [...] }
+ */
+function confirmadosRecientes(cab, p, cliente, corte, excluir) {
+  const cp = cuentaPrueba();
+  const esAdmin = String(p.rol || '').trim() === 'admin';
+  const revisadas = [], cargadosCasa = [];
+  for (let i = 1; i < cab.length; i++) {
+    const f = cab[i];
+    if (String(f[2]).trim() !== cliente) continue;
+    const id = String(f[0]).trim();
+    if (!id || id === excluir) continue;
+    if (esAnulado(f[14])) continue;                  // anulado a mano en la planilla
+    if (String(f[5]).trim() === cliente) continue;   // lo cargo el cliente: es un pendiente o ya tiene revision
+    const t = instanteDe(f[1]);
+    if (!(t >= corte)) continue;                     // fuera de la ventana, o fecha ilegible
+    if (!esAdmin && esPedidoPrueba(f[COL_NUMERO - 1], cliente, cp)) continue;
+    (origenesDe(f[15]).length ? revisadas : cargadosCasa).push({ i, f, id, t });
+  }
+  const orden = (a, b) => (a.t - b.t) || (a.i - b.i);
+  return { revisadas: revisadas.sort(orden), cargadosCasa: cargadosCasa.sort(orden) };
+}
+
+/**
  * Antiguedad de un pedido (celda de fecha): dias de calendario de Argentina
  * desde ese dia hasta hoy (hoy = 0) y si es antiguo (de antes del inicio del
  * dia de hace dias_grupo dias: corte = medianocheAR(dias_grupo), es decir, mas
@@ -2788,7 +2843,18 @@ function idsConObservaciones(ss, ids) {
  * mas nuevo, cada uno con numero, fecha, lineas y conObservaciones. Si el
  * pedido pedido es antiguo o ya no esta pendiente, pedidos trae solo ese. El
  * grupo lo arma el servidor: sabe cuales siguen pendientes ahora. Sin pedidos
- * en la respuesta (servidor viejo o interruptor apagado), la app carga uno
+ * en la respuesta (servidor viejo o interruptor apagado), la app carga uno.
+ * avisos: true (y config avisos_pedidos = si; tanda 2d, independiente de
+ * grupo): ademas, para marcar los articulos que el cliente ya tiene en otro
+ * pedido, del mas viejo al mas nuevo y cada uno con sus lineas:
+ *  - otrosPendientes: los demas pedidos del cliente sin revision (la regla de
+ *    la bandeja, sin los de mas de dias_grupo dias). Vacia si el pedido que se
+ *    abre es de mas de dias_grupo dias;
+ *  - revisadas: revisiones de ese cliente de los ultimos dias_revisadas dias,
+ *    con los numeros de sus pedidos de origen y si ya se imprimieron;
+ *  - cargadosCasa: pedidos de ese cliente que cargo alguien de la empresa, sin
+ *    pedido del cliente de origen, de los mismos dias, y si ya se imprimieron.
+ * Las lineas de todos van en la misma lectura que las del pedido
  */
 function accionPedidoDetalle(body) {
   const p = verificarToken(body.token);
@@ -2825,8 +2891,25 @@ function accionPedidoDetalle(body) {
     grupo.sort((a, b) => (instanteDe(a.f[1]) - instanteDe(b.f[1])) || (a.i - b.i));
   }
 
+  // Avisos (tanda 2d): con la cabecera ya leida, sin lecturas nuevas
+  let avisos = null;
+  if (body.avisos === true && avisosPedidos()) {
+    const hoyAR = Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyy-MM-dd');
+    const corteGrupo = medianocheAR(diasGrupo(), hoyAR);
+    // Antiguo: como antiguedad(), por instante (una fecha ilegible es antigua)
+    const reciente = f => instanteDe(f[1]) >= corteGrupo;
+    const otros = !reciente(cabecera) ? [] : filasPendientes(cab, p, () => vendedorCliente, cliente)
+      .filter(x => x.id !== id && reciente(x.f))
+      .sort((a, b) => (instanteDe(a.f[1]) - instanteDe(b.f[1])) || (a.i - b.i));
+    const conf = confirmadosRecientes(cab, p, cliente, medianocheAR(diasRevisadas(), hoyAR), id);
+    avisos = { otros, revisadas: conf.revisadas, cargadosCasa: conf.cargadosCasa };
+  }
+
   const ids = grupo ? grupo.map(x => x.id) : [id];
-  const porId = filasDeIds(ss.getSheetByName('pedidos_lineas'), ids, 5);
+  // Una sola lectura de lineas para el pedido, el grupo y los avisos
+  const idsLineas = !avisos ? ids : ids.concat(avisos.otros.map(x => x.id),
+    avisos.revisadas.map(x => x.id), avisos.cargadosCasa.map(x => x.id));
+  const porId = filasDeIds(ss.getSheetByName('pedidos_lineas'), idsLineas, 5);
   const lineasDe = k => (porId[k] || []).map(x => ({
     orden: Number(x[1][1]),
     sku: String(x[1][2]).trim(),
@@ -2847,6 +2930,32 @@ function accionPedidoDetalle(body) {
       lineas: lineasDe(x.id),
       conObservaciones: obsDe(x.id)
     }));
+  }
+  if (avisos) {
+    const enc = cab[0].map(x => String(x).trim());
+    const cImp = enc.indexOf('impreso'), cFImp = enc.indexOf('fecha_impresion');
+    const fechaDe = f => (f[1] instanceof Date ? f[1].toISOString() : String(f[1]));
+    const numeroDe = (f, i) => etiquetaGuardada(f[COL_NUMERO - 1], i);
+    // Sin la columna impreso: null (no se sabe), y el detalle sale igual
+    const impresion = f => (cImp < 0 ? { impreso: null, fechaImpresion: '' } : {
+      impreso: String(f[cImp] || '').trim().toUpperCase() === 'SI',
+      fechaImpresion: cFImp >= 0 && f[cFImp] instanceof Date ? f[cFImp].toISOString() : '' });
+    // Numero de cada pedido de origen de las revisiones (un id que no esta: vacio)
+    const numOrigen = Object.create(null);
+    avisos.revisadas.forEach(x => origenesDe(x.f[15]).forEach(o => { numOrigen[o] = ''; }));
+    if (avisos.revisadas.length) {
+      for (let i = 1; i < cab.length; i++) {
+        const k = String(cab[i][0]).trim();
+        if (k in numOrigen && !numOrigen[k]) numOrigen[k] = numeroDe(cab[i], i);
+      }
+    }
+    resp.otrosPendientes = avisos.otros.map(x => ({
+      id: x.id, numero: numeroDe(x.f, x.i), fecha: fechaDe(x.f), lineas: lineasDe(x.id) }));
+    resp.revisadas = avisos.revisadas.map(x => Object.assign({
+      id: x.id, numero: numeroDe(x.f, x.i), fecha: fechaDe(x.f),
+      origenes: origenesDe(x.f[15]).map(o => numOrigen[o] || '') }, impresion(x.f), { lineas: lineasDe(x.id) }));
+    resp.cargadosCasa = avisos.cargadosCasa.map(x => Object.assign({
+      id: x.id, numero: numeroDe(x.f, x.i), fecha: fechaDe(x.f) }, impresion(x.f), { lineas: lineasDe(x.id) }));
   }
   return responder(resp);
 }
