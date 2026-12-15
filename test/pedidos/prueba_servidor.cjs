@@ -5,6 +5,8 @@
 // acotada de lineas, la antiguedad en la bandeja y conObservaciones)
 // (Tanda 2b: la seccion "T2b" prueba diferencias_cliente, los origenes en
 // pedidos_para_imprimir y comprobarEncabezados)
+// (Tanda 2d: la seccion "T2d" prueba los avisos de pedido_detalle: otros
+// pendientes, revisiones recientes y pedidos cargados por el personal)
 // pedidos_para_imprimir y pedidos_pendientes, con las hojas simuladas en
 // memoria y fallas de Google inyectadas (transitorias, ambiguas y "fantasma":
 // Google acepta la escritura sin error pero no la guarda). No conecta a nada.
@@ -1152,7 +1154,7 @@ if (!SOLO_CASO_REAL) {
   ver('P6 semaforo: la promocion queda fuera del descuento sobre el total (655 en verde)', fc[C('verde')] === 655 &&
     fc[C('total_neto')] === 655, `${fc[C('verde')]} ${fc[C('total_neto')]}`);
   const regPP = hojas.registro_guardados.slice(1).find(f => f[1] === pp.id);
-  ver('P7 version del servidor: v53-diferencias-cliente', regPP?.[8] === 'v53-diferencias-cliente', regPP?.[8]);
+  ver('P7 version del servidor: v54-avisos-pedidos', regPP?.[8] === 'v54-avisos-pedidos', regPP?.[8]);
 
   const bp = ctx.accionPedidosParaImprimir({ token: 'ofi', modo: 'pendientes' });
   const lp = (bp.pedidos.find(x => x.id === pp.id) || {}).lineas || [];
@@ -1774,7 +1776,7 @@ if (!SOLO_CASO_REAL) {
     cb[CB('nombre_nueva')] === 'Cliente 200' && cb[CB('lista_anterior')] === 'D' && cb[CB('lista_nueva')] === 'E' &&
     cb[CB('quien')] === 'V1' && cb[CB('rol')] === 'vendedor_estandar' && cb[CB('estaba_impreso')] === 'NO' &&
     cb[CB('total_anterior')] === 800 && cb[CB('total_nuevo')] === 1010 && cb[CB('lineas_cambiadas')] === 2 &&
-    cb[CB('version')] === 'v53-diferencias-cliente' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
+    cb[CB('version')] === 'v54-avisos-pedidos' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
   let det = [];
   try { det = JSON.parse(cb[CB('detalle_lineas')]); } catch (e) {}
   ver('C4 cambios_cuenta: detalle de las lineas que cambiaron (antes -> despues)', det.length === 2 &&
@@ -2433,7 +2435,7 @@ if (!SOLO_CASO_REAL) {
   ver('CC4 y no duplica nada', cabDe(pd.id).length === 1 && lin(pd.id).length === 2);
 
   // CC5. Version
-  ver('CC5 version del servidor: v53-diferencias-cliente', get({ accion: 'version' }).version === 'v53-diferencias-cliente');
+  ver('CC5 version del servidor: v54-avisos-pedidos', get({ accion: 'version' }).version === 'v54-avisos-pedidos');
   } catch (e) {
     ver('carrito por cliente: la seccion se corto con un error de JavaScript: ' + String((e && e.message) || e).slice(0, 160), false);
   } finally {
@@ -3356,6 +3358,241 @@ if (!SOLO_CASO_REAL) {
     ctx.console.log = logT2b;
   }
   console.log(`Casos de la tanda 2b: ${ok + fallas - antesT2b}`);
+}
+
+// ===================== Tanda 2d: avisos de la revision en pedido_detalle =====================
+{
+  const antesT2d = ok + fallas;
+  const configT2d = ctx.getConfig;
+  const base = configT2d();
+  const conCfg = extra => { ctx.getConfig = () => ({ ...base, clientes_carrito: '100,200,999', ...extra }); };
+  tokens.cli200 = { rol: 'cliente_estandar', cod: '200', usr: '200' };
+  tokens.cli999 = { rol: 'cliente_estandar', cod: '999', usr: '999' };
+  try {
+    const det = (id, t = 'vend', extra = {}) => ctx.accionPedidoDetalle({ token: t, id, ...extra });
+    const av = (id, t = 'vend', extra = {}) => det(id, t, { avisos: true, ...extra });
+    const filaCab = id => hojas.pedidos_cabecera.find(r => r[0] === id);
+    const ponerFecha = (id, d) => { filaCab(id)[C('timestamp')] = d; };
+    const haceDias = n => new Date(ctx.medianocheAR(n) + 12 * 3600000);
+    const ref = id => hojas.pedidos_lineas.slice(1).filter(r => String(r[0]).trim() === id)
+      .map(r => ({ orden: Number(r[1]), sku: String(r[2]).trim(), nombre: String(r[3]), cantidad: Number(r[4]) }))
+      .sort((a, b) => a.orden - b.orden);
+    const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const ids = l => (l || []).map(x => x.id);
+    const numDe = id => filaCab(id)[C('numero')];
+    const CLAVES_HOY = ['ok', 'id', 'cliente', 'nombre', 'lineas', 'conObservaciones'];
+    const lineasLeidas = () => lecturas.filter(x => x[0] === 'pedidos_lineas');
+
+    // ---------- el caso de Latina, de punta a punta ----------
+    reiniciar();
+    conCfg({ avisos_pedidos: 'si' });
+    const c1 = pedido(3), c2 = pedido(3);
+    guardar(c1, 'cli'); guardar(c2, 'cli');
+    let r = av(c1.id);
+    ver('T2d Latina: al abrir CLI-1, el otro pendiente con sus lineas', r.ok && igual(ids(r.otrosPendientes), [c2.id]) &&
+      igual(r.otrosPendientes[0].lineas, ref(c2.id)) && r.otrosPendientes[0].numero === numDe(c2.id) && !!r.otrosPendientes[0].fecha,
+      JSON.stringify(r.otrosPendientes));
+    ver('T2d Latina: todavia sin revisadas ni cargados por el personal', igual(r.revisadas, []) && igual(r.cargadosCasa, []));
+    ver('T2d otrosPendientes: los campos', igual(Object.keys(r.otrosPendientes[0] || {}), ['id', 'numero', 'fecha', 'lineas']),
+      JSON.stringify(r.otrosPendientes[0]));
+    // El vendedor revisa CLI-1 con dos articulos (saca uno) y confirma
+    const rv1 = pedido(2, { idOrigen: c1.id, revision: 1 });
+    ver('T2d Latina: la revision se guarda', guardar(rv1).ok);
+    r = av(c2.id);
+    ver('T2d Latina: al abrir CLI-2, CLI-1 ya no es pendiente', r.ok && igual(r.otrosPendientes, []), JSON.stringify(r.otrosPendientes));
+    ver('T2d Latina: la revision de CLI-1 viene en revisadas, con su numero APP y su origen',
+      igual(ids(r.revisadas), [rv1.id]) && /^APP-\d+$/.test(r.revisadas[0].numero) && igual(r.revisadas[0].origenes, [numDe(c1.id)]),
+      JSON.stringify(r.revisadas));
+    ver('T2d Latina: las lineas son las de la revision (lo que se prepara), no las del CLI',
+      igual(r.revisadas[0].lineas, ref(rv1.id)) && r.revisadas[0].lineas.length === 2, JSON.stringify(r.revisadas[0].lineas));
+    ver('T2d Latina: sin imprimir todavia', r.revisadas[0].impreso === false && r.revisadas[0].fechaImpresion === '');
+    ver('T2d revisadas: los campos', igual(Object.keys(r.revisadas[0]), ['id', 'numero', 'fecha', 'origenes', 'impreso', 'fechaImpresion', 'lineas']),
+      JSON.stringify(Object.keys(r.revisadas[0])));
+    // Impresa
+    // Una fecha del mismo contexto que el servidor (como las de la planilla en Apps Script)
+    const fImp = vm.runInContext('new Date()', ctx);
+    filaCab(rv1.id)[C('impreso')] = 'SI';
+    filaCab(rv1.id)[C('fecha_impresion')] = fImp;
+    r = av(c2.id);
+    ver('T2d impresa: impreso true con la fecha de impresion', r.revisadas[0].impreso === true && r.revisadas[0].fechaImpresion === fImp.toISOString(),
+      JSON.stringify(r.revisadas[0]));
+    // La revision del mismo pedido que se abre (un CLI ya revisado): tambien viene
+    r = av(c1.id);
+    ver('T2d el detalle de un CLI ya revisado trae su propia revision', igual(ids(r.revisadas), [rv1.id]), JSON.stringify(ids(r.revisadas)));
+
+    // ---------- interruptores ----------
+    for (const [cfg, conAvisos, conGrupo] of [[{ avisos_pedidos: 'si' }, true, false], [{ unificar_pedidos: 'si' }, false, true],
+      [{ avisos_pedidos: 'si', unificar_pedidos: 'si' }, true, true], [{}, false, false]]) {
+      conCfg(cfg);
+      const q = det(c2.id, 'vend', { avisos: true, grupo: true });
+      ver('T2d interruptores ' + JSON.stringify(cfg) + ': avisos ' + conAvisos + ', grupo ' + conGrupo,
+        q.ok && ('revisadas' in q) === conAvisos && ('otrosPendientes' in q) === conAvisos && ('cargadosCasa' in q) === conAvisos &&
+        ('pedidos' in q) === conGrupo, JSON.stringify(Object.keys(q)));
+    }
+    for (const apagado of ['no', '', 'avisos']) {
+      conCfg({ avisos_pedidos: apagado });
+      ver('T2d interruptor ' + JSON.stringify(apagado) + ': apagado', !('revisadas' in av(c2.id)));
+    }
+    conCfg({ avisos_pedidos: 'SI' });
+    ver('T2d interruptor "SI" en mayusculas: encendido', 'revisadas' in av(c2.id));
+    conCfg({ avisos_pedidos: 'si' });
+    ver('T2d sin avisos en la llamada (app vieja): las mismas claves que hoy', igual(Object.keys(det(c2.id)), CLAVES_HOY),
+      JSON.stringify(Object.keys(det(c2.id))));
+    ver('T2d avisos distinto de true: como hoy', igual(Object.keys(det(c2.id, 'vend', { avisos: 'si' })), CLAVES_HOY));
+    ver('T2d con avisos, lo de siempre sigue igual', (() => { const a = av(c2.id), b = det(c2.id);
+      return CLAVES_HOY.every(k => igual(a[k], b[k])); })());
+
+    // ---------- escenario completo del cliente 100 ----------
+    reiniciar();
+    conCfg({ avisos_pedidos: 'si' });
+    const p1 = pedido(2), p2 = pedido(3), p3 = pedido(1), pViejo = pedido(1), pAnul = pedido(1), pRevAnul = pedido(1);
+    [p1, p2, p3, pViejo, pAnul, pRevAnul].forEach(x => guardar(x, 'cli'));
+    ponerFecha(pViejo.id, haceDias(8));
+    filaCab(pAnul.id)[C('estado')] = 'anulado';
+    const revA = pedido(1, { idOrigen: pRevAnul.id, revision: 1 }); guardar(revA);
+    filaCab(revA.id)[C('estado')] = 'anulado';                // su CLI vuelve a pendiente
+    const casa = pedido(2); guardar(casa);                     // lo cargo el vendedor, sin CLI
+    const casaAdm = pedido(1); guardar(casaAdm, 'admin');
+    const otroCli = pedido(1, { cliente: '200' }); guardar(otroCli, 'cli200');
+    const revOtro = pedido(1, { cliente: '200', idOrigen: otroCli.id, revision: 1 }); guardar(revOtro);
+    const casaOtro = pedido(1, { cliente: '200' }); guardar(casaOtro);
+    r = av(p1.id);
+    ver('T2d otrosPendientes: los demas pendientes del cliente, del mas viejo al mas nuevo, sin el que se abre',
+      igual(ids(r.otrosPendientes), [p2.id, p3.id, pRevAnul.id]), JSON.stringify(ids(r.otrosPendientes)));
+    ver('T2d otrosPendientes: sin el de hace 8 dias, el anulado ni otro cliente',
+      ![pViejo.id, pAnul.id, otroCli.id, p1.id].some(k => ids(r.otrosPendientes).includes(k)));
+    ver('T2d cargadosCasa: los que cargo el personal sin CLI (vendedor y admin), sin otro cliente',
+      igual(ids(r.cargadosCasa), [casa.id, casaAdm.id]), JSON.stringify(ids(r.cargadosCasa)));
+    // Orden por fecha, no por fila: el mas viejo primero
+    ponerFecha(p3.id, haceDias(1)); ponerFecha(casaAdm.id, haceDias(1));
+    const ro = av(p1.id);
+    ver('T2d orden: los pendientes del mas viejo al mas nuevo por fecha', igual(ids(ro.otrosPendientes), [p3.id, p2.id, pRevAnul.id]),
+      JSON.stringify(ids(ro.otrosPendientes)));
+    ver('T2d orden: los cargados por el personal del mas viejo al mas nuevo por fecha', igual(ids(ro.cargadosCasa), [casaAdm.id, casa.id]),
+      JSON.stringify(ids(ro.cargadosCasa)));
+    ponerFecha(p3.id, new Date()); ponerFecha(casaAdm.id, new Date());
+    ver('T2d cargadosCasa: los campos, sin origenes', igual(Object.keys(r.cargadosCasa[0]), ['id', 'numero', 'fecha', 'impreso', 'fechaImpresion', 'lineas']),
+      JSON.stringify(Object.keys(r.cargadosCasa[0])));
+    ver('T2d cargadosCasa: numero y lineas', /^APP-\d+$/.test(r.cargadosCasa[0].numero) && igual(r.cargadosCasa[0].lineas, ref(casa.id)));
+    ver('T2d revisadas: sin la anulada ni la de otro cliente', igual(r.revisadas, []), JSON.stringify(ids(r.revisadas)));
+    ver('T2d ningun pedido del cliente (CLI) en las listas de confirmados',
+      ![p1.id, p2.id, p3.id, pViejo.id, pRevAnul.id].some(k => ids(r.revisadas).concat(ids(r.cargadosCasa)).includes(k)));
+    ver('T2d cada pendiente con sus lineas, iguales a leer la hoja entera',
+      r.otrosPendientes.every(x => igual(x.lineas, ref(x.id)) && /^CLI-\d+$/.test(x.numero)));
+    // Un antiguo que se abre: sin otros pendientes, pero si con los confirmados
+    r = av(pViejo.id);
+    ver('T2d el que se abre es de mas de dias_grupo dias: sin otrosPendientes, con los confirmados',
+      igual(r.otrosPendientes, []) && igual(ids(r.cargadosCasa), [casa.id, casaAdm.id]), JSON.stringify([ids(r.otrosPendientes), ids(r.cargadosCasa)]));
+    // conObservaciones no se mezcla con los avisos
+    hojas.pedidos_observaciones.push([casa.id, new Date(), '100', 'APP-1', 1, '113', '113', 'MERCADERIA EN MAL ESTADO', 'mercaderia', 'informativa']);
+    ver('T2d conObservaciones: solo del pedido que se abre, no de los avisos', av(p1.id).conObservaciones === false);
+    // Cuenta del otro vendedor: no_autorizado igual
+    ver('T2d otro vendedor: no_autorizado, tambien con avisos', av(p1.id, 'vend2').error === 'no_autorizado');
+    ver('T2d un cliente: no_autorizado', av(p1.id, 'cli').error === 'no_autorizado');
+
+    // ---------- ventana de los confirmados ----------
+    ponerFecha(casa.id, new Date(ctx.medianocheAR(3)));
+    ver('T2d ventana: a las 0:00 de hace 3 dias (Argentina) entra', ids(av(p1.id).cargadosCasa).includes(casa.id));
+    ponerFecha(casa.id, new Date(ctx.medianocheAR(3) - 1));
+    ver('T2d ventana: un milisegundo antes no entra', !ids(av(p1.id).cargadosCasa).includes(casa.id));
+    ponerFecha(casa.id, 'fecha escrita a mano');
+    ver('T2d ventana: una fecha ilegible no entra, y el detalle sale igual', (() => { const q = av(p1.id);
+      return q.ok && !ids(q.cargadosCasa).includes(casa.id); })());
+    ponerFecha(casa.id, haceDias(2));
+    conCfg({ avisos_pedidos: 'si', dias_revisadas: '1' });
+    ver('T2d dias_revisadas 1: uno de hace 2 dias no entra', !ids(av(p1.id).cargadosCasa).includes(casa.id));
+    conCfg({ avisos_pedidos: 'si', dias_revisadas: '30' });
+    ponerFecha(casa.id, haceDias(20));
+    ver('T2d dias_revisadas 30: uno de hace 20 dias entra', ids(av(p1.id).cargadosCasa).includes(casa.id));
+    for (const malo of ['', 'x', '0', '-1', '2.5', '31', '365']) {
+      conCfg({ avisos_pedidos: 'si', dias_revisadas: malo });
+      ver('T2d dias_revisadas invalido (' + JSON.stringify(malo) + '): 3', ctx.diasRevisadas() === 3, String(ctx.diasRevisadas()));
+    }
+    conCfg({ avisos_pedidos: 'si' });
+    ponerFecha(casa.id, new Date());
+    ver('T2d dias_grupo sigue mandando en los pendientes: con 3, el de hace 8 sigue afuera', (() => {
+      conCfg({ avisos_pedidos: 'si', dias_grupo: '3' }); ponerFecha(p3.id, haceDias(5));
+      const q = av(p1.id); conCfg({ avisos_pedidos: 'si' }); ponerFecha(p3.id, new Date());
+      return !ids(q.otrosPendientes).includes(p3.id) && !ids(q.otrosPendientes).includes(pViejo.id); })());
+
+    // ---------- revisiones con lista y orígenes desconocidos ----------
+    reiniciar();
+    conCfg({ avisos_pedidos: 'si' });
+    const l1 = pedido(1), l2 = pedido(2), l3 = pedido(1);
+    [l1, l2, l3].forEach(x => guardar(x, 'cli'));
+    const revL = pedido(2, { idOrigen: l1.id + ',' + l2.id, revision: 1 });
+    ver('T2d revision de dos pedidos del cliente: se guarda', guardar(revL).ok);
+    r = av(l3.id);
+    ver('T2d revision con P = a,b: los dos numeros de origen, en orden', igual(r.revisadas[0]?.origenes, [numDe(l1.id), numDe(l2.id)]),
+      JSON.stringify(r.revisadas));
+    filaCab(revL.id)[C('id_pedido_origen')] = 'no-existe';
+    r = av(l3.id);
+    ver('T2d origen que no esta en la cabecera: numero vacio, sin error', r.ok && igual(r.revisadas[0]?.origenes, ['']), JSON.stringify(r.revisadas));
+    ver('T2d con P a un id que no existe, sus pedidos vuelven a ser pendientes', igual(ids(r.otrosPendientes), [l1.id, l2.id]),
+      JSON.stringify(ids(r.otrosPendientes)));
+    // Sin la columna impreso
+    hojas.pedidos_cabecera[0][C('impreso')] = 'impreso_movida';
+    r = av(l3.id);
+    ver('T2d sin la columna impreso: impreso null, sin error', r.ok && r.revisadas[0].impreso === null && r.revisadas[0].fechaImpresion === '',
+      JSON.stringify(r.revisadas[0]));
+    hojas.pedidos_cabecera[0][C('impreso')] = 'impreso';
+
+    // ---------- cuenta de prueba ----------
+    reiniciar();
+    conCfg({ avisos_pedidos: 'si' });
+    const pr1 = pedido(1, { cliente: '999' }), pr2 = pedido(1, { cliente: '999' });
+    guardar(pr1, 'cli999'); guardar(pr2, 'cli999');
+    const prRev = pedido(1, { cliente: '999', idOrigen: pr2.id, revision: 1 }); guardar(prRev, 'admin');
+    const prCasa = pedido(1, { cliente: '999' }); guardar(prCasa, 'admin');
+    const ra = av(pr1.id, 'admin');
+    ver('T2d prueba: un admin ve la revision y el cargado de la cuenta de prueba',
+      igual(ids(ra.revisadas), [prRev.id]) && igual(ids(ra.cargadosCasa), [prCasa.id]), JSON.stringify([ids(ra.revisadas), ids(ra.cargadosCasa)]));
+    const rvp = av(pr1.id, 'vend');
+    ver('T2d prueba: el vendedor no recibe nada de la cuenta de prueba',
+      rvp.ok && igual(rvp.revisadas, []) && igual(rvp.cargadosCasa, []) && igual(rvp.otrosPendientes, []), JSON.stringify(rvp));
+
+    // ---------- costo: una sola lectura de lineas ----------
+    reiniciar();
+    conCfg({ avisos_pedidos: 'si' });
+    const k1 = pedido(2), k2 = pedido(1);
+    guardar(k1, 'cli'); guardar(k2, 'cli');
+    const kRev = pedido(1, { idOrigen: k2.id, revision: 1 }); guardar(kRev);
+    const kCasa = pedido(2); guardar(kCasa);
+    const kSolo = pedido(1, { cliente: '200' }); guardar(kSolo, 'cli200');
+    lecturas.length = 0;
+    r = av(k1.id);
+    ver('T2d costo: con pendientes, revisadas y cargados, un solo TextFinder y un solo bloque de lineas',
+      lineasLeidas().filter(x => x[1] === 'textFinder').length === 1 && lineasLeidas().filter(x => x[1] === 'getValues').length === 1,
+      JSON.stringify(lineasLeidas()));
+    ver('T2d costo: no lee pedidos_lineas entera', !lineasLeidas().some(x => x[1] === 'getDataRange'));
+    ver('T2d costo: la cabecera una sola vez', lecturas.filter(x => x[0] === 'pedidos_cabecera' && x[1] === 'getDataRange').length === 1 &&
+      lecturas.filter(x => x[0] === 'pedidos_cabecera').length === 2,
+      JSON.stringify(lecturas.filter(x => x[0] === 'pedidos_cabecera')));
+    ver('T2d costo: las lineas de todos completas', igual(r.lineas, ref(k1.id)) && igual(r.revisadas[0].lineas, ref(kRev.id)) &&
+      igual(r.cargadosCasa[0].lineas, ref(kCasa.id)));
+    // Con grupo y avisos a la vez: igual una sola lectura
+    conCfg({ avisos_pedidos: 'si', unificar_pedidos: 'si' });
+    lecturas.length = 0;
+    r = det(k1.id, 'vend', { avisos: true, grupo: true });
+    ver('T2d grupo y avisos juntos: una sola lectura de lineas, y los dos completos',
+      // k2 ya tiene revision: el grupo es solo k1, y su revision viene en revisadas
+      lineasLeidas().filter(x => x[1] === 'textFinder').length === 1 && igual(ids(r.pedidos), [k1.id]) &&
+      igual(ids(r.otrosPendientes), []) && igual(ids(r.revisadas), [kRev.id]) && igual(ids(r.cargadosCasa), [kCasa.id]) &&
+      r.pedidos[0].lineas.length === 2,
+      JSON.stringify(lineasLeidas()));
+    conCfg({ avisos_pedidos: 'si' });
+    // Sin otros pedidos: las mismas lecturas que sin avisos
+    lecturas.length = 0; det(kSolo.id); const sinAv = JSON.stringify(lecturas);
+    lecturas.length = 0; r = av(kSolo.id); const conAv = JSON.stringify(lecturas);
+    ver('T2d sin otros pedidos del cliente: las mismas lecturas que hoy', sinAv === conAv, sinAv + ' / ' + conAv);
+    ver('T2d sin otros pedidos: las tres listas vacias', igual(r.otrosPendientes, []) && igual(r.revisadas, []) && igual(r.cargadosCasa, []));
+  } catch (e) {
+    ver('T2d: la seccion se corto con un error de JavaScript: ' + String((e && e.stack) || e).slice(0, 300), false);
+  } finally {
+    ctx.getConfig = configT2d;
+    delete tokens.cli200; delete tokens.cli999;
+  }
+  console.log(`Casos de la tanda 2d: ${ok + fallas - antesT2d}`);
 }
 
 console.log(`\n${ok}/${ok + fallas} pruebas bien`);
