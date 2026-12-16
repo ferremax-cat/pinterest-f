@@ -13,7 +13,10 @@
 // - los errores nuevos del servidor (2e, tanda 0): origen_ya_revisado deja el pedido
 //   bloqueado con su texto y sin borrar nada, y "Volver al carrito" lo saca sin
 //   borrar lineas; cantidad_invalida y diferencias_invalidas se rechazan antes de
-//   escribir y el carrito sigue entero; el N° de id_con_otro_contenido se escapa.
+//   escribir y el carrito sigue entero; el N° de id_con_otro_contenido se escapa;
+// - los otros pedidos del cliente (2f y 2g, tanda 3a): la marca en cada linea, el
+//   detalle agrupado en el menu y en el campo de cantidad, el total entre todos (solo
+//   informativo, se recalcula), y nada se suma, se cambia ni viaja en el pedido.
 // Uso, desde la raiz del proyecto: node test/pedidos/prueba_carrito_cliente.mjs
 import { createRequire } from 'module';
 import { join } from 'path';
@@ -45,10 +48,10 @@ const USUARIOS = [['codigo', 'clave', 'nombre', 'rol', 'activo'],
   ['V1', 'V1', 'Vendedor Uno', 'vendedor_estandar', 'SI']];
 const FINANZAS = [['cuenta', 'nombre', 'vendedor', 'saldo', 'compro_mes', 'pg_prom_3m', 'pago_mes', 'cupo_mes', 'ult_operacion', 'revendedor'],
   ['100', 'Ferreteria Cien', 'V1', 0, 0, 0, 0, 1000000, '', 'NO'], ['200', 'Ferreteria Doscientos', 'V1', 0, 0, 0, 0, 1000000, '', 'NO']];
-const prepararServidor = ({ lista = '100', usuarios = USUARIOS } = {}) => srv.reiniciar({
+const prepararServidor = ({ lista = '100', usuarios = USUARIOS, extra = [] } = {}) => srv.reiniciar({
   usuarios: JSON.parse(JSON.stringify(usuarios)), finanzas: JSON.parse(JSON.stringify(FINANZAS)),
   config: [['clave', 'valor'], ['cuenta_prueba', '999'], ['cuentas_alta', '157,158,159'], ['descuentos_total', '5,7'],
-    ...(lista === null ? [] : [['clientes_carrito', lista]])]
+    ...(lista === null ? [] : [['clientes_carrito', lista]]), ...extra]
 });
 
 // ---------- catalogo ----------
@@ -77,7 +80,10 @@ async function pagina(quien, cuenta, opc = {}) {
   // cambia el numero de cada pedido de la respuesta (2d: en la bandeja pero sin numero).
   // respuestaGuardar(body): responde guardar_pedido sin pasar por el servidor (2e: un
   // servidor nuevo que rechaza antes de escribir)
-  const ctl = { demoraPendientesMs: 0, fallarPendientes: false, numeroDe: null, respuestaGuardar: null };
+  // cuerpos: cada llamada POST tal como sale. cambiarDetalle(resp): cambia la respuesta de
+  // pedido_detalle (2f: un servidor sin las listas, o un numero con HTML)
+  const ctl = { demoraPendientesMs: 0, fallarPendientes: false, numeroDe: null, respuestaGuardar: null,
+    cuerpos: [], cambiarDetalle: null };
   if (quien === 'cliente') {
     localStorage.setItem('clientData', JSON.stringify({ account: cuenta, priceList: 'D' }));
     w.menuFuncionalidades = { usuarioActual: { clave: cuenta, rol: 'cliente_estandar' } };
@@ -101,6 +107,7 @@ async function pagina(quien, cuenta, opc = {}) {
       if ((init.method || 'GET') === 'POST') {
         const body = JSON.parse(init.body);
         llamadas.push(body.accion);
+        ctl.cuerpos.push(body);
         if (body.accion === 'login' && opc.loginFalla) throw new Error('sin conexion (simulada)');
         if (body.accion === 'login' && opc.demoraLoginMs) await dormir(opc.demoraLoginMs);
         if (body.accion === 'pedidos_pendientes' && ctl.demoraPendientesMs) await dormir(ctl.demoraPendientesMs);
@@ -113,6 +120,7 @@ async function pagina(quien, cuenta, opc = {}) {
         }
         const resp = srv.post(body);
         if (body.accion === 'pedidos_pendientes' && ctl.numeroDe) (resp.pedidos || []).forEach(ctl.numeroDe);
+        if (body.accion === 'pedido_detalle' && ctl.cambiarDetalle && resp.ok) ctl.cambiarDetalle(resp);
         return { ok: true, text: async () => JSON.stringify(resp), json: async () => resp };
       }
       const p = Object.fromEntries(new URL(u).searchParams);
@@ -648,6 +656,248 @@ prepararServidor({ lista: '100' });
   ver('2e ... y despues Vaciar funciona como siempre: sin lineas, sin origen y sin pendiente',
     await esperar(() => lineas() === '[]' && C.getOrigen('100') === '' && !C.getPendiente('100')), lineas());
   p.ctl.respuestaGuardar = null;
+}
+await terminar(p);
+
+// 2f. Otros pedidos del cliente en el carrito (tanda 3a; servidor 2d con avisos_pedidos=si).
+// La marca en cada linea, el detalle agrupado (sin revisar, ya confirmados, ya impresos) en
+// el menu y en el campo de cantidad, y al final el total entre todos, solo informativo.
+// La app avisa y no decide: no suma, no cambia cantidades y no manda nada nuevo
+prepararServidor({ lista: '100', extra: [['avisos_pedidos', 'si']] });
+{
+  const pedF = (id, lineas, extra = {}) => ({ id, cliente: '100', lista: 'D', canal: 'app',
+    totalBruto: 100 * lineas.length, totalNeto: 100 * lineas.length,
+    lineas: lineas.map(([sku, cantidad]) => ({ sku, nombre: 'x', cantidad, listaAplicada: 'D',
+      mecanismo: 'lista_cliente', precioBase: 100, precio: 100, subtotal: 100 * cantidad })), ...extra });
+  const t100 = srv.post({ accion: 'login', clave: '100' }).token;
+  const tV1 = srv.post({ accion: 'login', clave: 'V1' }).token;
+  const g = [
+    srv.post({ accion: 'guardar_pedido', token: t100, pedido: pedF('f-0', [['P003', 1]]) }),                     // CLI-1
+    srv.post({ accion: 'guardar_pedido', token: t100, pedido: pedF('f-1', [['P001', 2]]) }),                     // CLI-2 (el que se abre)
+    srv.post({ accion: 'guardar_pedido', token: t100, pedido: pedF('f-2', [['P001', 3], ['P002', 1]]) }),        // CLI-3 (sin revisar)
+    srv.post({ accion: 'guardar_pedido', token: t100, pedido: pedF('f-3', [['P002', 1]]) }),                     // CLI-4
+    srv.post({ accion: 'guardar_pedido', token: tV1, pedido: pedF('rev-f0', [['P003', 4]], { idOrigen: 'f-0', revision: 1 }) }),   // APP-1, se imprime
+    srv.post({ accion: 'guardar_pedido', token: tV1, pedido: pedF('casa-1', [['P002', 5]]) }),                   // APP-2, de la casa
+    srv.post({ accion: 'guardar_pedido', token: tV1, pedido: pedF('casa-2', [['P003', 2]]) }),                   // APP-3, de la casa, se imprime
+    srv.post({ accion: 'guardar_pedido', token: tV1, pedido: pedF('rev-f3', [['P002', 1]], { idOrigen: 'f-3', revision: 1 }) })    // APP-4
+  ];
+  ver('2f (premisa) los ocho pedidos: CLI-1 a CLI-4 y APP-1 a APP-4',
+    JSON.stringify(g.map(x => x.numero)) === JSON.stringify(['CLI-1', 'CLI-2', 'CLI-3', 'CLI-4', 'APP-1', 'APP-2', 'APP-3', 'APP-4']), JSON.stringify(g));
+  // Impresos: la revision APP-1 y el pedido de la casa APP-3 (la oficina marca la columna)
+  for (const id of ['rev-f0', 'casa-2']) {
+    const f = srv.estado.hojas.pedidos_cabecera.find(x => x[0] === id);
+    f[ENC.indexOf('impreso')] = 'SI';
+  }
+
+  p = await pagina('vendedor', null, { tokenYa: true });
+  await dormir(3300);
+  await tick(10);
+  // jsdom no tiene scrollIntoView (el menu y el campo de cantidad lo usan)
+  for (const k of ['Element', 'HTMLElement']) if (!p.w[k].prototype.scrollIntoView) p.w[k].prototype.scrollIntoView = function () {};
+  const C = p.w.Carrito;
+  const carritoAbierto = () => p.Q('#carrito-panel')?.style.display === 'flex';
+  const bandeja = async () => { p.Q('#panel-revision')?.remove(); p.Q('#btn-revision').click();
+    return esperar(() => p.Q('#panel-revision')?.dataset.estado === 'listo'); };
+  const abrirCli = async id => { await bandeja(); p.Q(`#panel-revision .rv-abrir[data-id="${id}"]`)?.click();
+    return esperar(() => C.getOrigen('100') === id && carritoAbierto()); };
+  const vaciarUI = async () => {
+    if (!carritoAbierto()) p.w.CarritoPanel.abrir();
+    await esperar(() => !!p.Q('#carrito-panel .cp-vaciar'));
+    p.Q('#carrito-panel .cp-vaciar')?.click();
+    await esperar(() => !!p.Q('#carrito-panel .cp-confirma-vaciar'));
+    p.Q('#carrito-panel .cp-confirma-vaciar')?.click();
+    return esperar(() => C.getOrigen('100') === '' && C.leer('100').length === 0);
+  };
+  const redibujar = async () => { p.w.CarritoPanel.abrir(); await tick(4); };
+  const marcas = sku => p.QQ(`#carrito-panel .cp-fila[data-sku="${sku}"] .cp-meta .cp-otros`).map(x => x.textContent);
+  const abrirMenuDe = async sku => {
+    p.QQ('.cp-panel-menu').forEach(x => x.remove());
+    p.Q(`#carrito-panel .cp-menu[data-sku="${sku}"]`)?.click();
+    await tick(2);
+    return p.Q('.cp-panel-menu .otros-pedidos');
+  };
+  const grupos = el => [...(el?.querySelectorAll('.op-grupo') || [])].map(gr => ({
+    grupo: gr.dataset.grupo, titulo: gr.querySelector('.op-grupo-tit')?.textContent,
+    items: [...gr.querySelectorAll('.op-item')].map(x => x.textContent), nota: gr.querySelector('.op-nota')?.textContent || '' }));
+  const claveOtros = () => Object.keys(localStorage).filter(k => k.endsWith('::otrosPedidos'));
+  const lineas = () => JSON.stringify(C.leer('100').map(l => [l.sku, l.cantidad]).sort());
+  // La fecha de hoy como la muestra la app ("mié 16/12"), con Intl y en hora de Argentina
+  const partes = Object.fromEntries(new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires',
+    weekday: 'short', day: '2-digit', month: '2-digit' }).formatToParts(new Date()).map(x => [x.type, x.value]));
+  const HOY = `${partes.weekday.replace('.', '').toLowerCase()} ${partes.day}/${partes.month}`;
+  // Los textos, escritos aca y no tomados de la app
+  const OFICINA = 'No se cambian desde acá: si hay que corregir algo, avisale a la oficina.';
+  const NOTA_IMPRESOS = 'Pueden estar preparados o facturados. ' + OFICINA;
+  const TOTAL = (c, o) => `Total entre todos: ${c + o} u. (este carrito ${c} + otros pedidos ${o}). Es solo informativo.`;
+
+  ver('2f abre el CLI-2', await abrirCli('f-1'), JSON.stringify([C.getOrigen('100'), lineas()]));
+  const cuerpo = p.ctl.cuerpos.filter(b => b.accion === 'pedido_detalle').pop();
+  ver('2f pedido_detalle lleva avisos: true', cuerpo?.avisos === true && cuerpo?.id === 'f-1', JSON.stringify(cuerpo));
+  ver('2f el carrito tiene solo lo del CLI-2, con su cantidad: nada se suma', lineas() === '[["P001",2]]', lineas());
+  ver('2f queda la clave de los otros pedidos de esa revision', claveOtros().length === 1, JSON.stringify(claveOtros()));
+
+  // El vendedor agrega P002 y P003 (que el cliente tiene en otros pedidos)
+  C.agregar('P002', 1, '100');
+  C.agregar('P003', 1, '100');
+  await redibujar();
+  ver('2f P001: tambien en CLI-3 (sin revisar)', JSON.stringify(marcas('P001')) === JSON.stringify(['también en CLI-3 (sin revisar)']),
+    JSON.stringify(marcas('P001')));
+  ver('2f P002: sin revisar, despues la revision y el pedido de la casa',
+    JSON.stringify(marcas('P002')) === JSON.stringify(['también en CLI-3 (sin revisar)', 'ya va en APP-4', 'ya está en APP-2 (no lo pidió el cliente)']),
+    JSON.stringify(marcas('P002')));
+  ver('2f P003: la revision impresa y el pedido de la casa impreso, que conserva su texto',
+    JSON.stringify(marcas('P003')) === JSON.stringify(['ya impreso en APP-1', 'ya está en APP-3 (no lo pidió el cliente)']),
+    JSON.stringify(marcas('P003')));
+  const colores = p.QQ('#carrito-panel .cp-otros').map(x => x.style.color);
+  ver('2f las cuatro situaciones en el mismo color', colores.length === 6 && new Set(colores).size === 1, JSON.stringify(colores));
+  ver('2f las cantidades del carrito siguen igual', lineas() === '[["P001",2],["P002",1],["P003",1]]', lineas());
+
+  // El detalle en el menu de tres puntos
+  let det = await abrirMenuDe('P002');
+  ver('2f menu de P002: dos grupos, primero sin revisar y despues los confirmados',
+    JSON.stringify(grupos(det)) === JSON.stringify([
+      { grupo: '0', titulo: 'Sin revisar', items: [`CLI-3 · ${HOY} · 1 u.`], nota: '' },
+      { grupo: '1', titulo: 'Ya confirmados', items: [`APP-4 · ${HOY} · 1 u. (de CLI-4)`, `APP-2 · ${HOY} · 5 u. (no lo pidió el cliente)`], nota: OFICINA }]),
+    JSON.stringify(grupos(det)));
+  ver('2f ... el total entre todos va ultimo, informativo', det?.lastElementChild?.classList.contains('op-total') &&
+    det.lastElementChild.textContent === TOTAL(1, 7), det?.lastElementChild?.textContent);
+  det = await abrirMenuDe('P003');
+  ver('2f menu de P003: los impresos con su nota, el de la casa con su aclaracion',
+    JSON.stringify(grupos(det)) === JSON.stringify([
+      { grupo: '2', titulo: 'Ya impresos', items: [`APP-1 · ${HOY} · 4 u. (de CLI-1)`, `APP-3 · ${HOY} · 2 u. (no lo pidió el cliente)`], nota: NOTA_IMPRESOS }]),
+    JSON.stringify(grupos(det)));
+  ver('2f ... total de P003', det?.lastElementChild?.textContent === TOTAL(1, 6), det?.lastElementChild?.textContent);
+  det = await abrirMenuDe('P001');
+  ver('2f menu de P001: un grupo y el total', grupos(det).length === 1 && det?.lastElementChild?.textContent === TOTAL(2, 3),
+    JSON.stringify([grupos(det), det?.lastElementChild?.textContent]));
+
+  // Con los tres grupos: el orden es sin revisar, confirmados, impresos, y el total al final
+  const crudo = JSON.parse(localStorage.getItem(claveOtros()[0]));
+  const todos = { ...crudo, skus: { ...crudo.skus, P001: [...crudo.skus.P003, ...crudo.skus.P002] } };
+  localStorage.setItem(claveOtros()[0], JSON.stringify(todos));
+  await redibujar();
+  det = await abrirMenuDe('P001');
+  ver('2f con los tres grupos: sin revisar, confirmados, impresos (aunque lleguen en otro orden), y el total ultimo',
+    JSON.stringify(grupos(det).map(x => x.grupo)) === '["0","1","2"]' && det?.lastElementChild?.classList.contains('op-total'),
+    JSON.stringify(grupos(det)));
+  ver('2f ... y las marcas en el mismo orden', JSON.stringify(marcas('P001')) === JSON.stringify(['también en CLI-3 (sin revisar)',
+    'ya va en APP-4', 'ya está en APP-2 (no lo pidió el cliente)', 'ya impreso en APP-1', 'ya está en APP-3 (no lo pidió el cliente)']),
+    JSON.stringify(marcas('P001')));
+  localStorage.setItem(claveOtros()[0], JSON.stringify(crudo));
+  await redibujar();
+
+  // Cambiar la cantidad en el carrito: el total se recalcula, nada mas cambia
+  const inp = p.Q('#carrito-panel .cp-cant[data-sku="P001"]');
+  inp.value = '4';
+  inp.dispatchEvent(new p.w.Event('change'));
+  await tick(4);
+  det = await abrirMenuDe('P001');
+  ver('2f al cambiar la cantidad a 4, el total pasa a 7 (4 + 3)', det?.lastElementChild?.textContent === TOTAL(4, 3),
+    det?.lastElementChild?.textContent);
+  ver('2f ... el carrito tiene el 4 del vendedor y las marcas siguen', lineas() === '[["P001",4],["P002",1],["P003",1]]' &&
+    marcas('P001').length === 1, lineas());
+
+  // El campo de cantidad del catalogo: el mismo detalle, y el total cambia mientras se escribe
+  p.QQ('.cp-panel-menu').forEach(x => x.remove());
+  const tarjeta = p.Q('.tarjeta .precio');
+  C.ponerIcono(tarjeta, 'P001');
+  p.Q('.tarjeta .btn-carrito')?.click();
+  await tick(2);
+  const pop = () => p.Q('.popover-cantidad .aviso-otros .otros-pedidos');
+  ver('2f el campo de cantidad muestra el detalle, con el total de la cantidad actual',
+    !!pop() && pop().lastElementChild?.textContent === TOTAL(4, 3) && grupos(pop()).length === 1, p.Q('.popover-cantidad')?.innerHTML.slice(0, 300));
+  const campo = p.Q('.popover-cantidad .input-cantidad');
+  campo.value = '6';
+  campo.dispatchEvent(new p.w.Event('input'));
+  ver('2f ... al escribir 6, el total pasa a 9 (6 + 3) sin tocar el carrito', pop()?.lastElementChild?.textContent === TOTAL(6, 3) &&
+    C.cantidadDe('P001', '100') === 4, pop()?.lastElementChild?.textContent);
+  campo.dispatchEvent(new p.w.KeyboardEvent('keydown', { key: 'Escape' }));
+  C.ponerIcono(tarjeta, 'P003');
+  p.Q('.tarjeta .btn-carrito')?.click();
+  await tick(2);
+  ver('2f el campo de cantidad de P003 muestra los impresos', grupos(pop())[0]?.nota === NOTA_IMPRESOS, JSON.stringify(grupos(pop())));
+  p.Q('.popover-cantidad .input-cantidad')?.dispatchEvent(new p.w.KeyboardEvent('keydown', { key: 'Escape' }));
+  ver('2f (premisa) el campo de cantidad se cerro', !p.Q('.popover-cantidad'));
+
+  // Un cliente no ve nada, aunque hubiera datos guardados
+  sessionStorage.setItem('authRol', 'cliente_estandar');
+  ver('2f como cliente: ninguna entrada y ningun texto', C.getOtrosPedidos('P001', '100').length === 0 &&
+    C.htmlMarcasOtros('P001', '100') === '' && C.htmlDetalleOtros('P001', 1, '100') === '');
+  sessionStorage.setItem('authRol', 'vendedor_estandar');
+  await redibujar();
+
+  // Un resto de otra revision se ignora
+  localStorage.setItem(claveOtros()[0], JSON.stringify({ ...crudo, origen: 'otro-pedido' }));
+  await redibujar();
+  ver('2f lo guardado de otro pedido del cliente se ignora: sin marcas', p.QQ('#carrito-panel .cp-otros').length === 0 &&
+    C.getOtrosPedidos('P001', '100').length === 0, JSON.stringify(marcas('P001')));
+  localStorage.setItem(claveOtros()[0], JSON.stringify(crudo));
+  await redibujar();
+
+  // Confirmar: el pedido lleva lo de siempre y la clave se borra
+  await esperar(() => !!p.Q('#carrito-panel .cp-confirmar'));
+  await dormir(300);
+  p.Q('#carrito-panel .cp-confirmar')?.click();
+  ver('2f confirma la revision', await esperar(() => !!p.Q('#carrito-panel .cp-exito'), 8000), p.Q('#carrito-panel')?.textContent.slice(0, 200));
+  const guardado = p.ctl.cuerpos.filter(b => b.accion === 'guardar_pedido').pop()?.pedido || {};
+  ver('2f el pedido no lleva nada de los otros pedidos y va con las cantidades del carrito',
+    !/otros|aviso|revisadas|cargados/i.test(Object.keys(guardado).join(',')) && guardado.idOrigen === 'f-1' &&
+    JSON.stringify((guardado.lineas || []).map(l => [l.sku, l.cantidad]).sort()) === '[["P001",4],["P002",1],["P003",1]]',
+    JSON.stringify(Object.keys(guardado)));
+  ver('2f al confirmar se borra la clave', claveOtros().length === 0, JSON.stringify(claveOtros()));
+
+  // Vaciar borra la clave
+  p.Q('#carrito-panel .cp-cerrar')?.click();
+  ver('2f (premisa) se abre el CLI-3 con sus marcas', await abrirCli('f-2') && claveOtros().length === 1);
+  await redibujar();
+  ver('2f ... el CLI-2 ya revisado aparece como confirmado', marcas('P001').includes('ya va en APP-5'), JSON.stringify(marcas('P001')));
+  ver('2f Vaciar borra la clave', await vaciarUI() && claveOtros().length === 0, JSON.stringify(claveOtros()));
+
+  // Sin las listas (servidor anterior a la 2d): nada guardado y ninguna marca
+  p.ctl.cambiarDetalle = r => { delete r.otrosPendientes; delete r.revisadas; delete r.cargadosCasa; };
+  p.Q('#carrito-panel .cp-cerrar')?.click();
+  ver('2f servidor sin las listas: abre el CLI-3', await abrirCli('f-2'));
+  await redibujar();
+  ver('2f ... sin clave y sin marcas, y el carrito como siempre', claveOtros().length === 0 &&
+    p.QQ('#carrito-panel .cp-otros').length === 0 && lineas() === '[["P001",3],["P002",1]]', lineas());
+  ver('2f ... el menu sin detalle', !(await abrirMenuDe('P001')));
+  await vaciarUI();
+
+  // Un numero con caracteres de HTML: se ve como texto
+  p.ctl.cambiarDetalle = r => { (r.revisadas || []).forEach(x => { x.numero = '<img src="x" class="iny3a">'; x.origenes = ['<b class="iny3b">o</b>']; }); };
+  p.Q('#carrito-panel .cp-cerrar')?.click();
+  await abrirCli('f-2');
+  await redibujar();
+  det = await abrirMenuDe('P002');
+  ver('2f el numero y los origenes se escapan: se leen tal cual y no se crea ningun elemento',
+    marcas('P002').includes('ya va en <img src="x" class="iny3a">') && !p.Q('img.iny3a') && !p.Q('b.iny3b') &&
+    (det?.textContent || '').includes('(de <b class="iny3b">o</b>)'), JSON.stringify(marcas('P002')));
+  p.ctl.cambiarDetalle = null;
+  await vaciarUI();
+}
+await terminar(p);
+
+// 2g. Con el interruptor apagado (sin avisos_pedidos): la app pide igual y no marca nada
+prepararServidor({ lista: '100' });
+{
+  const t100 = srv.post({ accion: 'login', clave: '100' }).token;
+  const ped = (id, sku, n) => ({ id, cliente: '100', lista: 'D', canal: 'app', totalBruto: 100, totalNeto: 100,
+    lineas: [{ sku, nombre: 'x', cantidad: n, listaAplicada: 'D', mecanismo: 'lista_cliente', precioBase: 100, precio: 100, subtotal: 100 * n }] });
+  srv.post({ accion: 'guardar_pedido', token: t100, pedido: ped('g-1', 'P001', 2) });
+  srv.post({ accion: 'guardar_pedido', token: t100, pedido: ped('g-2', 'P001', 3) });
+  p = await pagina('vendedor', null, { tokenYa: true });
+  await dormir(3300);
+  await tick(10);
+  const C = p.w.Carrito;
+  p.Q('#btn-revision').click();
+  await esperar(() => p.Q('#panel-revision')?.dataset.estado === 'listo');
+  p.Q('#panel-revision .rv-abrir[data-id="g-1"]')?.click();
+  ver('2g interruptor apagado: abre el CLI', await esperar(() => C.getOrigen('100') === 'g-1' && C.cantidadDe('P001', '100') === 2));
+  await tick(6);
+  ver('2g ... la llamada lleva avisos y el servidor no manda las listas',
+    p.ctl.cuerpos.some(b => b.accion === 'pedido_detalle' && b.avisos === true));
+  ver('2g ... sin clave y sin marcas', !Object.keys(localStorage).some(k => k.endsWith('::otrosPedidos')) &&
+    p.QQ('#carrito-panel .cp-otros').length === 0 && C.getOtrosPedidos('P001', '100').length === 0);
 }
 await terminar(p);
 
