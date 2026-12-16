@@ -423,7 +423,7 @@ function vistaVendedor() {
         <div class="cp-barra" style="background:${barra}"></div>
           <div class="cp-desc">
           <p class="cp-nombre" style="color:${col}">${l.nombre || l.sku}</p>
-          <p class="cp-meta">${l.sku}${l.bulto ? ' · bulto ' + l.bulto : ''}${disponible !== null ? ' · acum. ' + fmt(acum) : ''}${l.enPromo ? ' · <span class="cp-promo">' + textoPromo(l) + '</span>' : (l.descEfectivo ? ' · <span class="cp-ajustado">' + (l.listaForzada ? 'lista ' + l.listaForzada + ' · ' : '') + (l.descEfectivo > 0 ? '-' : '+') + Math.abs(l.descEfectivo) + '%</span>' : '')}${l.cantVendedor ? ' · <span class="cp-previa">vos tenías ' + l.cantVendedor + '</span>' : ''}${origenSkus && !origenSkus.includes(l.sku) ? ' · <span class="cp-previa">agregado por vos</span>' : ''}</p>
+          <p class="cp-meta">${l.sku}${l.bulto ? ' · bulto ' + l.bulto : ''}${disponible !== null ? ' · acum. ' + fmt(acum) : ''}${l.enPromo ? ' · <span class="cp-promo">' + textoPromo(l) + '</span>' : (l.descEfectivo ? ' · <span class="cp-ajustado">' + (l.listaForzada ? 'lista ' + l.listaForzada + ' · ' : '') + (l.descEfectivo > 0 ? '-' : '+') + Math.abs(l.descEfectivo) + '%</span>' : '')}${l.cantVendedor ? ' · <span class="cp-previa">vos tenías ' + l.cantVendedor + '</span>' : ''}${origenSkus && !origenSkus.includes(l.sku) ? ' · <span class="cp-previa">agregado por vos</span>' : ''}${window.Carrito.htmlMarcasOtros(l.sku)}</p>
         </div>
         <input type="number" min="1" class="cp-cant" value="${l.cantidad}" data-sku="${l.sku}">
         <span class="cp-sub" style="color:${col}">${l.subtotal !== null ? fmt(l.subtotal) : '--'}</span>
@@ -734,6 +734,10 @@ function abrirMenu(btn) {
   const l = window.Carrito.detalle().find(x => x.sku === sku);
   if (!l) return;
 
+  // Tanda 3a: los otros pedidos del cliente con este articulo, con el total
+  // entre todos (la cantidad de la linea, se recalcula al redibujar)
+  const otros = window.Carrito.htmlDetalleOtros(sku, l.cantidad);
+
   // Articulo con promocion vigente: el vendedor puede otorgar un escalon
   // aunque la cantidad no lo alcance (Carrito.otorgarPromo)
   const promo = window.Promos?.promoDe(sku);
@@ -752,6 +756,7 @@ function abrirMenu(btn) {
     const pan = document.createElement('div');
     pan.className = 'cp-panel-menu';
     pan.innerHTML = `
+      ${otros}
       ${selPromo}
       <button class="cp-mover" data-sku="${sku}">Mover</button>`;
     fila.insertAdjacentElement('afterend', pan);
@@ -790,6 +795,7 @@ function abrirMenu(btn) {
   const pan = document.createElement('div');
   pan.className = 'cp-panel-menu';
   pan.innerHTML = `
+    ${otros}
     ${selPromo}
     <select class="cp-lista" data-sku="${sku}">${opcListas}</select>
     <input type="number" class="cp-precio-libre" data-sku="${sku}" placeholder="Precio"

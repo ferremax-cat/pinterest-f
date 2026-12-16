@@ -275,6 +275,7 @@ export function vaciar(cliente) {
   localStorage.removeItem(claveCarrito(cliente));
   localStorage.removeItem(claveCarrito(cliente) + '::origen');
   localStorage.removeItem(claveCarrito(cliente) + '::origenSkus');
+  localStorage.removeItem(claveCarrito(cliente) + '::otrosPedidos');
   localStorage.removeItem(claveCarrito(cliente) + '::pendiente');
   localStorage.removeItem(claveCarrito(cliente) + '::ajuste');
   localStorage.removeItem(claveCarrito(cliente) + '::alta');
@@ -535,6 +536,7 @@ function abrirCampoCantidad(btn, sku) {
     <input type="number" min="0" step="1" value="${actual || ''}" placeholder="0" class="input-cantidad">
     <button type="button" class="btn-ok-cantidad">OK</button>
     <div class="aviso-promo"></div>
+    <div class="aviso-otros"></div>
     ${p?.bulto ? `<div class="nota-bulto">Bulto: ${p.bulto}</div>` : ''}
   `;
 
@@ -579,6 +581,18 @@ function abrirCampoCantidad(btn, sku) {
 
   input.addEventListener('input', refrescarAviso);
   refrescarAviso();
+
+  // Tanda 3a: los otros pedidos del cliente con este articulo. El total se
+  // recalcula con lo que se escribe (solo informativo)
+  const avisoOtros = pop.querySelector('.aviso-otros');
+  function refrescarOtros() {
+    const html = htmlDetalleOtros(sku, parseInt(input.value, 10) || 0);
+    avisoOtros.innerHTML = html;
+    avisoOtros.style.display = html ? 'block' : 'none';
+    if (html) avisoOtros.style.width = '100%';
+  }
+  input.addEventListener('input', refrescarOtros);
+  refrescarOtros();
 
   input.focus();
   input.select();
@@ -1207,6 +1221,7 @@ export function setOrigen(id, skus, cliente) {
   } else {
     localStorage.removeItem(k);
     localStorage.removeItem(k + 'Skus');
+    localStorage.removeItem(claveCarrito(cliente) + '::otrosPedidos');
   }
 }
 
@@ -1232,6 +1247,120 @@ export function marcarPrevia(sku, cantidadPrevia, cliente) {
   guardar(lineas, cliente);
 }
 
+// ---------- otros pedidos del cliente (tanda 3a) ----------
+// Al abrir un pedido del cliente, revision.js guarda los articulos que ese
+// cliente ya tiene en otros pedidos (pedido_detalle con avisos, servidor 2d):
+// sin revisar, ya confirmados (revisiones y pedidos que cargo la casa) e
+// impresos. Solo informa: nada de esto cambia una cantidad ni viaja en el pedido.
+// Una entrada por pedido y articulo: { tipo, numero, fecha, cantidad,
+// origenes (revisiones), impreso (pedidos de la casa) }. tipo: pendiente,
+// revisada, impresa (revision ya impresa) o casa
+
+const escOtros = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// El mismo naranja para las cuatro situaciones
+const COLOR_OTROS = '#c2410c';
+
+export function setOtrosPedidos(id, skus, cliente) {
+  const k = claveCarrito(cliente) + '::otrosPedidos';
+  if (id && skus && Object.keys(skus).length) localStorage.setItem(k, JSON.stringify({ origen: id, skus }));
+  else localStorage.removeItem(k);
+}
+
+/**
+ * Las entradas de un articulo. Vacio si no hay, si lo guardado es de otro
+ * pedido del cliente (un resto de otra revision) o para un cliente
+ */
+export function getOtrosPedidos(sku, cliente) {
+  if (getRol() === 'cliente_estandar') return [];
+  const origen = getOrigen(cliente);
+  if (!origen) return [];
+  try {
+    const d = JSON.parse(localStorage.getItem(claveCarrito(cliente) + '::otrosPedidos') || 'null');
+    if (!d || d.origen !== origen || !d.skus) return [];
+    const lista = d.skus[String(sku).trim().toUpperCase()];
+    return Array.isArray(lista) ? lista : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+// Grupo de cada entrada: de lo que el vendedor resuelve solo a lo que necesita
+// a la oficina. 0 sin revisar, 1 ya confirmados, 2 ya impresos
+function grupoOtro(e) {
+  if (e.tipo === 'pendiente') return 0;
+  if (e.tipo === 'impresa' || (e.tipo === 'casa' && e.impreso === true)) return 2;
+  return 1;
+}
+
+function otrosOrdenados(lista) {
+  return lista.map((e, i) => ({ e, i }))
+    .sort((a, b) => (grupoOtro(a.e) - grupoOtro(b.e)) || (a.i - b.i)).map(x => x.e);
+}
+
+function textoMarcaOtro(e) {
+  const n = String(e.numero ?? '').trim() || 'otro pedido';
+  if (e.tipo === 'pendiente') return `también en ${n} (sin revisar)`;
+  if (e.tipo === 'impresa') return `ya impreso en ${n}`;
+  if (e.tipo === 'casa') return `ya está en ${n} (no lo pidió el cliente)`;
+  return `ya va en ${n}`;
+}
+
+// "lun 14/12", en hora de Argentina (UTC-3, sin horario de verano)
+const DIAS_OTROS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+function fechaOtro(iso) {
+  const t = Date.parse(iso);
+  if (isNaN(t)) return '';
+  const d = new Date(t - 3 * 3600 * 1000);
+  const dd = n => String(n).padStart(2, '0');
+  return `${DIAS_OTROS[d.getUTCDay()]} ${dd(d.getUTCDate())}/${dd(d.getUTCMonth() + 1)}`;
+}
+
+/** Las marcas de la linea del carrito: ' · <span>…</span>' por cada pedido */
+export function htmlMarcasOtros(sku, cliente) {
+  return otrosOrdenados(getOtrosPedidos(sku, cliente))
+    .map(e => ` · <span class="cp-otros" style="color:${COLOR_OTROS};font-weight:700">${escOtros(textoMarcaOtro(e))}</span>`)
+    .join('');
+}
+
+/**
+ * El detalle al abrir el articulo, agrupado: sin revisar, ya confirmados, ya
+ * impresos, y al final el total entre todos con la cantidad del carrito que se
+ * le pasa (solo informativo: no cambia nada). Vacio si no hay otros pedidos
+ */
+export function htmlDetalleOtros(sku, cantidadCarrito, cliente) {
+  const lista = otrosOrdenados(getOtrosPedidos(sku, cliente));
+  if (!lista.length) return '';
+  const OFICINA = 'No se cambian desde acá: si hay que corregir algo, avisale a la oficina.';
+  const GRUPOS = [
+    { titulo: 'Sin revisar', nota: '' },
+    { titulo: 'Ya confirmados', nota: OFICINA },
+    { titulo: 'Ya impresos', nota: 'Pueden estar preparados o facturados. ' + OFICINA }
+  ];
+  const item = e => {
+    const partes = [escOtros(String(e.numero ?? '').trim() || 'sin número')];
+    const f = fechaOtro(e.fecha);
+    if (f) partes.push(f);
+    partes.push((Number(e.cantidad) || 0) + ' u.');
+    const origenes = (e.origenes || []).map(o => String(o).trim()).filter(Boolean);
+    const extra = e.tipo === 'casa' ? ' (no lo pidió el cliente)'
+      : origenes.length ? ' (de ' + origenes.map(escOtros).join(', ') + ')' : '';
+    return `<div class="op-item" data-tipo="${escOtros(e.tipo)}">${partes.join(' · ')}${extra}</div>`;
+  };
+  const bloques = GRUPOS.map((g, k) => {
+    const del = lista.filter(e => grupoOtro(e) === k);
+    if (!del.length) return '';
+    return `<div class="op-grupo" data-grupo="${k}" style="margin-top:4px">` +
+      `<div class="op-grupo-tit" style="font-weight:700">${g.titulo}</div>${del.map(item).join('')}` +
+      (g.nota ? `<div class="op-nota" style="font-style:italic">${g.nota}</div>` : '') + '</div>';
+  }).join('');
+  const otros = lista.reduce((a, e) => a + (Number(e.cantidad) || 0), 0);
+  const enCarrito = Number(cantidadCarrito) || 0;
+  return `<div class="otros-pedidos" style="width:100%;flex:1 0 100%;font-size:11px;line-height:1.35;text-align:left;color:${COLOR_OTROS}">` +
+    '<div class="op-titulo" style="font-weight:700">El cliente ya tiene este artículo en otros pedidos</div>' + bloques +
+    `<div class="op-total" style="margin-top:4px">Total entre todos: ${enCarrito + otros} u. ` +
+    `(este carrito ${enCarrito} + otros pedidos ${otros}). Es solo informativo.</div></div>`;
+}
+
 window.Carrito = {
   getClienteDestino, leer, agregar, quitar, vaciar, reordenar,
   cantidadDe, cantidadItems, detalle, detalleVerificado, total, totales, carritosAbiertos, descartarViejos,
@@ -1239,5 +1368,6 @@ window.Carrito = {
   ajustarLinea, precioAjustado, getAjustePedido, setAjustePedido, DESC_CON_EXTRA, DESC_EXTRA,
   otorgarPromo, limpiarOtorgadosInvalidos,
   getOrigen, setOrigen, marcarPrevia, getOrigenSkus, carritoHabilitado, puedePedir,
+  setOtrosPedidos, getOtrosPedidos, htmlMarcasOtros, htmlDetalleOtros,
   getPendiente, setPendiente, borrarPendiente, getAlta, setAlta,
 };
