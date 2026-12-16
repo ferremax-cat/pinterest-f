@@ -246,6 +246,34 @@ async function resueltoPorGuarda(cuenta, id, boton) {
   return false;
 }
 
+/**
+ * Tanda 3a: los articulos que el cliente ya tiene en otros pedidos, por SKU,
+ * con lo que devuelve pedido_detalle con avisos (servidor 2d). Sin las listas
+ * (servidor viejo o avisos_pedidos apagado): null, y el carrito no marca nada.
+ * Una entrada por pedido y articulo, con las unidades de ese pedido: nada se
+ * suma al carrito
+ */
+function otrosPedidosDe(d) {
+  if (!Array.isArray(d.otrosPendientes) && !Array.isArray(d.revisadas) && !Array.isArray(d.cargadosCasa)) return null;
+  const skus = {};
+  const anotar = (ped, base) => {
+    const porSku = {};
+    (ped.lineas || []).forEach(l => {
+      const s = String(l.sku ?? '').trim().toUpperCase();
+      if (s) porSku[s] = (porSku[s] || 0) + (Number(l.cantidad) || 0);
+    });
+    Object.keys(porSku).forEach(s => {
+      (skus[s] = skus[s] || []).push(Object.assign(
+        { numero: String(ped.numero ?? ''), fecha: String(ped.fecha ?? ''), cantidad: porSku[s] }, base));
+    });
+  };
+  (d.otrosPendientes || []).forEach(x => anotar(x, { tipo: 'pendiente' }));
+  (d.revisadas || []).forEach(x => anotar(x, { tipo: x.impreso === true ? 'impresa' : 'revisada',
+    origenes: (x.origenes || []).map(o => String(o ?? '')) }));
+  (d.cargadosCasa || []).forEach(x => anotar(x, { tipo: 'casa', impreso: x.impreso === true }));
+  return skus;
+}
+
 async function revisar(id, boton) {
   // La cuenta sale de la fila de la bandeja: la guarda se decide sin consultar
   const enLista = pendientes.find(p => p.id === id);
@@ -258,7 +286,9 @@ async function revisar(id, boton) {
     const d = await window.Api.llamar({
       accion: 'pedido_detalle',
       token: sessionStorage.getItem('authToken'),
-      id
+      id,
+      // Tanda 3a: los demas pedidos del cliente, para marcar sus articulos
+      avisos: true
     });
     if (!d.ok) throw new Error(d.error);
 
@@ -283,6 +313,7 @@ async function revisar(id, boton) {
     }
 
     window.Carrito.setOrigen(id, d.lineas.map(l => String(l.sku).trim().toUpperCase()));
+    window.Carrito.setOtrosPedidos(id, otrosPedidosDe(d));
     document.getElementById('panel-revision')?.remove();
     window.CarritoPanel.abrir();
 
