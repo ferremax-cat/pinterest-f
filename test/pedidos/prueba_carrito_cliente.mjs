@@ -15,8 +15,11 @@
 //   borrar lineas; cantidad_invalida y diferencias_invalidas se rechazan antes de
 //   escribir y el carrito sigue entero; el N° de id_con_otro_contenido se escapa;
 // - los otros pedidos del cliente (2f y 2g, tanda 3a): la marca en cada linea, el
-//   detalle agrupado en el menu y en el campo de cantidad, el total entre todos (solo
-//   informativo, se recalcula), y nada se suma, se cambia ni viaja en el pedido;
+//   detalle agrupado en el menu con el total entre todos (solo informativo, se
+//   recalcula), una linea corta en el campo de cantidad del catalogo (control
+//   estructural: va despues del campo y del OK, acotada y sin relleno, y los controles
+//   siguen andando; jsdom no calcula el layout), y nada se suma, se cambia ni viaja
+//   en el pedido;
 // - "Vaciar" con una revision abierta (2h): dice "Dejar sin revisar", la confirmacion
 //   nombra los pedidos que vuelven a la bandeja (o queda neutra) y la accion es la de hoy.
 // Uso, desde la raiz del proyecto: node test/pedidos/prueba_carrito_cliente.mjs
@@ -694,8 +697,10 @@ prepararServidor({ lista: '100', extra: [['avisos_pedidos', 'si']] });
   p = await pagina('vendedor', null, { tokenYa: true });
   await dormir(3300);
   await tick(10);
-  // jsdom no tiene scrollIntoView (el menu y el campo de cantidad lo usan)
-  for (const k of ['Element', 'HTMLElement']) if (!p.w[k].prototype.scrollIntoView) p.w[k].prototype.scrollIntoView = function () {};
+  // jsdom no tiene scrollIntoView (el menu y el campo de cantidad lo usan): se anota a
+  // quien se llevo a la vista
+  const llevadosALaVista = [];
+  for (const k of ['Element', 'HTMLElement']) p.w[k].prototype.scrollIntoView = function () { llevadosALaVista.push(this); };
   const C = p.w.Carrito;
   const carritoAbierto = () => p.Q('#carrito-panel')?.style.display === 'flex';
   const bandeja = async () => { p.Q('#panel-revision')?.remove(); p.Q('#btn-revision').click();
@@ -729,7 +734,9 @@ prepararServidor({ lista: '100', extra: [['avisos_pedidos', 'si']] });
   const HOY = `${partes.weekday.replace('.', '').toLowerCase()} ${partes.day}/${partes.month}`;
   // Los textos, escritos aca y no tomados de la app
   const OFICINA = 'No se cambian desde acá: si hay que corregir algo, avisale a la oficina.';
+  // La nota de la oficina va una sola vez: en los impresos solo si no hay confirmados
   const NOTA_IMPRESOS = 'Pueden estar preparados o facturados. ' + OFICINA;
+  const NOTA_IMPRESOS_CON_CONFIRMADOS = 'Pueden estar preparados o facturados.';
   const TOTAL = (c, o) => `Total entre todos: ${c + o} u. (este carrito ${c} + otros pedidos ${o}). Es solo informativo.`;
 
   ver('2f abre el CLI-2', await abrirCli('f-1'), JSON.stringify([C.getOrigen('100'), lineas()]));
@@ -747,11 +754,11 @@ prepararServidor({ lista: '100', extra: [['avisos_pedidos', 'si']] });
   ver('2f P002: sin revisar, despues la revision y el pedido de la casa',
     JSON.stringify(marcas('P002')) === JSON.stringify(['también en CLI-3 (sin revisar)', 'ya va en APP-4', 'ya está en APP-2 (no lo pidió el cliente)']),
     JSON.stringify(marcas('P002')));
-  ver('2f P003: la revision impresa y el pedido de la casa impreso, que conserva su texto',
-    JSON.stringify(marcas('P003')) === JSON.stringify(['ya impreso en APP-1', 'ya está en APP-3 (no lo pidió el cliente)']),
+  ver('2f P003: la revision impresa y el pedido de la casa impreso, juntos en una marca de impresos',
+    JSON.stringify(marcas('P003')) === JSON.stringify(['ya impreso en APP-1 y 1 más']),
     JSON.stringify(marcas('P003')));
   const colores = p.QQ('#carrito-panel .cp-otros').map(x => x.style.color);
-  ver('2f las cuatro situaciones en el mismo color', colores.length === 6 && new Set(colores).size === 1, JSON.stringify(colores));
+  ver('2f las cuatro situaciones en el mismo color', colores.length === 5 && new Set(colores).size === 1, JSON.stringify(colores));
   ver('2f las cantidades del carrito siguen igual', lineas() === '[["P001",2],["P002",1],["P003",1]]', lineas());
 
   // El detalle en el menu de tres puntos
@@ -782,9 +789,51 @@ prepararServidor({ lista: '100', extra: [['avisos_pedidos', 'si']] });
   ver('2f con los tres grupos: sin revisar, confirmados, impresos (aunque lleguen en otro orden), y el total ultimo',
     JSON.stringify(grupos(det).map(x => x.grupo)) === '["0","1","2"]' && det?.lastElementChild?.classList.contains('op-total'),
     JSON.stringify(grupos(det)));
-  ver('2f ... y las marcas en el mismo orden', JSON.stringify(marcas('P001')) === JSON.stringify(['también en CLI-3 (sin revisar)',
-    'ya va en APP-4', 'ya está en APP-2 (no lo pidió el cliente)', 'ya impreso en APP-1', 'ya está en APP-3 (no lo pidió el cliente)']),
+  ver('2f ... y las marcas en el mismo orden, una por situacion', JSON.stringify(marcas('P001')) === JSON.stringify(['también en CLI-3 (sin revisar)',
+    'ya va en APP-4', 'ya está en APP-2 (no lo pidió el cliente)', 'ya impreso en APP-1 y 1 más']),
     JSON.stringify(marcas('P001')));
+  ver('2f ... con confirmados e impresos, la nota de la oficina una sola vez',
+    JSON.stringify(grupos(det).map(x => x.nota)) === JSON.stringify(['', OFICINA, NOTA_IMPRESOS_CON_CONFIRMADOS]) &&
+    det.textContent.split(OFICINA).length === 2, JSON.stringify(grupos(det).map(x => x.nota)));
+
+  // Varios pedidos en la misma situacion: una marca por situacion, con el primero y
+  // "y N mas", en el orden de los grupos aunque lleguen en otro orden. Nunca mas de
+  // cuatro (los de la casa impresos van con los impresos)
+  const muchos = { ...crudo, skus: { ...crudo.skus, P001: [
+    { tipo: 'impresa', numero: 'APP-1850', fecha: '', cantidad: 4, origenes: [] },
+    { tipo: 'casa', numero: 'APP-1851', fecha: '', cantidad: 2, impreso: true },
+    { tipo: 'pendiente', numero: 'CLI-83', fecha: '', cantidad: 3 },
+    { tipo: 'revisada', numero: 'APP-1859', fecha: '', cantidad: 2, origenes: ['CLI-80'] },
+    { tipo: 'pendiente', numero: 'CLI-85', fecha: '', cantidad: 1 },
+    { tipo: 'casa', numero: 'APP-1862', fecha: '', cantidad: 6, impreso: false },
+    { tipo: 'revisada', numero: 'APP-1860', fecha: '', cantidad: 1, origenes: [] },
+    { tipo: 'pendiente', numero: 'CLI-86', fecha: '', cantidad: 2 },
+    { tipo: 'impresa', numero: 'APP-1852', fecha: '', cantidad: 1, origenes: [] }] } };
+  localStorage.setItem(claveOtros()[0], JSON.stringify(muchos));
+  await redibujar();
+  ver('2f nueve pedidos: cuatro marcas, una por situacion, con el primero y "y N mas"',
+    JSON.stringify(marcas('P001')) === JSON.stringify(['también en CLI-83 y 2 más (sin revisar)', 'ya va en APP-1859 y 1 más',
+      'ya está en APP-1862 (no lo pidió el cliente)', 'ya impreso en APP-1850 y 2 más']), JSON.stringify(marcas('P001')));
+
+  // El menu con el detalle de los nueve: los controles (lista, descuento, Mover) siguen
+  // en el menu, despues del detalle y fuera de el; el menu esta dentro de la lista con
+  // desplazamiento del panel (se llega bajando) y al abrirlo se lleva a la vista.
+  // jsdom no calcula el layout: el control es estructural
+  llevadosALaVista.length = 0;
+  det = await abrirMenuDe('P001');
+  const menu = p.Q('#carrito-panel .cp-panel-menu');
+  const hijosMenu = [...(menu?.children || [])].map(x => x.tagName.toLowerCase() + '.' + x.className);
+  ver('2f menu con nueve pedidos: primero el detalle y despues los controles, hijos directos del menu',
+    hijosMenu[0] === 'div.otros-pedidos' && !!menu?.querySelector(':scope > select.cp-lista') &&
+    !!menu?.querySelector(':scope > select.cp-desc-linea') && !!menu?.querySelector(':scope > button.cp-mover') &&
+    !det?.querySelector('select, input, button'), JSON.stringify(hijosMenu));
+  ver('2f ... el menu esta dentro de la lista con desplazamiento del panel, debajo de su linea',
+    !!menu && menu.parentElement === menu.closest('div.cp-lista') &&
+    menu.previousElementSibling === p.Q('#carrito-panel .cp-fila[data-sku="P001"]'), menu?.parentElement?.className);
+  ver('2f ... al abrirlo, el menu se lleva a la vista', llevadosALaVista.includes(menu), String(llevadosALaVista.length));
+  ver('2f ... los controles siguen visibles y habilitados',
+    ['select.cp-lista', 'select.cp-desc-linea', 'button.cp-mover'].every(s => { const el = menu?.querySelector(':scope > ' + s);
+      return !!el && el.style.display !== 'none' && !el.hidden && !el.disabled; }));
   localStorage.setItem(claveOtros()[0], JSON.stringify(crudo));
   await redibujar();
 
@@ -799,32 +848,87 @@ prepararServidor({ lista: '100', extra: [['avisos_pedidos', 'si']] });
   ver('2f ... el carrito tiene el 4 del vendedor y las marcas siguen', lineas() === '[["P001",4],["P002",1],["P003",1]]' &&
     marcas('P001').length === 1, lineas());
 
-  // El campo de cantidad del catalogo: el mismo detalle, y el total cambia mientras se escribe
+  // El campo de cantidad del catalogo: UNA linea (el detalle va en el menu del carrito).
+  // En produccion el detalle largo empujaba el campo y el OK fuera de la tarjeta. jsdom
+  // no calcula el layout: el control es estructural. El aviso va despues del campo y del
+  // OK, es solo texto, sin cortes de linea, y los controles siguen ahi y andan
   p.QQ('.cp-panel-menu').forEach(x => x.remove());
   const tarjeta = p.Q('.tarjeta .precio');
-  C.ponerIcono(tarjeta, 'P001');
-  p.Q('.tarjeta .btn-carrito')?.click();
-  await tick(2);
-  const pop = () => p.Q('.popover-cantidad .aviso-otros .otros-pedidos');
-  ver('2f el campo de cantidad muestra el detalle, con el total de la cantidad actual',
-    !!pop() && pop().lastElementChild?.textContent === TOTAL(4, 3) && grupos(pop()).length === 1, p.Q('.popover-cantidad')?.innerHTML.slice(0, 300));
+  const popover = () => p.Q('.popover-cantidad');
+  const aviso = () => p.Q('.popover-cantidad .aviso-otros');
+  const abrirCampo = async sku => {
+    popover()?.remove();
+    C.ponerIcono(tarjeta, sku);
+    p.Q('.tarjeta .btn-carrito')?.click();
+    await tick(2);
+    return !!popover();
+  };
+  const hijos = () => [...(popover()?.children || [])].map(x => x.className);
+  // Acotado: dos renglones como mucho, y sin el relleno de 15 px que la regla
+  // '.container-img div' de estilos-copia.css le pone a todo div de la tarjeta
+  const enUnaLinea = el => !!el && el.style.overflow === 'hidden' && el.style.maxHeight === '2.6em' &&
+    el.style.whiteSpace !== 'nowrap' && /^0(px)?$/.test(el.style.padding) && /^0(px)?$/.test(el.style.margin);
+  const visible = el => !!el && el.style.display !== 'none' && el.style.visibility !== 'hidden' && !el.hidden;
+  const comoLinea = (sku, texto) => {
+    const h = hijos();
+    ver(`2f campo de cantidad de ${sku}: el campo y el OK primero, despues el aviso de la promo y el de otros pedidos`,
+      h[0] === 'input-cantidad' && h[1] === 'btn-ok-cantidad' && /^aviso-promo/.test(h[2] || '') && h[3] === 'aviso-otros' &&
+      p.QQ('.popover-cantidad .aviso-otros').length === 1 && aviso()?.parentElement === popover(), JSON.stringify(h));
+    ver(`2f ... ${sku}: el campo y el OK siguen visibles, fuera del aviso`,
+      visible(p.Q('.popover-cantidad > .input-cantidad')) && visible(p.Q('.popover-cantidad > .btn-ok-cantidad')) &&
+      !aviso()?.querySelector('input, button'));
+    ver(`2f ... ${sku}: una linea corta de texto (dos renglones como mucho), sin el detalle largo`, aviso()?.textContent === texto &&
+      aviso()?.childElementCount === 0 && !popover()?.querySelector('.otros-pedidos, .op-grupo, .op-total') &&
+      enUnaLinea(aviso()) && visible(aviso()) && aviso()?.title === texto,
+      JSON.stringify([aviso()?.textContent, aviso()?.getAttribute('style')]));
+  };
+
+  ver('2f (premisa) se abre el campo de cantidad de P001', await abrirCampo('P001'));
+  comoLinea('P001', 'también en CLI-3 (sin revisar) · 3 u.');
+  // Los controles andan con el aviso puesto: escribir no toca el carrito, OK si
   const campo = p.Q('.popover-cantidad .input-cantidad');
   campo.value = '6';
   campo.dispatchEvent(new p.w.Event('input'));
-  ver('2f ... al escribir 6, el total pasa a 9 (6 + 3) sin tocar el carrito', pop()?.lastElementChild?.textContent === TOTAL(6, 3) &&
-    C.cantidadDe('P001', '100') === 4, pop()?.lastElementChild?.textContent);
-  campo.dispatchEvent(new p.w.KeyboardEvent('keydown', { key: 'Escape' }));
-  C.ponerIcono(tarjeta, 'P003');
-  p.Q('.tarjeta .btn-carrito')?.click();
-  await tick(2);
-  ver('2f el campo de cantidad de P003 muestra los impresos', grupos(pop())[0]?.nota === NOTA_IMPRESOS, JSON.stringify(grupos(pop())));
+  ver('2f ... escribir 6 no cambia el carrito ni el aviso', C.cantidadDe('P001', '100') === 4 &&
+    aviso()?.textContent === 'también en CLI-3 (sin revisar) · 3 u.');
+  p.Q('.popover-cantidad .btn-ok-cantidad')?.click();
+  ver('2f ... OK con el aviso puesto deja 6 en el carrito y cierra el campo', C.cantidadDe('P001', '100') === 6 && !popover(),
+    String(C.cantidadDe('P001', '100')));
+  C.agregar('P001', 4, '100');   // de vuelta al 4 (lo que sigue lo espera)
+
+  ver('2f (premisa) se abre el campo de cantidad de P003', await abrirCampo('P003'));
+  comoLinea('P003', 'ya impreso en APP-1 · 4 u. · y 1 más');
+
+  // El orden de los grupos vale aunque lo otrosGuardados venga en otro orden, y el numero
+  // (viene del servidor) se muestra como texto
+  const otrosGuardados = JSON.parse(localStorage.getItem(claveOtros()[0]));
+  const cambiado = JSON.parse(JSON.stringify(otrosGuardados));
+  cambiado.skus.P003 = [{ tipo: 'casa', numero: 'APP-9', fecha: '', cantidad: 2, impreso: true },
+    { tipo: 'revisada', numero: 'APP-8', fecha: '', cantidad: 1, origenes: [] },
+    { tipo: 'pendiente', numero: '<b>CLI-9</b>', fecha: '', cantidad: 5 }];
+  localStorage.setItem(claveOtros()[0], JSON.stringify(cambiado));
+  await abrirCampo('P003');
+  ver('2f campo de cantidad: primero el sin revisar aunque venga ultimo, y el numero con HTML como texto',
+    aviso()?.textContent === 'también en <b>CLI-9</b> (sin revisar) · 5 u. · y 2 más' && !aviso()?.querySelector('b'),
+    aviso()?.innerHTML);
+  localStorage.setItem(claveOtros()[0], JSON.stringify(otrosGuardados));
+
+  // Un articulo sin otros pedidos: el aviso queda oculto y vacio
+  const sinP002 = JSON.parse(JSON.stringify(otrosGuardados));
+  delete sinP002.skus.P002;
+  localStorage.setItem(claveOtros()[0], JSON.stringify(sinP002));
+  await abrirCampo('P002');
+  ver('2f campo de cantidad de un articulo sin otros pedidos: aviso oculto y vacio',
+    aviso()?.style.display === 'none' && aviso()?.textContent === '' && hijos()[0] === 'input-cantidad', aviso()?.outerHTML);
+  localStorage.setItem(claveOtros()[0], JSON.stringify(otrosGuardados));
   p.Q('.popover-cantidad .input-cantidad')?.dispatchEvent(new p.w.KeyboardEvent('keydown', { key: 'Escape' }));
   ver('2f (premisa) el campo de cantidad se cerro', !p.Q('.popover-cantidad'));
 
   // Un cliente no ve nada, aunque hubiera datos guardados
   sessionStorage.setItem('authRol', 'cliente_estandar');
   ver('2f como cliente: ninguna entrada y ningun texto', C.getOtrosPedidos('P001', '100').length === 0 &&
-    C.htmlMarcasOtros('P001', '100') === '' && C.htmlDetalleOtros('P001', 1, '100') === '');
+    C.htmlMarcasOtros('P001', '100') === '' && C.htmlDetalleOtros('P001', 1, '100') === '' &&
+    C.textoResumenOtros('P001', '100') === '');
   sessionStorage.setItem('authRol', 'vendedor_estandar');
   await redibujar();
 
@@ -872,7 +976,7 @@ prepararServidor({ lista: '100', extra: [['avisos_pedidos', 'si']] });
   await redibujar();
   det = await abrirMenuDe('P002');
   ver('2f el numero y los origenes se escapan: se leen tal cual y no se crea ningun elemento',
-    marcas('P002').includes('ya va en <img src="x" class="iny3a">') && !p.Q('img.iny3a') && !p.Q('b.iny3b') &&
+    marcas('P002').includes('ya va en <img src="x" class="iny3a"> y 1 más') && !p.Q('img.iny3a') && !p.Q('b.iny3b') &&
     (det?.textContent || '').includes('(de <b class="iny3b">o</b>)'), JSON.stringify(marcas('P002')));
   p.ctl.cambiarDetalle = null;
   await vaciarUI();

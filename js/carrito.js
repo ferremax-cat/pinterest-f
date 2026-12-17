@@ -582,17 +582,28 @@ function abrirCampoCantidad(btn, sku) {
   input.addEventListener('input', refrescarAviso);
   refrescarAviso();
 
-  // Tanda 3a: los otros pedidos del cliente con este articulo. El total se
-  // recalcula con lo que se escribe (solo informativo)
+  // Tanda 3a: los otros pedidos del cliente con este articulo, en una linea
+  // corta (dos renglones como mucho, con "..."). Este campo mide 165 px y crece
+  // hacia arriba dentro de una tarjeta con overflow:hidden, y la regla
+  // ".container-img div" de estilos-copia.css le pone display:flex y 15 px de
+  // relleno a todo div de la tarjeta: el detalle largo quedaba en columnas
+  // angostas y empujaba el campo y el OK fuera de la vista. Por eso aca van
+  // display, relleno y margen propios. El detalle completo (grupos, notas y
+  // total) esta en el menu del carrito. Con textContent: el numero viene del
+  // servidor
   const avisoOtros = pop.querySelector('.aviso-otros');
-  function refrescarOtros() {
-    const html = htmlDetalleOtros(sku, parseInt(input.value, 10) || 0);
-    avisoOtros.innerHTML = html;
-    avisoOtros.style.display = html ? 'block' : 'none';
-    if (html) avisoOtros.style.width = '100%';
+  const resumenOtros = textoResumenOtros(sku);
+  if (resumenOtros) {
+    avisoOtros.textContent = resumenOtros;
+    avisoOtros.title = resumenOtros;
+    avisoOtros.style.cssText = 'display:block;flex:0 0 100%;width:100%;max-width:100%;min-width:0;' +
+      'box-sizing:border-box;padding:0;margin:0;' +
+      'white-space:normal;overflow:hidden;max-height:2.6em;' +
+      'display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;' +
+      `font-size:11px;line-height:1.3;font-weight:600;color:${COLOR_OTROS}`;
+  } else {
+    avisoOtros.style.display = 'none';
   }
-  input.addEventListener('input', refrescarOtros);
-  refrescarOtros();
 
   input.focus();
   input.select();
@@ -1297,12 +1308,27 @@ function otrosOrdenados(lista) {
     .sort((a, b) => (grupoOtro(a.e) - grupoOtro(b.e)) || (a.i - b.i)).map(x => x.e);
 }
 
-function textoMarcaOtro(e) {
-  const n = String(e.numero ?? '').trim() || 'otro pedido';
-  if (e.tipo === 'pendiente') return `también en ${n} (sin revisar)`;
-  if (e.tipo === 'impresa') return `ya impreso en ${n}`;
-  if (e.tipo === 'casa') return `ya está en ${n} (no lo pidió el cliente)`;
+// Situacion de cada entrada, para las marcas: lo que el vendedor necesita ver de
+// un vistazo (si todavia se puede cambiar o si ya esta en el deposito). Cuatro
+// como maximo. Un pedido de la casa ya impreso va con los impresos (17/12)
+function situacionOtro(e) {
+  if (e.tipo === 'pendiente') return 'sin_revisar';
+  if (e.tipo === 'impresa' || (e.tipo === 'casa' && e.impreso === true)) return 'impreso';
+  if (e.tipo === 'casa') return 'casa';
+  return 'va';
+}
+
+// El texto de una situacion: el primer numero y cuantos mas hay en la misma
+function textoSituacion(sit, numero, mas) {
+  const n = (String(numero ?? '').trim() || 'otro pedido') + (mas > 0 ? ` y ${mas} más` : '');
+  if (sit === 'sin_revisar') return `también en ${n} (sin revisar)`;
+  if (sit === 'impreso') return `ya impreso en ${n}`;
+  if (sit === 'casa') return `ya está en ${n} (no lo pidió el cliente)`;
   return `ya va en ${n}`;
+}
+
+function textoMarcaOtro(e) {
+  return textoSituacion(situacionOtro(e), e.numero, 0);
 }
 
 // "lun 14/12", en hora de Argentina (UTC-3, sin horario de verano)
@@ -1317,24 +1343,50 @@ function fechaOtro(iso) {
 
 /** Las marcas de la linea del carrito: ' · <span>…</span>' por cada pedido */
 export function htmlMarcasOtros(sku, cliente) {
-  return otrosOrdenados(getOtrosPedidos(sku, cliente))
-    .map(e => ` · <span class="cp-otros" style="color:${COLOR_OTROS};font-weight:700">${escOtros(textoMarcaOtro(e))}</span>`)
+  // Una marca por situacion (no una por pedido), en el orden de los grupos: con
+  // varios pedidos en la misma, el primero y "y N mas"
+  const porSit = [];
+  otrosOrdenados(getOtrosPedidos(sku, cliente)).forEach(e => {
+    const sit = situacionOtro(e);
+    const ya = porSit.find(x => x.sit === sit);
+    if (ya) ya.cant++;
+    else porSit.push({ sit, numero: e.numero, cant: 1 });
+  });
+  return porSit
+    .map(x => ` · <span class="cp-otros" style="color:${COLOR_OTROS};font-weight:700">${escOtros(textoSituacion(x.sit, x.numero, x.cant - 1))}</span>`)
     .join('');
 }
 
 /**
- * El detalle al abrir el articulo, agrupado: sin revisar, ya confirmados, ya
+ * Una sola linea para el campo de cantidad del catalogo, que no tiene lugar
+ * para el detalle: el primer pedido en el orden de los grupos, con sus
+ * unidades, y cuantos mas hay. Texto plano (va con textContent). Vacio si no
+ * hay otros pedidos
+ */
+export function textoResumenOtros(sku, cliente) {
+  const lista = otrosOrdenados(getOtrosPedidos(sku, cliente));
+  if (!lista.length) return '';
+  const primero = lista[0];
+  return `${textoMarcaOtro(primero)} · ${Number(primero.cantidad) || 0} u.` +
+    (lista.length > 1 ? ` · y ${lista.length - 1} más` : '');
+}
+
+/**
+ * El detalle en el menu de la linea del carrito, agrupado: sin revisar, ya confirmados, ya
  * impresos, y al final el total entre todos con la cantidad del carrito que se
  * le pasa (solo informativo: no cambia nada). Vacio si no hay otros pedidos
  */
 export function htmlDetalleOtros(sku, cantidadCarrito, cliente) {
   const lista = otrosOrdenados(getOtrosPedidos(sku, cliente));
   if (!lista.length) return '';
+  // La nota de la oficina una sola vez: en los confirmados, o en los impresos
+  // si no hay confirmados
   const OFICINA = 'No se cambian desde acá: si hay que corregir algo, avisale a la oficina.';
+  const hayConfirmados = lista.some(e => grupoOtro(e) === 1);
   const GRUPOS = [
     { titulo: 'Sin revisar', nota: '' },
     { titulo: 'Ya confirmados', nota: OFICINA },
-    { titulo: 'Ya impresos', nota: 'Pueden estar preparados o facturados. ' + OFICINA }
+    { titulo: 'Ya impresos', nota: 'Pueden estar preparados o facturados.' + (hayConfirmados ? '' : ' ' + OFICINA) }
   ];
   const item = e => {
     const partes = [escOtros(String(e.numero ?? '').trim() || 'sin número')];
@@ -1368,6 +1420,6 @@ window.Carrito = {
   ajustarLinea, precioAjustado, getAjustePedido, setAjustePedido, DESC_CON_EXTRA, DESC_EXTRA,
   otorgarPromo, limpiarOtorgadosInvalidos,
   getOrigen, setOrigen, marcarPrevia, getOrigenSkus, carritoHabilitado, puedePedir,
-  setOtrosPedidos, getOtrosPedidos, htmlMarcasOtros, htmlDetalleOtros,
+  setOtrosPedidos, getOtrosPedidos, htmlMarcasOtros, htmlDetalleOtros, textoResumenOtros,
   getPendiente, setPendiente, borrarPendiente, getAlta, setAlta,
 };
