@@ -516,7 +516,7 @@ function vistaVendedor() {
             ${tot.descGlobal !== 0 ? `<p class="cp-ref-total">de lista ${fmt(tot.aLista)} · <b>${tot.descGlobal > 0 ? '-' : '+'}${Math.abs(tot.descGlobal)}% efectivo</b></p>` : ''}
           </div>
           <div class="cp-acciones">
-            <button class="cp-vaciar">Vaciar</button>
+            <button class="cp-vaciar">${origenesAbiertos().length ? 'Dejar sin revisar' : 'Vaciar'}</button>
             <button class="cp-seguir">Volver al catálogo</button>
             <button class="cp-confirmar">Confirmar pedido</button>
           </div>
@@ -1176,9 +1176,44 @@ function avisar(texto, tipo) {
 }
 
 /**
+ * Los pedidos del cliente abiertos en este carrito: la clave ::origen separada
+ * por coma, con la misma regla que origenesDe del servidor (recortados, sin
+ * vacios ni repetidos). Hoy la app guarda uno solo; desde la 3b, una lista
+ */
+function origenesAbiertos() {
+  const ids = [];
+  String(window.Carrito.getOrigen() || '').split(',').forEach(x => {
+    const id = x.trim();
+    if (id && ids.indexOf(id) < 0) ids.push(id);
+  });
+  return ids;
+}
+
+/** "A", "A y B", "A, B y C" */
+function unirConY(xs) {
+  return xs.length < 2 ? (xs[0] || '') : xs.slice(0, -1).join(', ') + ' y ' + xs[xs.length - 1];
+}
+
+/**
+ * El detalle de la confirmacion con una revision abierta: que pedidos vuelven
+ * a la bandeja. Los numeros salen de la bandeja (Revision.numerosDe, el mismo
+ * criterio que la guarda de revision.js): si alguno no esta o llego sin
+ * numero, el texto queda neutro. Va con textContent
+ */
+function textoDejarSinRevisar(ids) {
+  const nums = window.Revision?.numerosDe ? window.Revision.numerosDe(ids) : null;
+  const varios = ids.length > 1;
+  const quien = nums ? (varios ? `Los pedidos N° ${unirConY(nums)}` : `El pedido N° ${nums[0]}`)
+    : (varios ? 'Los pedidos del cliente' : 'El pedido del cliente');
+  return `${quien} ${varios ? 'vuelven' : 'vuelve'} a la bandeja sin revisar. Se borra lo que cargaste en el carrito.`;
+}
+
+/**
  * Confirmacion de vaciar dentro del panel: confirm() del navegador muestra
  * la direccion del sitio y rompe el diseño. Cancelar es la opcion segura:
  * tiene el foco y tambien se cancela con Escape o tocando afuera.
+ * Con una revision abierta el boton dice "Dejar sin revisar": el pedido del
+ * cliente no se borra, vuelve a la bandeja. La accion es la misma
  */
 function confirmarVaciar() {
   const caja = document.querySelector('#carrito-panel .cp-caja');
@@ -1186,21 +1221,23 @@ function confirmarVaciar() {
 
   const n = window.Carrito.cantidadItems();
   const cli = window.Precios?.getClienteVista();
+  const ids = origenesAbiertos();
+  const conOrigen = ids.length > 0;
 
   const capa = document.createElement('div');
   capa.className = 'cp-confirma';
   capa.innerHTML = `
     <div class="cp-confirma-caja" role="alertdialog" aria-modal="true" aria-labelledby="cp-confirma-tit">
-      <p class="cp-confirma-tit" id="cp-confirma-tit">¿Vaciar el pedido?</p>
+      <p class="cp-confirma-tit" id="cp-confirma-tit">${conOrigen ? '¿Dejar sin revisar?' : '¿Vaciar el pedido?'}</p>
       <p class="cp-confirma-det"></p>
       <div class="cp-confirma-botones">
         <button type="button" class="cp-confirma-cancelar">Cancelar</button>
-        <button type="button" class="cp-confirma-vaciar">Vaciar pedido</button>
+        <button type="button" class="cp-confirma-vaciar">${conOrigen ? 'Dejar sin revisar' : 'Vaciar pedido'}</button>
       </div>
     </div>`;
 
-  // Con textContent: el nombre del cliente no se interpreta como HTML
-  capa.querySelector('.cp-confirma-det').textContent =
+  // Con textContent: el nombre del cliente y los numeros no se interpretan como HTML
+  capa.querySelector('.cp-confirma-det').textContent = conOrigen ? textoDejarSinRevisar(ids) :
     `Se van a quitar ${n} artículo${n !== 1 ? 's' : ''}` +
     (cli?.nombre ? ` del pedido de ${cli.nombre}` : '') + '. No se puede deshacer.';
 
