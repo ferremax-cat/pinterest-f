@@ -184,7 +184,8 @@ function abrirPanel(opc = {}) {
  *  - 'pendiente': ese carrito tiene un pedido esperando confirmacion (agregar
  *    no carga nada ahi, pero el origen se pisaba igual);
  *  - 'otro': ya esta revisando otro pedido de ese cliente y tiene algo cargado
- *    (articulos u observaciones). Para salir sin confirmar esta Vaciar;
+ *    (articulos u observaciones). Para salir sin confirmar esta "Dejar sin
+ *    revisar" (el Vaciar del carrito con una revision abierta);
  *  - 'mismo': ese mismo pedido ya esta abierto con articulos: se abre el
  *    carrito sin volver a cargar las lineas (pisaria lo que cambio el vendedor);
  *  - '': se puede cargar. Un origen con el carrito vacio se toma como
@@ -225,7 +226,7 @@ function avisarBloqueo(motivo, cuenta, boton) {
   aviso.innerHTML = '<p style="margin:0 0 6px"></p><button type="button" class="rv-ir-carrito">Ir al carrito</button>';
   aviso.querySelector('p').textContent = motivo === 'pendiente'
     ? 'Este cliente tiene un pedido esperando confirmación. Resolvelo en el carrito antes de revisar otro.'
-    : abierto?.numero ? `Ya estás revisando el pedido N° ${abierto.numero} de este cliente. Confirmalo o vacialo antes de abrir otro.`
+    : abierto?.numero ? `Ya estás revisando el pedido N° ${abierto.numero} de este cliente. Confirmalo o dejalo sin revisar antes de abrir otro.`
     // Texto neutro en dos casos: el pedido abierto no esta en la bandeja (la lista
     // del panel puede estar vieja, la bandeja viene filtrada por vendedor, o el
     // cliente cambio de vendedor y el pedido sigue pendiente), o esta pero llego sin
@@ -342,4 +343,14 @@ setTimeout(consultarAlArrancar, 3000);
 // de los 3 segundos no encuentra token y la bandeja no aparece
 document.addEventListener('auth:token-listo', consultarAlArrancar);
 
-window.Revision = { consultarPendientes, abrirPanel };
+/**
+ * Los numeros de esos pedidos, tomados de la bandeja (la misma lista que usa
+ * la guarda). null si alguno no esta en la bandeja o llego sin numero: el
+ * carrito usa entonces el texto neutro, como el aviso de la guarda
+ */
+function numerosDe(ids) {
+  const nums = (ids || []).map(id => pendientes.find(p => p.id === id)?.numero);
+  return nums.length && nums.every(x => x !== undefined && x !== null && String(x) !== '') ? nums.map(String) : null;
+}
+
+window.Revision = { consultarPendientes, abrirPanel, numerosDe };
