@@ -16,7 +16,9 @@
 //   escribir y el carrito sigue entero; el N° de id_con_otro_contenido se escapa;
 // - los otros pedidos del cliente (2f y 2g, tanda 3a): la marca en cada linea, el
 //   detalle agrupado en el menu y en el campo de cantidad, el total entre todos (solo
-//   informativo, se recalcula), y nada se suma, se cambia ni viaja en el pedido.
+//   informativo, se recalcula), y nada se suma, se cambia ni viaja en el pedido;
+// - "Vaciar" con una revision abierta (2h): dice "Dejar sin revisar", la confirmacion
+//   nombra los pedidos que vuelven a la bandeja (o queda neutra) y la accion es la de hoy.
 // Uso, desde la raiz del proyecto: node test/pedidos/prueba_carrito_cliente.mjs
 import { createRequire } from 'module';
 import { join } from 'path';
@@ -317,7 +319,7 @@ prepararServidor({ lista: '100,200' });
   const cerrarCarrito = () => { p.Q('#carrito-panel .cp-cerrar')?.click(); return !carritoAbierto(); };
   // Los dos textos del aviso "otro pedido": el abierto esta en la bandeja con su numero, o no
   // (fuera de la bandeja, o en la bandeja sin numero)
-  const TEXTO_EN_BANDEJA = n => `Ya estás revisando el pedido N° ${n} de este cliente. Confirmalo o vacialo antes de abrir otro.`;
+  const TEXTO_EN_BANDEJA = n => `Ya estás revisando el pedido N° ${n} de este cliente. Confirmalo o dejalo sin revisar antes de abrir otro.`;
   const TEXTO_FUERA_DE_BANDEJA = 'Ya estás revisando otro pedido de este cliente. Andá al carrito, revisalo y decidí antes de abrir otro.';
 
   ver('2d la bandeja muestra los tres', await bandeja() && !!fila('a-1') && !!fila('a-2') && !!fila('b-1'));
@@ -898,6 +900,173 @@ prepararServidor({ lista: '100' });
     p.ctl.cuerpos.some(b => b.accion === 'pedido_detalle' && b.avisos === true));
   ver('2g ... sin clave y sin marcas', !Object.keys(localStorage).some(k => k.endsWith('::otrosPedidos')) &&
     p.QQ('#carrito-panel .cp-otros').length === 0 && C.getOtrosPedidos('P001', '100').length === 0);
+}
+await terminar(p);
+
+// 2h. "Vaciar" con una revision abierta: el pedido del cliente no se borra, vuelve a la
+// bandeja sin revisar. El boton dice "Dejar sin revisar" y la confirmacion nombra los
+// pedidos (o queda neutra si alguno no tiene numero en la bandeja). La accion es la de
+// hoy. Sin origen, todo como hoy
+prepararServidor({ lista: '100', extra: [['avisos_pedidos', 'si']] });
+{
+  const pedH = (id, lineas) => ({ id, cliente: '100', lista: 'D', canal: 'app',
+    totalBruto: 100 * lineas.length, totalNeto: 100 * lineas.length,
+    lineas: lineas.map(([sku, cantidad]) => ({ sku, nombre: 'x', cantidad, listaAplicada: 'D',
+      mecanismo: 'lista_cliente', precioBase: 100, precio: 100, subtotal: 100 * cantidad })) });
+  const t100 = srv.post({ accion: 'login', clave: '100' }).token;
+  const g = [
+    srv.post({ accion: 'guardar_pedido', token: t100, pedido: pedH('h-1', [['P001', 2]]) }),
+    srv.post({ accion: 'guardar_pedido', token: t100, pedido: pedH('h-2', [['P001', 1], ['P002', 1]]) }),
+    srv.post({ accion: 'guardar_pedido', token: t100, pedido: pedH('h-3', [['P003', 1]]) })
+  ];
+  ver('2h (premisa) tres pedidos del cliente: CLI-1, CLI-2 y CLI-3',
+    JSON.stringify(g.map(x => x.numero)) === '["CLI-1","CLI-2","CLI-3"]', JSON.stringify(g));
+
+  p = await pagina('vendedor', null, { tokenYa: true });
+  await dormir(3300);
+  await tick(10);
+  for (const k of ['Element', 'HTMLElement']) if (!p.w[k].prototype.scrollIntoView) p.w[k].prototype.scrollIntoView = function () {};
+  const C = p.w.Carrito;
+  const carritoAbierto = () => p.Q('#carrito-panel')?.style.display === 'flex';
+  const bandeja = async () => { p.Q('#panel-revision')?.remove(); p.Q('#btn-revision').click();
+    return esperar(() => p.Q('#panel-revision')?.dataset.estado === 'listo'); };
+  const fila = id => p.Q(`#panel-revision .rv-abrir[data-id="${id}"]`);
+  const abrirCli = async id => { await bandeja(); fila(id)?.click();
+    return esperar(() => C.getOrigen('100') === id && carritoAbierto()); };
+  const boton = () => p.Q('#carrito-panel .cp-vaciar');
+  const capa = () => p.Q('#carrito-panel .cp-confirma');
+  const redibujar = async () => { p.w.CarritoPanel.abrir(); await tick(4); };
+  const abrirConfirma = async () => {
+    p.Q('#carrito-panel .cp-confirma')?.remove();
+    await redibujar();
+    await esperar(() => !!boton());
+    boton()?.click();
+    return esperar(() => !!capa());
+  };
+  const confirma = () => ({
+    tit: capa()?.querySelector('.cp-confirma-tit')?.textContent,
+    det: capa()?.querySelector('.cp-confirma-det')?.textContent,
+    si: capa()?.querySelector('.cp-confirma-vaciar')?.textContent,
+    no: capa()?.querySelector('.cp-confirma-cancelar')?.textContent
+  });
+  const claveOtros = () => Object.keys(localStorage).find(k => k.endsWith('::otrosPedidos'));
+  const foto = () => JSON.stringify([C.getOrigen('100'), C.getOrigenSkus('100'),
+    claveOtros() ? localStorage.getItem(claveOtros()) : null, C.leer('100').map(l => [l.sku, l.cantidad]).sort()]);
+  // Los textos, escritos aca y no tomados de la app
+  const UNO = q => `${q} vuelve a la bandeja sin revisar. Se borra lo que cargaste en el carrito.`;
+  const VARIOS = q => `${q} vuelven a la bandeja sin revisar. Se borra lo que cargaste en el carrito.`;
+  const conOrigen = (tit, det) => JSON.stringify(confirma()) ===
+    JSON.stringify({ tit: '¿Dejar sin revisar?', det, si: 'Dejar sin revisar', no: 'Cancelar' });
+
+  // A. Sin origen: como hoy
+  await p.w.busquedaClientes.seleccionarCliente('100');
+  C.agregar('P001', 1);
+  C.agregar('P002', 1);
+  ver('2h (premisa) carrito sin origen con dos articulos', C.getOrigen('100') === '' && C.leer('100').length === 2);
+  ver('2h sin origen: la confirmacion es la de hoy', await abrirConfirma() && JSON.stringify(confirma()) === JSON.stringify({
+    tit: '¿Vaciar el pedido?', det: 'Se van a quitar 2 artículos del pedido de Cliente 100. No se puede deshacer.',
+    si: 'Vaciar pedido', no: 'Cancelar' }), JSON.stringify(confirma()));
+  ver('2h sin origen: el boton dice "Vaciar"', boton()?.textContent === 'Vaciar', boton()?.textContent);
+  capa()?.querySelector('.cp-confirma-vaciar')?.click();
+  ver('2h sin origen: vacia como hoy', await esperar(() => C.leer('100').length === 0));
+
+  // B. Un pedido del cliente abierto, con su numero en la bandeja
+  ver('2h abre el CLI-1', await abrirCli('h-1'), foto());
+  C.agregar('P003', 2);   // lo que carga el vendedor
+  ver('2h (premisa) con la clave de los otros pedidos (el CLI-2 tambien tiene P001)', !!claveOtros());
+  await redibujar();
+  ver('2h con origen: el boton dice "Dejar sin revisar"', boton()?.textContent === 'Dejar sin revisar', boton()?.textContent);
+  ver('2h la confirmacion nombra el pedido y dice que pasa', await abrirConfirma() &&
+    conOrigen('¿Dejar sin revisar?', UNO('El pedido N° CLI-1')), JSON.stringify(confirma()));
+  ver('2h ... el foco queda en Cancelar', p.w.document.activeElement === capa()?.querySelector('.cp-confirma-cancelar'),
+    p.w.document.activeElement?.className);
+  const antes = foto();
+  capa()?.querySelector('.cp-confirma-cancelar')?.click();
+  ver('2h Cancelar no cambia nada', !capa() && foto() === antes, foto());
+  await abrirConfirma();
+  p.w.document.dispatchEvent(new p.w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  ver('2h Escape no cambia nada', !capa() && foto() === antes, foto());
+  await abrirConfirma();
+  capa()?.dispatchEvent(new p.w.MouseEvent('click', { bubbles: true }));
+  ver('2h tocar afuera no cambia nada', !capa() && foto() === antes, foto());
+
+  // Confirmar: la misma accion de hoy
+  await abrirConfirma();
+  const llamadasAntes = p.ctl.cuerpos.length;
+  capa()?.querySelector('.cp-confirma-vaciar')?.click();
+  ver('2h "Dejar sin revisar" vacia el carrito y borra el origen, sus articulos y los otros pedidos',
+    await esperar(() => C.getOrigen('100') === '' && C.leer('100').length === 0) &&
+    C.getOrigenSkus('100').length === 0 && !claveOtros(), foto());
+  await tick(6);
+  ver('2h ... sin llamar al servidor', p.ctl.cuerpos.length === llamadasAntes,
+    JSON.stringify(p.ctl.cuerpos.slice(llamadasAntes).map(b => b.accion)));
+  ver('2h ... el CLI-1 sigue en la bandeja, sin revision', await bandeja() && !!fila('h-1') &&
+    !cab().some(f => col(f, 'id_pedido_origen') === 'h-1'));
+  p.Q('#panel-revision')?.remove();
+
+  // C. Varios origenes (la app de hoy abre uno solo; desde la 3b la clave es una lista)
+  await p.w.busquedaClientes.seleccionarCliente('100');
+  C.agregar('P001', 1);
+  const conOrigenes = async (lista, det, nombre) => {
+    C.setOrigen(lista, ['P001']);
+    ver(nombre, await abrirConfirma() && conOrigen('¿Dejar sin revisar?', det) &&
+      boton()?.textContent === 'Dejar sin revisar', JSON.stringify(confirma()));
+    capa()?.querySelector('.cp-confirma-cancelar')?.click();
+  };
+  await conOrigenes('h-1,h-2', VARIOS('Los pedidos N° CLI-1 y CLI-2'), '2h dos origenes: "los pedidos N° CLI-1 y CLI-2"');
+  await conOrigenes('h-1,h-2,h-3', VARIOS('Los pedidos N° CLI-1, CLI-2 y CLI-3'), '2h tres origenes: "CLI-1, CLI-2 y CLI-3"');
+  await conOrigenes(' h-2 , h-1,h-2,, ', VARIOS('Los pedidos N° CLI-2 y CLI-1'), '2h con espacios y repetidos: los dos, una vez cada uno');
+
+  // D. Texto neutro: si algun pedido abierto no tiene numero en la bandeja
+  await conOrigenes('no-esta', UNO('El pedido del cliente'), '2h el pedido abierto no esta en la bandeja: texto neutro');
+  await conOrigenes('h-1,no-esta', VARIOS('Los pedidos del cliente'), '2h uno de dos fuera de la bandeja: texto neutro, sin numeros parciales');
+  for (const [modo, quitar] of [['vacio', x => { x.numero = ''; }], ['sin la propiedad', x => { delete x.numero; }]]) {
+    p.ctl.numeroDe = x => { if (x.id === 'h-1') quitar(x); };
+    await p.w.Revision.consultarPendientes();
+    await conOrigenes('h-1', UNO('El pedido del cliente'), `2h en la bandeja con el numero ${modo}: texto neutro`);
+    await conOrigenes('h-1,h-2', VARIOS('Los pedidos del cliente'), `2h de dos, uno con el numero ${modo}: texto neutro`);
+  }
+  // La bandeja todavia no cargo (sin token la consulta deja la lista vacia)
+  p.ctl.numeroDe = null;
+  const token = sessionStorage.getItem('authToken');
+  sessionStorage.removeItem('authToken');
+  await p.w.Revision.consultarPendientes();
+  sessionStorage.setItem('authToken', token);
+  await conOrigenes('h-1', UNO('El pedido del cliente'), '2h con la bandeja vacia: texto neutro');
+  await p.w.Revision.consultarPendientes();
+  await conOrigenes('h-1', UNO('El pedido N° CLI-1'), '2h con la bandeja de vuelta: el numero otra vez');
+
+  // E. Un numero con HTML se muestra como texto
+  p.ctl.numeroDe = x => { if (x.id === 'h-1') x.numero = '<b>CLI-1</b>'; };
+  await p.w.Revision.consultarPendientes();
+  C.setOrigen('h-1', ['P001']);
+  ver('2h un numero con HTML se muestra como texto', await abrirConfirma() &&
+    confirma().det === UNO('El pedido N° <b>CLI-1</b>') && !capa()?.querySelector('b'), capa()?.innerHTML);
+  capa()?.querySelector('.cp-confirma-cancelar')?.click();
+  p.ctl.numeroDe = null;
+  await p.w.Revision.consultarPendientes();
+
+  // F. Varios origenes: confirmar hace lo mismo (vacia y borra la lista entera)
+  C.setOrigen('h-1,h-2', ['P001']);
+  await abrirConfirma();
+  capa()?.querySelector('.cp-confirma-vaciar')?.click();
+  ver('2h con dos origenes, "Dejar sin revisar" vacia y borra el origen', await esperar(() =>
+    C.getOrigen('100') === '' && C.leer('100').length === 0), foto());
+
+  // G. Despues de confirmar la revision, el carrito ya no tiene origen: vuelve a "Vaciar"
+  p.Q('#carrito-panel .cp-cerrar')?.click();
+  ver('2h abre el CLI-3', await abrirCli('h-3'));
+  await esperar(() => !!p.Q('#carrito-panel .cp-confirmar'));
+  await dormir(300);
+  p.Q('#carrito-panel .cp-confirmar')?.click();
+  ver('2h confirma la revision del CLI-3', await esperar(() => !!p.Q('#carrito-panel .cp-exito'), 8000),
+    p.Q('#carrito-panel')?.textContent.slice(0, 200));
+  p.Q('#carrito-panel .cp-cerrar')?.click();
+  await p.w.busquedaClientes.seleccionarCliente('100');
+  C.agregar('P002', 1);
+  await redibujar();
+  ver('2h despues de confirmar la revision: sin origen y el boton vuelve a decir "Vaciar"',
+    C.getOrigen('100') === '' && boton()?.textContent === 'Vaciar', boton()?.textContent);
 }
 await terminar(p);
 
