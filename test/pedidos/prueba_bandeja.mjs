@@ -2,7 +2,8 @@
 // jsdom: pedidos incompletos, impresion sin confirmar, lineas sin cabecera, altas
 // el origen del precio anterior y los totales de observaciones con articulos a
 // verificar en la hoja de facturacion, y el cambio de cliente (recuadro de
-// reemplazo, barrido del paginado con el recuadro, distintivo y marcado).
+// reemplazo, barrido del paginado con el recuadro, distintivo y marcado), y la linea
+// de origen de una revision (tanda 2c: "Pedido del cliente", con barrido del paginado).
 // Servidor simulado. Uso, desde la raiz del proyecto:
 //   node test/pedidos/prueba_bandeja.mjs
 import { readFileSync } from 'fs';
@@ -1046,6 +1047,152 @@ ver('V9 total 0: bloque oculto', $('#im-huerfanas').hidden && !$('#im-huerfanas'
   w.Api.llamar = apiAntes;
   await cerrarAvisos();
   console.log(`Casos del cambio de cliente: ${ok + fallas - antesR}`);
+}
+
+
+// =====================================================================
+// LINEA DE ORIGEN (tanda 2c): una revision de pedidos del cliente dice de cuales
+// sale ("Pedido del cliente: CLI-13 (01/12)"), pegada debajo del encabezado de la
+// primera hoja de preparacion y de la primera de facturacion (en la hoja unica,
+// una sola vez arriba). Un pedido sin origen, como hoy. Las diferencias con lo
+// que pidio el cliente no se imprimen. Barrido del paginado con la linea: ninguna
+// hoja se pasa del alto. Datos sinteticos
+{
+  const antesO = ok + fallas;
+  const espera = ms => new Promise(r => setTimeout(r, ms));
+  const cerrarAvisos = async () => {
+    for (let k = 0; k < 60 && !$('#ih-aviso')?.hidden; k++) {
+      const bs = $$('#ih-aviso button');
+      if (bs.length) bs[bs.length - 1].click();
+      await espera(50); await tick(10);
+    }
+  };
+  const cont = () => document.getElementById('ih-hojas');
+  const hojas = numero => [...cont().querySelectorAll('section.ih-hoja')].filter(s => s.textContent.includes('N° ' + numero));
+  const esFact = s => !!s.querySelector('header.ih-cab-fact, .ih-cab-cont') && s.textContent.includes('Facturación') && !s.querySelector('.ih-franja, .ih-firmas');
+  const mm = k => parseFloat(cont().style.getPropertyValue('--ih-' + k));
+  const ALTO_TR = { 'ih-piso-fact': 'piso-fact', 'ih-obs-lado-fact': 'piso-fact', 'ih-obs-nota-fact': 'piso-fact', 'ih-promo-enc-fact': 'piso-fact',
+    'ih-obs-tit-fact': 'obs-tit-fact', 'ih-obs-det-fact': 'obs-tit-fact', 'ih-obs-cab-fact': 'obs-tit-fact', 'ih-promo-cab-fact': 'obs-tit-fact' };
+  // Alto de una hoja sumando lo impreso con los altos del CSS (--ih-*), con la linea de origen
+  const altoHoja = s => {
+    let h = 0;
+    const n = sel => s.querySelectorAll(sel).length;
+    h += n('footer.ih-pie') * mm('pie');
+    h += n('header.ih-cab-prep') * mm('cab-prep') + n('header.ih-cab-cont') * mm('cab-cont') + n('header.ih-cab-fact') * mm('cab-fact');
+    h += n('div[class="ih-obs"]') * mm('obs') + n('.ih-reimp') * mm('reimp') + n('.ih-reemplazo') * mm('reemplazo');
+    h += n('.ih-origen') * mm('origen');
+    s.querySelectorAll('.ih-obs-caja').forEach(c => { h += mm('obs-cab') + Number(/\+ ([\d.]+)mm\)/.exec(c.getAttribute('style') || '')?.[1] || 0); });
+    h += n('.ih-franja') * mm('franja');
+    s.querySelectorAll('.ih-grilla').forEach(g => { h += Number(/repeat\((\d+),/.exec(g.getAttribute('style') || '')?.[1] || 0) * mm('fila'); });
+    h += n('.ih-firmas') * mm('firmas') + n('.ih-separador') * mm('separador');
+    s.querySelectorAll('table.ih-tabla').forEach(t => {
+      h += mm('fila-fact');
+      t.querySelectorAll('tbody tr').forEach(tr => {
+        const clase = ALTO_TR[tr.className];
+        const veces = Number(/\* (\d+)\)/.exec(tr.getAttribute('style') || '')?.[1] || 1);
+        h += clase ? mm(clase) : veces * mm('fila-fact');
+      });
+    });
+    h += n('.ih-firmas-fact') * (mm('totales') + mm('firmas-fact'));
+    return h;
+  };
+  // Las fechas: el 03/12 a las 02:30 UTC es el 02/12 en Argentina
+  const O13 = { numero: 'CLI-13', fecha: '2026-12-01T13:00:00Z' }, O15 = { numero: 'CLI-15', fecha: '2026-12-03T02:30:00Z' };
+  const conOrigen = (id, numero, n, origenes, extra = {}) => ped(id, numero, n, n, { origenes, ...extra });
+  const lineasOrigen = ss => ss.flatMap(s => [...s.querySelectorAll('.ih-origen')]);
+  const textoO = el => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+  const imprimirYEsperar = async (peds, t = 60) => { await cerrarAvisos(); Hojas.imprimir(peds, { reimpresion: true }); await tick(t); };
+
+  // O1: un pedido del cliente, hoja unica: una sola linea, arriba, pegada al encabezado de preparacion
+  await imprimirYEsperar([conOrigen('O1', 'APP-201', 1, [O13])]);
+  const s1 = hojas('APP-201'), l1 = lineasOrigen(s1);
+  ver('O1 hoja unica con la facturacion abajo: una sola linea de origen', s1.length === 1 && !!s1[0].querySelector('.ih-separador') && l1.length === 1,
+    `${s1.length} hojas, ${l1.length} lineas`);
+  ver('O1 el texto: "Pedido del cliente: CLI-13 (01/12)"', textoO(l1[0]) === 'Pedido del cliente: CLI-13 (01/12)', textoO(l1[0]));
+  ver('O1 pegada al encabezado de preparacion', !!l1[0]?.previousElementSibling?.matches('header.ih-cab-prep'));
+
+  // O2: dos pedidos del cliente, pedido largo: en la primera de preparacion y en la primera de facturacion
+  await imprimirYEsperar([conOrigen('O2', 'APP-202', 120, [O13, O15])], 80);
+  const s2 = hojas('APP-202'), prep2 = s2.filter(s => !esFact(s)), fact2 = s2.filter(esFact);
+  ver('O2 varias hojas de cada una', prep2.length >= 2 && fact2.length >= 2, `${prep2.length} prep, ${fact2.length} fact`);
+  const DOS = 'Pedidos del cliente: CLI-13 (01/12) · CLI-15 (02/12)';
+  ver('O2 en la primera de preparacion, con los dos y la fecha de Argentina', textoO(prep2[0]?.querySelector('.ih-origen')) === DOS,
+    textoO(prep2[0]?.querySelector('.ih-origen')));
+  ver('O2 en la primera de facturacion, pegada a su encabezado', textoO(fact2[0]?.querySelector('.ih-origen')) === DOS &&
+    !!fact2[0]?.querySelector('.ih-origen')?.previousElementSibling?.matches('header.ih-cab-fact'));
+  ver('O2 solo en esas dos: las de continuacion no la llevan', s2.map(s => s.querySelectorAll('.ih-origen').length).join() ===
+    s2.map(s => (s === prep2[0] || s === fact2[0] ? 1 : 0)).join(), s2.map(s => s.querySelectorAll('.ih-origen').length).join());
+
+  // O3: un pedido que no viene de ningun pedido del cliente: ni linea ni lugar reservado (igual que hoy)
+  await imprimirYEsperar([conOrigen('O3a', 'APP-203', 40, []), ped('O3b', 'APP-204', 40, 40)], 80);
+  const sinA = hojas('APP-203'), sinB = hojas('APP-204');
+  ver('O3 sin origen (vacio o sin el campo): ninguna linea', !lineasOrigen(sinA).length && !lineasOrigen(sinB).length &&
+    !/Pedidos? del cliente/.test(sinA.concat(sinB).map(s => s.textContent).join(' ')));
+  ver('O3 sin origen: las mismas hojas y el mismo alto con origenes vacio que sin el campo',
+    sinA.length === sinB.length && sinA.map(altoHoja).join() === sinB.map(altoHoja).join(), `${sinA.map(altoHoja)} | ${sinB.map(altoHoja)}`);
+
+  // O4: sin numero, sin fecha, escapado y mas de 6
+  const ocho = Array.from({ length: 8 }, (_, k) => ({ numero: 'CLI-' + (20 + k), fecha: '' }));
+  await imprimirYEsperar([
+    conOrigen('O4a', 'APP-205', 1, [{ numero: '', fecha: '' }]),
+    conOrigen('O4b', 'APP-206', 1, [{ numero: 'CLI-9', fecha: '' }]),
+    conOrigen('O4c', 'APP-207', 1, [{ numero: '<b class="iny2c">X</b>', fecha: 'no es fecha' }]),
+    conOrigen('O4d', 'APP-208', 1, ocho)]);
+  ver('O4 un id que no esta: "sin número"', textoO(lineasOrigen(hojas('APP-205'))[0]) === 'Pedido del cliente: sin número',
+    textoO(lineasOrigen(hojas('APP-205'))[0]));
+  ver('O4 sin fecha: solo el numero', textoO(lineasOrigen(hojas('APP-206'))[0]) === 'Pedido del cliente: CLI-9');
+  ver('O4 el numero se escapa y una fecha invalida no se muestra', !cont().querySelector('b.iny2c') &&
+    textoO(lineasOrigen(hojas('APP-207'))[0]) === 'Pedido del cliente: <b class="iny2c">X</b>', textoO(lineasOrigen(hojas('APP-207'))[0]));
+  ver('O4 mas de 6: los 6 primeros y "y 2 más"', textoO(lineasOrigen(hojas('APP-208'))[0]) ===
+    'Pedidos del cliente: CLI-20 · CLI-21 · CLI-22 · CLI-23 · CLI-24 · CLI-25 y 2 más', textoO(lineasOrigen(hojas('APP-208'))[0]));
+
+  // O5: las diferencias con lo que pidio el cliente nunca se imprimen, aunque lleguen en el pedido
+  await imprimirYEsperar([conOrigen('O5', 'APP-209', 3, [O13], {
+    diferencias: { texto: 'v1 · CLI-13\nS1 · pidió 9 · va 1 · NOMBRE-DIF', legible: true, items: [{ sku: 'S1', nombre: 'NOMBRE-DIF', pidio: 9, va: 1 }] },
+    diferenciasCliente: 'v1 · CLI-13\nS1 · pidió 9 · va 1 · NOMBRE-DIF' })]);
+  const t5 = hojas('APP-209').map(s => s.textContent).join(' ');
+  ver('O5 las diferencias no aparecen en ninguna hoja', t5.length > 0 && !t5.includes('NOMBRE-DIF') && !t5.includes('pidió') &&
+    !t5.includes('Cambios respecto'), t5.slice(0, 120));
+
+  // O6: barrido del paginado con la linea (y con el recuadro de cambio de cliente y el
+  // renglon viejo de observaciones en parte de los casos): pedidos de 1 a 110 lineas
+  const REEMP = { cuenta: '40147', nombre: 'FERRETERIA VIEJA', fechaImpresion: '2026-11-25T13:42:00Z' };
+  const casos = [];
+  for (let n = 1; n <= 110; n++) {
+    casos.push(conOrigen('OB' + n, 'APP-' + (2000 + n), n, n % 2 ? [O13] : [O13, O15],
+      { ...(n % 3 === 0 ? { motivo: 'PAGA TOTAL DE BOLETA' } : {}), ...(n % 4 === 0 ? { reemplaza: REEMP, cliente: '20271' } : {}) }));
+  }
+  let desbordes = [], malUbicados = 0, sueltos = 0, vistos = 0, primeraLlena = 0, factAparte = 0, maxAlto = 0;
+  for (let desde = 1; desde <= 110; desde += 10) {
+    await imprimirYEsperar(casos.slice(desde - 1, desde + 9), 120);
+    for (let n = desde; n < Math.min(desde + 10, 111); n++) {
+      const num = 'APP-' + (2000 + n);
+      const ss = hojas(num);
+      if (ss.length) vistos++;
+      const prep = ss.filter(s => !esFact(s)), fact = ss.filter(esFact);
+      ss.forEach((s, k) => {
+        const a = altoHoja(s);
+        maxAlto = Math.max(maxAlto, a);
+        if (a > mm('hoja') + 0.001) desbordes.push(`${num} hoja ${k + 1}: ${a.toFixed(1)} mm`);
+      });
+      const esperado = s => (s === prep[0] || s === fact[0] ? 1 : 0);
+      ss.forEach(s => { if (s.querySelectorAll('.ih-origen').length !== esperado(s)) malUbicados++; });
+      // Pegada al encabezado, o al recuadro de cambio de cliente que va pegado al encabezado
+      lineasOrigen(ss).forEach(o => { if (!o.previousElementSibling?.matches('header.ih-cab-prep, header.ih-cab-fact, .ih-reemplazo')) sueltos++; });
+      if (fact.length) factAparte++;
+      if (prep.length > 1 && mm('hoja') - altoHoja(prep[0]) < mm('fila') + mm('firmas')) primeraLlena++;
+    }
+  }
+  ver('O6 el barrido imprimio los 110 pedidos', vistos === 110, vistos);
+  ver('O6 ninguna hoja se pasa del alto (280 mm) con la linea de origen', desbordes.length === 0, desbordes.slice(0, 5).join(' | '));
+  ver('O6 la linea solo en la primera de preparacion y en la primera de facturacion', malUbicados === 0, malUbicados);
+  ver('O6 la linea nunca queda separada del encabezado', sueltos === 0, sueltos);
+  ver('O6 el barrido llega a los casos exigentes: primera hoja llena y facturacion aparte', primeraLlena > 0 && factAparte > 0,
+    `${primeraLlena} llenas, ${factAparte} con facturacion aparte, alto maximo ${maxAlto.toFixed(1)} mm`);
+  console.log(`Barrido de la linea de origen: 110 pedidos, ${primeraLlena} con la primera hoja de preparacion llena, ` +
+    `${factAparte} con facturacion aparte, hoja mas alta ${maxAlto.toFixed(1)} de ${mm('hoja')} mm`);
+  await cerrarAvisos();
+  console.log(`Casos de la linea de origen: ${ok + fallas - antesO}`);
 }
 
 console.log(`\n${ok}/${ok + fallas} pruebas bien`);
