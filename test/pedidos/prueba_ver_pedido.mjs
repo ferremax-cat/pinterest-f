@@ -9,7 +9,9 @@
 // pinte una hoja cerrada. "Por cliente": elegir el cliente, el periodo, una
 // respuesta tardia de otro periodo, "hay mas", el estado para volver, y que
 // pintar dos veces sobre el mismo contenedor no duplique los clics. Las
-// llamadas: 1 reintento y 12 s. Datos sinteticos; no conecta a nada.
+// llamadas: 1 reintento y 12 s. Las diferencias con lo que pidio el cliente (tanda
+// 2c): armadas con las funciones reales del servidor (Codigo.gs, sin conectar a nada).
+// Datos sinteticos; no conecta a nada.
 // Uso, desde la raiz del proyecto:
 //   node test/pedidos/prueba_ver_pedido.mjs
 import { JSDOM, prepararModulos } from './preparar.mjs';
@@ -299,6 +301,156 @@ ver('por cliente: si la lista de clientes no carga, no se cae', texto(cont3).inc
     [...normal.querySelectorAll('.cc-aviso')].every(p => p.textContent.trim() !== ''), texto(normal).slice(0, 300));
   const esc11 = armar(pedidoBase({ revisionDe: '<i class="zz-marca">X</i>' }));
   ver('vista: el numero se escapa', esc11.querySelector('.zz-marca') === null && texto(esc11).includes('<i class="zz-marca">X</i>'));
+}
+
+
+// ---------- diferencias con lo que pidio el cliente (tanda 2c) ----------
+// Armadas con las funciones reales del servidor (textoDiferencias, que escribe la
+// celda, y leerDiferencias, que la lee para ver_pedido): la forma es la de la 2b
+{
+  const { createRequire } = await import('module');
+  const { crearServidor } = createRequire(import.meta.url)('./servidor_simulado.cjs');
+  const S = crearServidor().ctx;
+  const L = (sku, nombre, cant, orden) => ['x', orden, sku, nombre, cant];
+  const dif = (origenes, rev, motivo = '') => S.leerDiferencias(S.textoDiferencias(origenes, rev, motivo).texto);
+  const seccion = d => armar(pedidoBase({ revisionDe: 'CLI-13', ...d }));
+  const items = c => [...c.querySelectorAll('.vp-dif-item')].map(texto);
+  const TIT = 'Cambios respecto de lo que pidió el cliente';
+  // Sin color de alerta: ni las clases de aviso ni un color inline con matiz (rojo,
+  // naranja). El gris de consulta si se acepta (canales parejos), y la negrita no es color
+  const esGris = v => {
+    const s = String(v).trim().toLowerCase();
+    let m, rgb;
+    if ((m = s.match(/^#([0-9a-f]{3})$/))) rgb = [...m[1]].map(h => parseInt(h + h, 16));
+    else if ((m = s.match(/^#([0-9a-f]{6})$/))) rgb = [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16));
+    else if ((m = s.match(/^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/))) rgb = m.slice(1, 4).map(Number);
+    else return false;
+    return Math.max(...rgb) - Math.min(...rgb) <= 32;
+  };
+  const coloresInline = x => [x, ...x.querySelectorAll('[style]')].flatMap(e =>
+    [...(e.getAttribute('style') || '').matchAll(/(?:^|;)\s*([\w-]*color|background)\s*:\s*([^;]+)/gi)].map(m => m[2]));
+  const sinAlerta = c => [...c.querySelectorAll('.vp-dif')].every(x => !x.matches('.cc-aviso, .cc-error') &&
+    !x.querySelector('.cc-aviso, .cc-error') && coloresInline(x).every(esGris));
+  ver('(premisa) el control de color: acepta el gris, rechaza el rojo, el naranja y los nombres',
+    esGris('#6b7280') && esGris('#777') && esGris('rgb(107, 114, 128)') && !esGris('#c62828') && !esGris('#ff9404') &&
+    !esGris('red') && !esGris('rgb(200,30,30)'));
+  // Como se ve cada linea: lo que sale en negrita, como ultimo elemento; los numeros
+  // de pedido en gris, solo ellos (las cantidades quedan en negro)
+  const forma = li => ({
+    negritas: [...li.querySelectorAll('strong, b, [style*="bold"], [style*="font-weight"]')].map(texto),
+    alFinal: li.lastChild === li.lastElementChild && li.lastElementChild?.matches('strong.vp-dif-va') ? texto(li.lastElementChild) : null,
+    grises: [...li.querySelectorAll('span.vp-dif-pedido')].map(s => [s.textContent, s.getAttribute('style')]),
+  });
+  const formas = c => [...c.querySelectorAll('.vp-dif-item')].map(forma);
+  const GRIS = 'color:#6b7280';
+  const sinResaltar = c => !c.querySelector('.vp-dif strong, .vp-dif b, .vp-dif span.vp-dif-pedido, .vp-dif [style*="bold"], .vp-dif [style*="font-weight"]');
+
+  // null (no viene de un pedido del cliente, o es anterior a la 2b): la seccion no aparece
+  ver('diferencias null: sin seccion', !armar(pedidoBase({ diferencias: null })).querySelector('.vp-dif') &&
+    !armar(pedidoBase()).querySelector('.vp-dif') && !texto(armar(pedidoBase({ diferencias: null }))).includes('Cambios respecto'));
+
+  // Con diferencias, un pedido del cliente: plegada y cerrada, con el conteo y una linea por articulo
+  const d1 = dif([{ numero: 'CLI-13', lineas: [L('P1', 'Martillo', 4, 1), L('P2', 'Pinza', 2, 2), L('P3', 'Llave', 1, 3)] }],
+    [{ sku: 'P1', nombre: 'Martillo', cantidad: 2 }, { sku: 'P3', nombre: 'Llave', cantidad: 1 }, { sku: 'P9', nombre: 'Agregado', cantidad: 2 }]);
+  ver('(premisa) el servidor lo lee como medido, con tres articulos', d1?.legible === true && d1.medido === true && d1.items.length === 3,
+    JSON.stringify(d1));
+  const c1 = seccion({ diferencias: d1 });
+  const det1 = c1.querySelector('details.vp-dif');
+  ver('diferencias: plegada y cerrada, con el titulo y el conteo', !!det1 && !det1.open &&
+    texto(det1.querySelector('summary')) === TIT + ' (3)', texto(det1?.querySelector('summary')));
+  ver('diferencias: "Comparado con: CLI-13" y las lineas exactas (menos, no va, no lo pidio)',
+    texto(c1.querySelector('.vp-dif-pedidos')) === 'Comparado con: CLI-13' &&
+    JSON.stringify(items(c1)) === JSON.stringify(['P1 · Martillo · pidió 4 (CLI-13) · va 2', 'P2 · Pinza · pidió 2 (CLI-13) · no va',
+      'P9 · Agregado · no lo pidió · va 2']), JSON.stringify(items(c1)));
+  ver('diferencias: despues del aviso de la revision y antes de las observaciones',
+    !!det1 && [...c1.querySelectorAll('.cc-aviso')].some(a => a.textContent.includes('Revisión del pedido') &&
+      (a.compareDocumentPosition(det1) & 4)) && !!(det1.compareDocumentPosition(c1.querySelector('.vp-obs-sin, details.vp-obs:not(.vp-dif)')) & 4));
+  ver('diferencias: sin color de alerta', sinAlerta(c1));
+
+  // Varios pedidos del cliente: el desglose
+  const d2 = dif([{ numero: 'CLI-13', lineas: [L('P1', 'Martillo', 2, 1)] }, { numero: 'CLI-15', lineas: [L('P1', 'Martillo', 3, 1)] }],
+    [{ sku: 'P1', nombre: 'Martillo', cantidad: 3 }]);
+  const c2 = seccion({ diferencias: d2 });
+  ver('diferencias de dos pedidos: "pidió 2 (CLI-13) + 3 (CLI-15) · va 3" y "Comparado con: CLI-13 y CLI-15"',
+    JSON.stringify(items(c2)) === JSON.stringify(['P1 · Martillo · pidió 2 (CLI-13) + 3 (CLI-15) · va 3']) &&
+    texto(c2.querySelector('.vp-dif-pedidos')) === 'Comparado con: CLI-13 y CLI-15', JSON.stringify(items(c2)));
+
+  // Negrita y gris (retoque 2c): el texto no cambia, solo como se ve
+  ver('negrita: una sola por linea, al final, y es lo que sale ("va 2", "no va")',
+    JSON.stringify(formas(c1).map(f => [f.negritas, f.alFinal])) ===
+      JSON.stringify([[['va 2'], 'va 2'], [['no va'], 'no va'], [['va 2'], 'va 2']]) &&
+    JSON.stringify(formas(c2).map(f => [f.negritas, f.alFinal])) === JSON.stringify([[['va 3'], 'va 3']]),
+    JSON.stringify([formas(c1), formas(c2)]));
+  ver('negrita: cada linea termina con el texto en negrita', [...c1.querySelectorAll('.vp-dif-item'), ...c2.querySelectorAll('.vp-dif-item')]
+    .every(li => texto(li).endsWith(' · ' + texto(li.querySelector('strong.vp-dif-va')))));
+  ver('gris: el numero de cada pedido, entre parentesis, en gris (uno por pedido; nada en "no lo pidió")',
+    JSON.stringify(formas(c1).map(f => f.grises)) === JSON.stringify([[['(CLI-13)', GRIS]], [['(CLI-13)', GRIS]], []]) &&
+    JSON.stringify(formas(c2).map(f => f.grises)) === JSON.stringify([[['(CLI-13)', GRIS], ['(CLI-15)', GRIS]]]),
+    JSON.stringify([formas(c1).map(f => f.grises), formas(c2).map(f => f.grises)]));
+  ver('gris: las cantidades quedan afuera (en negro): "pidió 2 " + "(CLI-13)" + " + 3 " + "(CLI-15)"',
+    [...c2.querySelector('.vp-dif-item').childNodes].map(n => n.textContent).join('|') === 'P1 · Martillo · pidió 2 |(CLI-13)| + 3 |(CLI-15)| · |va 3',
+    [...c2.querySelector('.vp-dif-item').childNodes].map(n => n.textContent).join('|'));
+  ver('negrita y gris: sin color de alerta (el gris se acepta)', sinAlerta(c1) && sinAlerta(c2) && coloresInline(c2.querySelector('.vp-dif')).length === 2);
+  const cEsc = seccion({ diferencias: { texto: 'x', legible: true, medido: true, pedidos: ['CLI-13'],
+    items: [{ sku: 'P1', nombre: 'M', pidio: 2, porOrigen: [{ numero: '<b class="iny-num">N</b>', cantidad: 2 }], va: 0 }] } });
+  ver('gris: el numero de pedido escapado', !cEsc.querySelector('b.iny-num') &&
+    items(cEsc)[0] === 'P1 · M · pidió 2 (<b class="iny-num">N</b>) · no va' && formas(cEsc)[0].negritas.length === 1, items(cEsc)[0]);
+
+  // Sin diferencias: a la vista, sin plegar
+  const d3 = dif([{ numero: 'CLI-13', lineas: [L('P1', 'Martillo', 2, 1)] }], [{ sku: 'P1', nombre: 'Martillo', cantidad: 2 }]);
+  const c3 = seccion({ diferencias: d3 });
+  const p3 = c3.querySelector('.vp-dif');
+  ver('sin diferencias: el texto, a la vista (fuera de un plegado)', d3?.sinDiferencias === true &&
+    texto(p3) === 'El vendedor no cambió nada de lo que pidió el cliente.' && !p3.closest('details') && p3.tagName === 'P' &&
+    c3.querySelectorAll('.vp-dif').length === 1, texto(p3));
+  ver('sin diferencias: sin color de alerta y sin resaltar', sinAlerta(c3) && sinResaltar(c3));
+
+  // No se pudo calcular: lo dice, con el motivo
+  const d4 = dif([{ numero: 'CLI-13', lineas: [] }], [], 'CLI-13 sin líneas');
+  const c4 = seccion({ diferencias: d4 });
+  ver('sin calcular: "No se pudieron calcular ... (CLI-13 sin líneas)."', d4?.medido === false &&
+    texto(c4.querySelector('.vp-dif')) === 'No se pudieron calcular los cambios respecto de lo que pidió el cliente (CLI-13 sin líneas).' &&
+    sinAlerta(c4) && sinResaltar(c4), texto(c4.querySelector('.vp-dif')));
+
+  // Sin nombres (no entraban) y recortado (ni sin nombres entraban)
+  const muchos = n => Array.from({ length: n }, (_, k) => L('COD-' + (10000 + k), 'Nombre largo de articulo para llenar la celda ' + 'x'.repeat(40), 1, k + 1));
+  const d5 = dif([{ numero: 'CLI-13', lineas: muchos(1200) }], []);
+  const c5 = seccion({ diferencias: d5 });
+  ver('(premisa) 1200 articulos: sin nombres, no recortado', d5?.sinNombres === true && !d5.recortado && d5.items.length === 1200, JSON.stringify({ ...d5, texto: '', items: d5?.items.length }));
+  ver('sin nombres: el aviso y las lineas sin nombre', texto(c5.querySelector('.vp-dif-nota')) === 'Sin nombres: no entraban en la planilla.' &&
+    items(c5)[0] === 'COD-10000 · pidió 1 (CLI-13) · no va' && texto(c5.querySelector('summary')) === TIT + ' (1200)', items(c5)[0]);
+  const d6 = dif([{ numero: 'CLI-13', lineas: muchos(2500) }], []);
+  const c6 = seccion({ diferencias: d6 });
+  ver('(premisa) 2500 articulos: recortado, con los que faltan', d6?.recortado === true && d6.faltan > 0 && d6.items.length + d6.faltan === 2500,
+    JSON.stringify({ items: d6?.items.length, faltan: d6?.faltan }));
+  ver('recortado: lo dice al final, con cuantos faltan, y el conteo los incluye',
+    texto(c6.querySelector('.vp-dif-recortado')) === `… y ${d6.faltan} cambios más que no entraron en la planilla.` &&
+    c6.querySelector('details.vp-dif ul').lastElementChild === c6.querySelector('.vp-dif-recortado') &&
+    texto(c6.querySelector('summary')) === TIT + ' (2500)', texto(c6.querySelector('.vp-dif-recortado')));
+  const c6b = seccion({ diferencias: { ...d6, faltan: 1 } });
+  ver('recortado de 1: en singular', texto(c6b.querySelector('.vp-dif-recortado')) === '… y 1 cambio más que no entró en la planilla.');
+
+  // Editado a mano: el texto tal cual, plegado y escapado
+  const crudo = 'lo edito alguien\n<b class="iny-dif">x</b>  con  espacios';
+  const d7 = S.leerDiferencias(crudo);
+  const c7 = seccion({ diferencias: d7 });
+  const det7 = c7.querySelector('details.vp-dif');
+  ver('(premisa) el servidor lo lee como no legible', d7?.legible === false);
+  ver('editado a mano: plegado, con el aviso y el texto tal cual', !!det7 && !det7.open && texto(det7.querySelector('summary')) === TIT &&
+    texto(det7.querySelector('.vp-dif-nota')) === 'Este registro se editó a mano en la planilla; se muestra tal cual:' &&
+    det7.querySelector('pre.vp-dif-texto')?.textContent === crudo, det7?.innerHTML.slice(0, 300));
+  ver('editado a mano: escapado, sin color de alerta y sin resaltar', !c7.querySelector('b.iny-dif') && sinAlerta(c7) && sinResaltar(c7));
+
+  // El nombre y el codigo vienen del pedido: escapados
+  const d8 = dif([{ numero: 'CLI-13', lineas: [L('<i class="iny-sku">S</i>', '<img class="iny-nom">', 2, 1)] }], []);
+  const c8 = seccion({ diferencias: d8 });
+  ver('diferencias: codigo y nombre escapados', !c8.querySelector('i.iny-sku, img.iny-nom') &&
+    items(c8)[0] === '<i class="iny-sku">S</i> · <img class="iny-nom"> · pidió 2 (CLI-13) · no va', items(c8)[0]);
+
+  // Una forma rota no rompe la vista: el texto tal cual
+  const c9 = seccion({ diferencias: { texto: 'v1 · CLI-13\nraro', legible: true, medido: true, items: [null] } });
+  ver('forma inesperada: la vista se arma igual, con el texto tal cual', c9.querySelectorAll('.vp-linea').length === 90 &&
+    c9.querySelector('pre.vp-dif-texto')?.textContent === 'v1 · CLI-13\nraro');
 }
 
 console.log(`\n${ok}/${ok + fallas} pruebas bien`);

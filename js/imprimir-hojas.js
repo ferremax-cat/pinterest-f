@@ -93,6 +93,9 @@ const MM = {
   hoja: 280, cabPrep: 34, obs: 14, cabCont: 9, franja: 7, fila: 19,
   firmas: 40, pie: 6, cabFact: 26, filaFact: 5.5, totales: 26,
   firmasFact: 14, separador: 8, reimp: 9,
+  // Renglon "Pedido del cliente" de una revision (tanda 2c): debajo del
+  // encabezado de la primera hoja de preparacion y de facturacion
+  origen: 6,
   // Recuadro "CAMBIO DE CLIENTE" (pedido que cambio de cuenta despues de
   // imprimirse): solo en la primera hoja de preparacion y de facturacion
   reemplazo: 30,
@@ -555,11 +558,12 @@ const altoFilaObs = f => (f.tipo === 'obsItem' && f.foto ? MM.obsFilaFoto : MM.o
  * Reparte los pisos en hojas. Cada piso abre con su franja y sigue con
  * renglones de dos columnas; si no entra, continua en la hoja siguiente.
  */
-function paginarPrep(pisos, conObs, conReimp, filasObs = [], conReemplazo = false) {
+function paginarPrep(pisos, conObs, conReimp, filasObs = [], conReemplazo = false, conOrigen = false) {
   const hojas = [];
   const nueva = primera => {
     const cab = primera
-      ? MM.cabPrep + (conObs ? MM.obs : 0) + (conReimp ? MM.reimp : 0) + (conReemplazo ? MM.reemplazo : 0)
+      ? MM.cabPrep + (conObs ? MM.obs : 0) + (conReimp ? MM.reimp : 0) + (conReemplazo ? MM.reemplazo : 0) +
+        (conOrigen ? MM.origen : 0)
       : MM.cabCont;
     const h = { primera, bloques: [], firmas: false, usado: cab + MM.pie };
     hojas.push(h);
@@ -805,6 +809,40 @@ function htmlReemplazo(p, c) {
       <div class="ih-reemplazo-fila ih-reemplazo-si"><b>ENTREGAR A:</b> ${esc(c.cuenta)} · ${esc(c.nombre)}</div>
       <div class="ih-reemplazo-fila">Retirar y destruir la hoja anterior.</div>
     </div>`;
+}
+
+// ---------- linea de origen (tanda 2c) ----------
+
+// Una revision de pedidos del cliente: de cuales sale, con su fecha, como los
+// manda pedidos_para_imprimir (origenes: [{ numero, fecha }]). Las diferencias
+// con lo que pidio el cliente NO van en ninguna hoja
+const MAX_ORIGENES_HOJA = 6;
+
+/** "Pedido del cliente: CLI-13 (01/12)", o los varios. Vacio si no viene de ninguno */
+function textoOrigen(p) {
+  const os = Array.isArray(p.origenes) ? p.origenes.filter(o => o && typeof o === 'object') : [];
+  if (!os.length) return '';
+  const uno = o => {
+    const n = String(o.numero ?? '').trim() || 'sin número';
+    const f = o.fecha ? new Date(o.fecha) : null;
+    // dd/mm con cero adelante: solo con dia y mes, el formato del navegador puede dar "1/12"
+    const pt = f && !isNaN(f) ? Object.fromEntries(new Intl.DateTimeFormat('es-AR', { timeZone: ZONA, day: 'numeric', month: 'numeric' })
+      .formatToParts(f).map(x => [x.type, x.value])) : null;
+    const d = pt ? String(pt.day).padStart(2, '0') + '/' + String(pt.month).padStart(2, '0') : '';
+    return d ? `${n} (${d})` : n;
+  };
+  const vistos = os.slice(0, MAX_ORIGENES_HOJA).map(uno);
+  const resto = os.length - vistos.length;
+  return (os.length > 1 ? 'Pedidos del cliente: ' : 'Pedido del cliente: ') + vistos.join(' · ') +
+    (resto > 0 ? ` y ${resto} más` : '');
+}
+
+/** El renglon, pegado debajo del encabezado. Alto fijo (MM.origen): una sola linea */
+function htmlLineaOrigen(c) {
+  if (!c.origen) return '';
+  return '<div class="ih-origen" style="height:calc(var(--ih-origen) - 1mm);line-height:calc(var(--ih-origen) - 1mm);' +
+    'margin-top:1mm;font-size:10pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' +
+    `${esc(c.origen)}</div>`;
 }
 
 function htmlCabCont(titulo, c) {
@@ -1055,10 +1093,15 @@ function armarPedido(p, reimpresion) {
       : [p.motivo, p.obsLibre].map(s => String(s ?? '').trim()).filter(Boolean).join(' · '),
     soloObs: !(p.lineas || []).length && Array.isArray(p.observaciones) && p.observaciones.length > 0,
     // Cambio de cliente despues de imprimirse: el numero dice CORREGIDA
-    corregida: !!p.reemplaza?.cuenta
+    corregida: !!p.reemplaza?.cuenta,
+    // Revision de pedidos del cliente: de cuales sale (tanda 2c). Vacio en los demas
+    origen: textoOrigen(p)
   };
   const obs = Array.isArray(p.observaciones) ? p.observaciones : [];
   const reemplazo = c.corregida ? htmlReemplazo(p, c) : '';
+  // Pegado debajo del encabezado de la primera hoja: el recuadro de cambio de
+  // cliente (si lo hay) y la linea de origen (si viene de pedidos del cliente)
+  const tras = reemplazo + htmlLineaOrigen(c);
 
   // Numero de orden: posicion en el pedido original, el mismo en las dos hojas
   const lineas = [...(p.lineas || [])]
@@ -1128,7 +1171,7 @@ function armarPedido(p, reimpresion) {
   } : null;
   const altoCierre = (totales.obs ? MM.totalesObs : MM.totales) + MM.firmasFact;
 
-  const hojasPrep = paginarPrep(pisos, !!c.obs, reimpresion, filasObs, c.corregida);
+  const hojasPrep = paginarPrep(pisos, !!c.obs, reimpresion, filasObs, c.corregida, !!c.origen);
   const ultima = hojasPrep[hojasPrep.length - 1];
   // Con los titulos de piso: la hoja unica mide lo mismo que el paginado
   const altoFact = MM.cabFact + MM.filaFact +
@@ -1138,7 +1181,8 @@ function armarPedido(p, reimpresion) {
 
   // Facturacion aparte: el recuadro de cambio de cliente tambien en su primera
   // hoja. En la hoja unica ya esta arriba, una sola vez
-  const hojasFact = unica ? [] : paginarFact(filasFact, altoCierre, c.corregida ? MM.reemplazo : 0);
+  const hojasFact = unica ? [] : paginarFact(filasFact, altoCierre,
+    (c.corregida ? MM.reemplazo : 0) + (c.origen ? MM.origen : 0));
   const total = hojasPrep.length + hojasFact.length;
 
   const abrirHoja = p.prueba === true
@@ -1148,7 +1192,7 @@ function armarPedido(p, reimpresion) {
   let html = '';
   hojasPrep.forEach((h, i) => {
     let cuerpo = h.primera
-      ? htmlCabPrep(c, lineas.length, reemplazo) + (reimpresion ? htmlReimp(p) : '')
+      ? htmlCabPrep(c, lineas.length, tras) + (reimpresion ? htmlReimp(p) : '')
       : htmlCabCont('Hoja de preparación', c);
     h.bloques.forEach(b => {
       cuerpo += b.tipo === 'franja' ? htmlFranja(b) : b.tipo === 'obs' ? htmlObsPrep(b) : htmlGrilla(b);
@@ -1162,7 +1206,7 @@ function armarPedido(p, reimpresion) {
   });
 
   hojasFact.forEach((h, i) => {
-    html += `${abrirHoja}${htmlBloqueFact(h, c, filasFact, totales, reemplazo)}` +
+    html += `${abrirHoja}${htmlBloqueFact(h, c, filasFact, totales, tras)}` +
       `${htmlPie(c, hojasPrep.length + i + 1, total)}</section>`;
   });
 
