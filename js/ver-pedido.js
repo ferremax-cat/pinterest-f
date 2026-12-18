@@ -136,6 +136,60 @@ function htmlObservaciones(d) {
     </details>`;
 }
 
+/**
+ * Lo que el vendedor cambio respecto de lo que pidio el cliente (tanda 2c), como
+ * lo lee ver_pedido (leerDiferencias en Codigo.gs). Informacion, no advertencia:
+ * sin color de alerta. null: la seccion no va (no viene de un pedido del cliente,
+ * o es anterior a la tanda 2b). Si algo no se puede armar, el texto tal cual
+ */
+const TIT_DIF = 'Cambios respecto de lo que pidió el cliente';
+const unirConY = xs => (xs.length < 2 ? (xs[0] || '') : xs.slice(0, -1).join(', ') + ' y ' + xs[xs.length - 1]);
+const difCruda = texto => `
+    <details class="vp-obs vp-dif vp-dif-crudo">
+      <summary>${TIT_DIF}</summary>
+      <ul><li class="vp-dif-nota">Este registro se editó a mano en la planilla; se muestra tal cual:</li>
+        <li><pre class="vp-dif-texto" style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:0">${esc(texto)}</pre></li></ul>
+    </details>`;
+
+export function htmlDiferencias(df) {
+  if (!df || typeof df !== 'object') return '';
+  try {
+    // Alguien edito la celda a mano: se muestra tal cual, plegado
+    if (df.legible !== true) return difCruda(df.texto);
+    if (df.medido === false) {
+      return `<p class="cc-nota vp-dif vp-dif-sin-calcular">No se pudieron calcular los cambios respecto de lo que pidió el cliente${
+        df.sinCalcular ? ` (${esc(df.sinCalcular)})` : ''}.</p>`;
+    }
+    // Se midio y no hubo cambios: se dice, a la vista (no es lo mismo que no saberlo)
+    if (df.sinDiferencias) return '<p class="cc-nota vp-dif vp-dif-ninguna">El vendedor no cambió nada de lo que pidió el cliente.</p>';
+    const items = Array.isArray(df.items) ? df.items : [];
+    const faltan = df.recortado ? Number(df.faltan) || 0 : 0;
+    // Cada parte sale de los campos que arma el servidor, sin leer el texto. El
+    // texto visible es el mismo de siempre: solo cambia como se ve. En gris (de
+    // consulta) el numero de cada pedido; en negrita, al final, lo que sale. Sin
+    // colores de alerta: recortar es lo normal
+    const gris = n => `<span class="vp-dif-pedido" style="color:#6b7280">(${esc(String(n ?? ''))})</span>`;
+    const pidio = it => (!(Number(it.pidio) > 0) ? esc('no lo pidió')
+      : esc('pidió ') + ((it.porOrigen || []).length
+        ? it.porOrigen.map(o => `${esc(num(o.cantidad))} ${gris(o.numero)}`).join(' + ') : esc(num(it.pidio))));
+    const va = it => `<strong class="vp-dif-va">${esc(Number(it.va) > 0 ? 'va ' + num(it.va) : 'no va')}</strong>`;
+    const pedidos = (df.pedidos || []).map(x => String(x ?? '')).filter(Boolean);
+    return `
+    <details class="vp-obs vp-dif vp-dif-items">
+      <summary>${TIT_DIF} (${items.length + faltan})</summary>
+      <ul>${pedidos.length ? `<li class="vp-dif-pedidos">Comparado con: ${esc(unirConY(pedidos))}</li>` : ''}${
+        items.map(it => `<li class="vp-dif-item">${[esc(String(it.sku ?? '')), esc(String(it.nombre ?? '').trim()), pidio(it), va(it)]
+          .filter(Boolean).join(' · ')}</li>`).join('')}${
+        df.sinNombres ? '<li class="vp-dif-nota">Sin nombres: no entraban en la planilla.</li>' : ''}${
+        faltan ? `<li class="vp-dif-nota vp-dif-recortado">… y ${faltan} ${faltan === 1
+          ? 'cambio más que no entró' : 'cambios más que no entraron'} en la planilla.</li>` : ''}</ul>
+    </details>`;
+  } catch (e) {
+    console.warn('[VerPedido] No se pudieron armar las diferencias:', e);
+    return difCruda(df.texto);
+  }
+}
+
 /** HTML del pedido entero (lo que devuelve ver_pedido) */
 export function htmlPedido(d) {
   const lineas = d.lineas || [];
@@ -166,6 +220,7 @@ export function htmlPedido(d) {
       <p class="vp-total">${esc(fmt(d.totalNeto))}</p>
     </div>
     ${delCliente}${deRevision}
+    ${htmlDiferencias(d.diferencias)}
     ${htmlObservaciones(d)}
     ${buscador}
     <p class="cc-nota vp-sin" hidden>Ninguna línea coincide.</p>
