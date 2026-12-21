@@ -352,6 +352,107 @@ function dibujar() {
   ajustarAltura();
 }
 
+// ---------- revision unificada: lo pedido mas de una vez (tanda 3b-1) ----------
+// Varios pedidos del cliente abiertos juntos: un articulo que esta en dos o mas
+// no entra al carrito hasta que el vendedor elige la cantidad. Sin colores de
+// alerta: elegir es parte de revisar, no un error. Los textos del servidor
+// (numeros, nombres) van escapados
+
+const EST_BOTON_DEC = 'padding:4px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;' +
+  'color:#1f2937;font-size:12px;line-height:1.3;cursor:pointer;white-space:nowrap';
+const EST_ENLACE_DEC = 'padding:0;border:none;background:none;color:#2563eb;font-size:inherit;' +
+  'text-decoration:underline;cursor:pointer';
+
+const numeroDe = p => String(p.numero ?? '').trim() || 'otro pedido';
+// El boton de la suma: "los dos", "los tres"... hasta "los diez"; despues, con numero ("los 11")
+const PALABRAS_TODOS = ['', '', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez'];
+const textoTodos = n => 'los ' + (PALABRAS_TODOS[n] || String(n));
+
+/** "CLI-13 (lun 01/12) × 2 · CLI-15 (mié 03/12) × 3 · vos tenías 4" */
+function htmlDesglose(s) {
+  const partes = (s.pedidos || []).map(p => {
+    const f = window.Carrito.fechaCorta(p.fecha);
+    return `${escHtml(numeroDe(p))}${f ? ` (${escHtml(f)})` : ''} × ${Number(p.cantidad) || 0}`;
+  });
+  if (s.previa) partes.push(`<span class="cp-previa">vos tenías ${Number(s.previa) || 0}</span>`);
+  return partes.join(' · ');
+}
+
+/** El bloque arriba de las lineas: un articulo por fila, con sus botones (o tachado, en "No llevar") */
+function htmlPorDecidir(lista) {
+  if (!lista.length) return '';
+  const items = lista.map(s => {
+    const sku = escHtml(s.sku);
+    const nombre = escHtml(s.nombre || window.productManager?.getProduct(s.sku)?.nombre || s.sku);
+    const noLleva = s.decidida === 0;
+    const cab = `<p class="cp-dec-nombre" style="margin:0;font-size:13px;line-height:1.3;color:${noLleva ? '#6b7280' : '#1f2937'}` +
+      `${noLleva ? ';text-decoration:line-through' : ''}">${nombre} <span style="font-size:11px;color:#6b7280">· ${sku}</span></p>` +
+      `<p class="cp-dec-desglose" style="margin:2px 0 0;font-size:11px;line-height:1.35;color:#4b5563">${htmlDesglose(s)}</p>`;
+    if (noLleva) {
+      return `<div class="cp-decidir cp-dec-nollevar" data-sku="${sku}" style="padding:8px 0;border-top:1px solid #e5e7eb">${cab}
+        <p style="margin:4px 0 0;font-size:12px;color:#374151">No llevar · <button type="button" class="cp-dec-deshacer" data-sku="${sku}" style="${EST_ENLACE_DEC}">Deshacer</button></p></div>`;
+    }
+    const { suma } = window.Carrito.cantidadesPosibles(s);
+    // Un boton por pedido, aunque la cantidad se repita: "2 (CLI-1 y CLI-2)" se leia
+    // como una unidad de cada uno (21/12). Solo con 4 o mas pedidos que piden todos
+    // lo mismo va uno solo, "2 (cada uno)", para no hacer una fila de botones iguales
+    const pedidos = (s.pedidos || []).filter(p => (Number(p.cantidad) || 0) > 0);
+    const cant = p => Number(p.cantidad) || 0;
+    const botonDe = (c, texto) =>
+      `<button type="button" class="cp-dec-elegir" data-sku="${sku}" data-cant="${c}" style="${EST_BOTON_DEC}">${c} (${escHtml(texto)})</button>`;
+    const botones = pedidos.length >= 4 && pedidos.every(p => cant(p) === cant(pedidos[0]))
+      ? [botonDe(cant(pedidos[0]), 'cada uno')]
+      : pedidos.map(p => botonDe(cant(p), numeroDe(p)));
+    if (suma) botones.push(`<button type="button" class="cp-dec-elegir cp-dec-suma" data-sku="${sku}" data-cant="${suma}" style="${EST_BOTON_DEC}">${suma} (${textoTodos(pedidos.length)})</button>`);
+    botones.push(`<button type="button" class="cp-dec-otra" data-sku="${sku}" style="${EST_BOTON_DEC}">Otra</button>`);
+    botones.push(`<button type="button" class="cp-dec-no" data-sku="${sku}" style="${EST_BOTON_DEC}">No llevar</button>`);
+    return `<div class="cp-decidir" data-sku="${sku}" style="padding:8px 0;border-top:1px solid #e5e7eb">${cab}
+      <div class="cp-dec-botones" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${botones.join('')}</div>
+      <div class="cp-dec-otra-campo" style="display:none;align-items:center;gap:6px;margin-top:6px">
+        <input type="number" min="1" step="1" class="cp-dec-otra-n" aria-label="Otra cantidad"
+          style="width:72px;height:28px;text-align:center;font-size:12px;border:1px solid #ccc;border-radius:5px">
+        <button type="button" class="cp-dec-otra-ok" data-sku="${sku}" style="${EST_BOTON_DEC}">OK</button>
+      </div></div>`;
+  }).join('');
+  return `<div class="cp-por-decidir" style="margin:8px 0 4px;padding:8px 12px;border:1px solid #e5e7eb;border-radius:8px;background:#f9fafb">
+    <p class="cp-dec-titulo" style="margin:0 0 2px;font-size:13px;font-weight:700;color:#1f2937">Pedidos más de una vez: elegí la cantidad</p>${items}</div>`;
+}
+
+/** La marca de una linea ya elegida: "Elegiste 5 · el cliente pidió 2 (CLI-13) + 3 (CLI-15)", con "cambiar" */
+function htmlElegiste(l, det) {
+  const s = det?.skus?.[l.sku];
+  if (!s || !(s.decidida > 0)) return '';
+  const pidio = (s.pedidos || []).map(p => `${Number(p.cantidad) || 0} (${escHtml(numeroDe(p))})`).join(' + ');
+  return ` · <span class="cp-elegiste" style="color:#374151;font-weight:600">Elegiste ${Number(l.cantidad) || 0} · el cliente pidió ${pidio}</span>` +
+    ` <button type="button" class="cp-dec-cambiar" data-sku="${escHtml(l.sku)}" style="${EST_ENLACE_DEC}">cambiar</button>`;
+}
+
+/** Debajo del nombre del cliente, con varios pedidos abiertos juntos: cuales son */
+function htmlRevisionDe(det) {
+  const ps = det?.pedidos || [];
+  if (ps.length < 2) return '';
+  const nums = ps.map(p => String(p.numero ?? '').trim());
+  const txt = nums.every(Boolean) ? `Revisión de los pedidos N° ${unirConY(nums)}` : `Revisión de ${ps.length} pedidos del cliente`;
+  return `<p class="cp-revision-de" style="margin:2px 0 0;font-size:12px;color:#374151">${escHtml(txt)}</p>`;
+}
+
+const TEXTO_DETALLE_PERDIDO = 'No se encontró lo que había que elegir de los pedidos del cliente. ' +
+  'Dejalos sin revisar y volvé a abrirlos.';
+const textoFaltan = n => (n === 1 ? 'Falta elegir 1 cantidad' : `Faltan elegir ${n} cantidades`);
+
+/** Al lado del total: cuantos faltan elegir y cuanta plata son ("entre $X y $Y") */
+function htmlFaltaElegir(fd) {
+  if (!fd.perdido && !fd.faltan) return '';
+  let txt = TEXTO_DETALLE_PERDIDO;
+  if (!fd.perdido) {
+    const r = window.Carrito.rangoPorDecidir();
+    txt = `Faltan elegir ${r.faltan}`;
+    if (r.faltan > r.sinPrecio.length) txt += r.min === r.max ? ` · ${fmt(r.min)}` : ` · entre ${fmt(r.min)} y ${fmt(r.max)}`;
+    if (r.sinPrecio.length) txt += ` · sin precio: ${r.sinPrecio.join(', ')}`;
+  }
+  return `<p class="cp-falta-elegir" style="margin:3px 0 0;font-size:12px;color:#374151;font-weight:600">${escHtml(txt)}</p>`;
+}
+
 // ---------- vista del vendedor ----------
 
 function vistaVendedor() {
@@ -366,9 +467,15 @@ function vistaVendedor() {
   // Observaciones nuevas: solo si el servidor manda la lista (si no, el select de antes)
   const conObs = Obs.catalogo(config) !== null;
   const obsLista = conObs ? (aj.observaciones || []) : [];
+  // Tanda 3b-1: lo pedido mas de una vez y lo que impide confirmar
+  const det = window.Carrito.getOrigenDetalle();
+  const dec = window.Carrito.porDecidir();
+  const fd = window.Carrito.faltanDecidir();
+  const bloqueaConfirmar = fd.perdido || fd.faltan > 0;
 
-  // Con observaciones el pedido se puede confirmar aunque no tenga articulos
-  if (!lineas.length && !obsLista.length) return cajaVacia(cliente?.nombre || '', conObs);
+  // Con observaciones el pedido se puede confirmar aunque no tenga articulos.
+  // Con algo por decidir tampoco es una caja vacia: el bloque tiene que verse
+  if (!lineas.length && !obsLista.length && !dec.length) return cajaVacia(cliente?.nombre || '', conObs);
 
   let acum = 0;
   let hayRojo = false;
@@ -423,7 +530,7 @@ function vistaVendedor() {
         <div class="cp-barra" style="background:${barra}"></div>
           <div class="cp-desc">
           <p class="cp-nombre" style="color:${col}">${l.nombre || l.sku}</p>
-          <p class="cp-meta">${l.sku}${l.bulto ? ' · bulto ' + l.bulto : ''}${disponible !== null ? ' · acum. ' + fmt(acum) : ''}${l.enPromo ? ' · <span class="cp-promo">' + textoPromo(l) + '</span>' : (l.descEfectivo ? ' · <span class="cp-ajustado">' + (l.listaForzada ? 'lista ' + l.listaForzada + ' · ' : '') + (l.descEfectivo > 0 ? '-' : '+') + Math.abs(l.descEfectivo) + '%</span>' : '')}${l.cantVendedor ? ' · <span class="cp-previa">vos tenías ' + l.cantVendedor + '</span>' : ''}${origenSkus && !origenSkus.includes(l.sku) ? ' · <span class="cp-previa">agregado por vos</span>' : ''}${window.Carrito.htmlMarcasOtros(l.sku)}</p>
+          <p class="cp-meta">${l.sku}${l.bulto ? ' · bulto ' + l.bulto : ''}${disponible !== null ? ' · acum. ' + fmt(acum) : ''}${l.enPromo ? ' · <span class="cp-promo">' + textoPromo(l) + '</span>' : (l.descEfectivo ? ' · <span class="cp-ajustado">' + (l.listaForzada ? 'lista ' + l.listaForzada + ' · ' : '') + (l.descEfectivo > 0 ? '-' : '+') + Math.abs(l.descEfectivo) + '%</span>' : '')}${l.cantVendedor ? ' · <span class="cp-previa">vos tenías ' + l.cantVendedor + '</span>' : ''}${origenSkus && !origenSkus.includes(l.sku) ? ' · <span class="cp-previa">agregado por vos</span>' : ''}${htmlElegiste(l, det)}${window.Carrito.htmlMarcasOtros(l.sku)}</p>
         </div>
         <input type="number" min="1" class="cp-cant" value="${l.cantidad}" data-sku="${l.sku}">
         <span class="cp-sub" style="color:${col}">${l.subtotal !== null ? fmt(l.subtotal) : '--'}</span>
@@ -477,11 +584,12 @@ function vistaVendedor() {
         <div>
           <p class="cp-titulo">${escHtml(cliente?.nombre || 'Pedido')}</p>
           <p class="cp-sub-titulo">${cliente ? 'Lista ' + cliente.lista + ' · ' : ''}${lineas.length} artículo${lineas.length !== 1 ? 's' : ''}${obsLista.length ? ` · ${obsLista.length} obs.` : ''}</p>
+          ${htmlRevisionDe(det)}
         </div>
         <button class="cp-cerrar" title="Cerrar">&times;</button>
       </div>
       ${lineas.length ? cabecera : ''}
-      <div class="cp-lista">${lineas.length ? filas : bloqueObs}</div>
+      <div class="cp-lista">${htmlPorDecidir(dec.filter(s => s.decidida === null || s.decidida === 0))}${lineas.length ? filas : bloqueObs}</div>
       ${lineas.length ? bloqueObs : ''}
       <div class="cp-pie">
         ${lineas.length && !moviendo ? Hab.htmlCarrito(lineas.map(l => l.sku)) : ''}
@@ -509,16 +617,17 @@ function vistaVendedor() {
         <div class="cp-pie-abajo">
           <div>
             <div>
-              ${lineas.length ? `
+              ${lineas.length || dec.length ? `
               <span class="cp-total-rot">Total</span>
               <span class="cp-total-num">${fmt(tot.neto)}</span>` : '<span class="cp-total-solo-obs">Solo observaciones</span>'}
             </div>
             ${tot.descGlobal !== 0 ? `<p class="cp-ref-total">de lista ${fmt(tot.aLista)} · <b>${tot.descGlobal > 0 ? '-' : '+'}${Math.abs(tot.descGlobal)}% efectivo</b></p>` : ''}
+            ${htmlFaltaElegir(fd)}
           </div>
           <div class="cp-acciones">
             <button class="cp-vaciar">${origenesAbiertos().length ? 'Dejar sin revisar' : 'Vaciar'}</button>
             <button class="cp-seguir">Volver al catálogo</button>
-            <button class="cp-confirmar">Confirmar pedido</button>
+            <button class="cp-confirmar"${bloqueaConfirmar ? ` disabled title="${escHtml(fd.perdido ? TEXTO_DETALLE_PERDIDO : textoFaltan(fd.faltan))}"` : ''}>Confirmar pedido</button>
           </div>
         </div>
       </div>
@@ -614,6 +723,37 @@ function conectar(cont) {
       window.Carrito.quitar(b.dataset.sku);
       dibujar();
     });
+  });
+
+  // Tanda 3b-1: elegir la cantidad de lo pedido mas de una vez
+  cont.querySelectorAll('.cp-dec-elegir').forEach(b => {
+    b.addEventListener('click', () => { window.Carrito.decidir(b.dataset.sku, Number(b.dataset.cant)); dibujar(); });
+  });
+  cont.querySelectorAll('.cp-dec-no').forEach(b => {
+    b.addEventListener('click', () => { window.Carrito.decidir(b.dataset.sku, 0); dibujar(); });
+  });
+  cont.querySelectorAll('.cp-dec-deshacer, .cp-dec-cambiar').forEach(b => {
+    b.addEventListener('click', () => { window.Carrito.deshacer(b.dataset.sku); dibujar(); });
+  });
+  cont.querySelectorAll('.cp-dec-otra').forEach(b => {
+    b.addEventListener('click', () => {
+      const campo = b.closest('.cp-decidir')?.querySelector('.cp-dec-otra-campo');
+      if (!campo) return;
+      campo.style.display = 'flex';
+      campo.querySelector('.cp-dec-otra-n')?.focus();
+    });
+  });
+  cont.querySelectorAll('.cp-dec-otra-ok').forEach(b => {
+    const inp = b.parentElement.querySelector('.cp-dec-otra-n');
+    // Otra: un entero mayor a 0. Lo demas no decide nada (para "no llevar" esta su boton)
+    const elegir = () => {
+      const n = Number(inp.value);
+      if (!Number.isInteger(n) || n <= 0) { inp.focus(); return; }
+      window.Carrito.decidir(b.dataset.sku, n);
+      dibujar();
+    };
+    b.addEventListener('click', elegir);
+    inp?.addEventListener('keydown', e => { if (e.key === 'Enter') elegir(); });
   });
 
   cont.querySelector('.cp-vaciar')?.addEventListener('click', confirmarVaciar);
@@ -917,8 +1057,17 @@ function escaparTexto(s) {
  * No dice "Vaciá": el carrito puede tener trabajo del vendedor ademas de lo del
  * cliente. La salida es "Volver al carrito" (volverAlCarrito)
  */
-function textoOrigenRevisado(numero) {
+function textoOrigenRevisado(numero, varios) {
   const n = numeroServidor(numero);
+  // Tanda 3b-1: con varios pedidos abiertos juntos, uno ya tiene otra revision.
+  // La app no puede sacar un pedido del grupo: la salida es volver a armarlo,
+  // y el servidor lo arma sin el que ya se reviso
+  if (varios) {
+    return (n ? `Uno de estos pedidos del cliente ya fue revisado en el N° ${escaparTexto(n)}`
+      : 'Uno de estos pedidos del cliente ya tiene otra revisión') +
+      ' y esta revisión no se guardó. Para seguir, tocá «Volver al carrito», después «Dejar sin revisar», y abrí de nuevo ' +
+      'los pedidos: se cargan sin el que ya se revisó. Si tenés dudas, consultá con la oficina.';
+  }
   if (!n) return 'Este pedido del cliente ya tiene otra revisión y esta no se guardó. Consultá con la oficina antes de continuar.';
   return `Este pedido del cliente ya fue revisado en el N° ${escaparTexto(n)} y esta revisión no se guardó. Consultá con la oficina antes de continuar.`;
 }
@@ -1499,6 +1648,16 @@ async function confirmarPedido() {
         ...(datosAlta ? { alta: datosAlta } : {})
       };
 
+      // Tanda 3b-1, segunda capa: con algo pedido mas de una vez sin elegir (o
+      // con el detalle de los pedidos perdido) no se arma el pendiente ni se
+      // envia nada, aunque el boton se haya forzado. Lo por decidir no esta en
+      // el carrito: sin esta capa el pedido saldria sin esos articulos
+      const fd = window.Carrito.faltanDecidir();
+      if (fd.perdido || fd.faltan > 0) {
+        avisar(fd.perdido ? TEXTO_DETALLE_PERDIDO : `${textoFaltan(fd.faltan)} antes de confirmar.`, 'error');
+        return;
+      }
+
       // Registrar el intento antes de enviarlo: si la respuesta no llega,
       // el carrito queda bloqueado con este mismo pedido
       etapa = 'pendiente';
@@ -1546,7 +1705,7 @@ async function confirmarPedido() {
       // queda bloqueado igual, con el pedido en ::pendiente: nada se borra solo
       errorPendiente = resp.error;
       motivoPendiente = resp.error === 'origen_ya_revisado'
-        ? textoOrigenRevisado(resp.numero)
+        ? textoOrigenRevisado(resp.numero, String(pedido.idOrigen || '').includes(','))
         : resp.error === 'token_invalido'
         ? 'Tu sesión venció. Volvé a iniciar sesión y tocá Reintentar.'
         : resp.error === 'id_con_otro_contenido'
