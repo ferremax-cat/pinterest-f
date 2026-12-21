@@ -259,22 +259,34 @@ export function agregar(sku, cantidad, cliente, opc = {}) {
     });
   }
 
-  guardar(lineas, cliente);
+  if (guardar(lineas, cliente)) anotarDecision(codigo, cant, cliente);
   return lineas;
+}
+
+/** Saca la linea sin tocar lo que queda por decidir (lo usan quitar, decidir y deshacer) */
+function sacarLinea(codigo, cliente) {
+  const lineas = leer(cliente).filter(l => l.sku !== codigo);
+  lineas.forEach((l, i) => { l.orden = i; });
+  return guardar(lineas, cliente) ? lineas : null;
 }
 
 export function quitar(sku, cliente) {
   const codigo = String(sku).trim().toUpperCase();
-  const lineas = leer(cliente).filter(l => l.sku !== codigo);
-  lineas.forEach((l, i) => { l.orden = i; });
-  guardar(lineas, cliente);
-  return lineas;
+  const estaba = leer(cliente).some(l => l.sku === codigo);
+  const lineas = sacarLinea(codigo, cliente);
+  // Tanda 3b-1: un articulo pedido en varios pedidos del cliente que el
+  // vendedor ya habia elegido y ahora quita con la X queda en "No llevar"
+  // (a la vista, con Deshacer): nunca sin estado. Si no estaba en el carrito
+  // (el campo de cantidad en 0 sobre uno por decidir) no se decide nada
+  if (lineas && estaba) anotarDecision(codigo, 0, cliente);
+  return lineas || leer(cliente);
 }
 
 export function vaciar(cliente) {
   localStorage.removeItem(claveCarrito(cliente));
   localStorage.removeItem(claveCarrito(cliente) + '::origen');
   localStorage.removeItem(claveCarrito(cliente) + '::origenSkus');
+  localStorage.removeItem(claveCarrito(cliente) + '::origenDetalle');
   localStorage.removeItem(claveCarrito(cliente) + '::otrosPedidos');
   localStorage.removeItem(claveCarrito(cliente) + '::pendiente');
   localStorage.removeItem(claveCarrito(cliente) + '::ajuste');
@@ -360,7 +372,15 @@ export function cantidadItems(cliente) {
 export function detalle(cliente) {
   return leer(cliente)
     .sort((a, b) => a.orden - b.orden)
-    .map(l => {
+    .map(resolverLinea);
+}
+
+/**
+ * El precio de una linea, AHORA: lo usa detalle() y, en la tanda 3b-1, el
+ * rango en plata de lo que falta elegir (lineas supuestas { sku, cantidad },
+ * con el mismo precio y las mismas promociones por cantidad)
+ */
+function resolverLinea(l) {
       const { base, aplicado } = preciosDeLinea(l);
 
       if (aplicado === null) {
@@ -404,7 +424,6 @@ export function detalle(cliente) {
         subtotal: Math.round(precio * l.cantidad * 100) / 100,
         descEfectivo
       };
-    });
 }
 
 export function total(cliente) {
@@ -1224,14 +1243,23 @@ export function getOrigen(cliente) {
   return localStorage.getItem(claveCarrito(cliente) + '::origen') || '';
 }
 
-export function setOrigen(id, skus, cliente) {
+/**
+ * id: el pedido del cliente, o desde la tanda 3b-1 la lista 'a,b' de los que se
+ * revisan juntos. detalle (3b-1, solo con varios): lo que queda por decidir
+ * (ver getOrigenDetalle). Sin detalle, la clave se borra: no queda un resto
+ * de otra revision
+ */
+export function setOrigen(id, skus, cliente, detalle) {
   const k = claveCarrito(cliente) + '::origen';
   if (id) {
     localStorage.setItem(k, id);
     localStorage.setItem(k + 'Skus', JSON.stringify(skus || []));
+    if (detalle) localStorage.setItem(k + 'Detalle', JSON.stringify(detalle));
+    else localStorage.removeItem(k + 'Detalle');
   } else {
     localStorage.removeItem(k);
     localStorage.removeItem(k + 'Skus');
+    localStorage.removeItem(k + 'Detalle');
     localStorage.removeItem(claveCarrito(cliente) + '::otrosPedidos');
   }
 }
@@ -1256,6 +1284,149 @@ export function marcarPrevia(sku, cantidadPrevia, cliente) {
   if (!l) return;
   l.cantVendedor = cantidadPrevia;
   guardar(lineas, cliente);
+}
+
+// ---------- revision unificada: lo que queda por decidir (tanda 3b-1) ----------
+// Al abrir juntos varios pedidos del cliente (revision.js), un articulo que esta
+// en dos o mas NO entra al carrito: el vendedor elige la cantidad (2 y 2 puede
+// ser 2 o 4) y nunca se suma en silencio. La clave ::origenDetalle:
+// { origen: 'a,b', pedidos: [{ id, numero, fecha }],
+//   skus: { SKU: { nombre, pedidos: [{ id, numero, fecha, cantidad }], decidida, previa } } }
+// decidida: null (falta elegir), la cantidad elegida, o 0 ("No llevar").
+// previa: lo que el vendedor ya tenia cargado de ese articulo ("vos tenias")
+
+/** Los ids de una lista 'a,b': recortados, sin vacios ni repetidos (como origenesDe del servidor) */
+function idsDeOrigen(v) {
+  const ids = [];
+  String(v || '').split(',').forEach(x => { const id = x.trim(); if (id && ids.indexOf(id) < 0) ids.push(id); });
+  return ids;
+}
+
+const mismosIds = (a, b) => {
+  const x = idsDeOrigen(a).sort(), y = idsDeOrigen(b).sort();
+  return x.length === y.length && x.every((id, i) => id === y[i]);
+};
+
+/** El detalle de la revision abierta. null si no hay, si no se puede leer o si es de otros pedidos */
+export function getOrigenDetalle(cliente) {
+  const origen = getOrigen(cliente);
+  if (!origen) return null;
+  try {
+    const d = JSON.parse(localStorage.getItem(claveCarrito(cliente) + '::origenDetalle') || 'null');
+    if (!d || typeof d !== 'object' || !d.skus || typeof d.skus !== 'object' || Array.isArray(d.skus)) return null;
+    return mismosIds(d.origen, origen) ? d : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function guardarDetalle(d, cliente) {
+  localStorage.setItem(claveCarrito(cliente) + '::origenDetalle', JSON.stringify(d));
+  marcarModificado(cliente);
+  document.dispatchEvent(new CustomEvent('carrito:cambio', {
+    detail: { cliente: cliente || getClienteDestino(), lineas: leer(cliente) }
+  }));
+}
+
+const sinElegir = s => !(typeof s.decidida === 'number' && s.decidida >= 0);
+
+/** Los articulos pedidos mas de una vez, en su orden, con su estado: [{ sku, nombre, pedidos, decidida, previa }] */
+export function porDecidir(cliente) {
+  const d = getOrigenDetalle(cliente);
+  if (!d) return [];
+  return Object.keys(d.skus).map(sku => ({ sku, ...d.skus[sku],
+    decidida: sinElegir(d.skus[sku]) ? null : d.skus[sku].decidida }));
+}
+
+/**
+ * Lo que impide confirmar: { perdido, faltan }. perdido: la revision abre
+ * varios pedidos y su detalle falta o es de otros (D3): las lineas por decidir
+ * solo viven ahi, asi que no se ignora, se bloquea. faltan: cuantos quedan sin elegir
+ */
+export function faltanDecidir(cliente) {
+  if (idsDeOrigen(getOrigen(cliente)).length < 2) return { perdido: false, faltan: 0 };
+  const d = getOrigenDetalle(cliente);
+  if (!d) return { perdido: true, faltan: 0 };
+  return { perdido: false, faltan: Object.keys(d.skus).filter(k => sinElegir(d.skus[k])).length };
+}
+
+/**
+ * Una cantidad puesta por cualquier camino (el campo del catalogo, el del
+ * carrito, habituales, promociones o los botones del bloque) sobre un articulo
+ * del detalle cuenta como decision: queda esa cantidad (0: "No llevar")
+ */
+function anotarDecision(codigo, cantidad, cliente) {
+  const d = getOrigenDetalle(cliente);
+  const s = d?.skus[codigo];
+  if (!s) return;
+  if (s.decidida === cantidad) return;
+  s.decidida = cantidad;
+  guardarDetalle(d, cliente);
+  // Lo que el vendedor tenia antes de abrir los pedidos: se recuerda en la linea
+  if (cantidad > 0 && s.previa && s.previa !== cantidad && !leer(cliente).find(l => l.sku === codigo)?.cantVendedor) {
+    marcarPrevia(codigo, s.previa, cliente);
+  }
+}
+
+/**
+ * Elegir la cantidad de un articulo pedido mas de una vez. n > 0: entra al
+ * carrito con esa cantidad; 0: "No llevar" (sale del carrito si estaba).
+ * false si no se pudo (no es de la revision abierta, o hay un pedido esperando)
+ */
+export function decidir(sku, n, cliente) {
+  const codigo = String(sku).trim().toUpperCase();
+  const d = getOrigenDetalle(cliente);
+  if (!d?.skus[codigo]) return false;
+  if (getPendiente(cliente)) { avisarBloqueado(cliente); return false; }
+  const cant = Number(n);
+  if (!Number.isInteger(cant) || cant < 0) return false;
+  if (cant > 0) return agregar(codigo, cant, cliente) !== null;
+  if (leer(cliente).some(l => l.sku === codigo) && !sacarLinea(codigo, cliente)) return false;
+  anotarDecision(codigo, 0, cliente);
+  return true;
+}
+
+/** "cambiar" y "Deshacer": el articulo vuelve a quedar por decidir y sale del carrito */
+export function deshacer(sku, cliente) {
+  const codigo = String(sku).trim().toUpperCase();
+  const d = getOrigenDetalle(cliente);
+  if (!d?.skus[codigo]) return false;
+  if (getPendiente(cliente)) { avisarBloqueado(cliente); return false; }
+  if (leer(cliente).some(l => l.sku === codigo) && !sacarLinea(codigo, cliente)) return false;
+  const d2 = getOrigenDetalle(cliente);
+  d2.skus[codigo].decidida = null;
+  guardarDetalle(d2, cliente);
+  return true;
+}
+
+/** Las cantidades que se ofrecen: cada una distinta, en orden, y la suma de todas */
+export function cantidadesPosibles(s) {
+  const cants = [];
+  (s.pedidos || []).forEach(p => { const c = Number(p.cantidad) || 0; if (c > 0 && cants.indexOf(c) < 0) cants.push(c); });
+  const suma = (s.pedidos || []).reduce((a, p) => a + (Number(p.cantidad) || 0), 0);
+  return { distintas: cants, suma: cants.indexOf(suma) < 0 && suma > 0 ? suma : null };
+}
+
+/**
+ * Cuanta plata es lo que falta elegir: { faltan, min, max, sinPrecio: [sku] }.
+ * Por articulo, el minimo y el maximo entre sus cantidades posibles (las
+ * distintas y la suma), valuadas como los subtotales de linea (sin el
+ * descuento sobre el total). "No llevar" y "Otra" no cuentan: con "No llevar"
+ * el minimo seria siempre cero y no serviria
+ */
+export function rangoPorDecidir(cliente) {
+  let min = 0, max = 0, faltan = 0;
+  const sinPrecio = [];
+  porDecidir(cliente).filter(s => s.decidida === null).forEach(s => {
+    faltan++;
+    const { distintas, suma } = cantidadesPosibles(s);
+    const valores = distintas.concat(suma ? [suma] : [])
+      .map(cantidad => resolverLinea({ sku: s.sku, cantidad }).subtotal);
+    if (!valores.length || valores.some(v => v === null || v === undefined)) { sinPrecio.push(s.sku); return; }
+    min += Math.min(...valores);
+    max += Math.max(...valores);
+  });
+  return { faltan, min: Math.round(min * 100) / 100, max: Math.round(max * 100) / 100, sinPrecio };
 }
 
 // ---------- otros pedidos del cliente (tanda 3a) ----------
@@ -1420,6 +1591,7 @@ window.Carrito = {
   ajustarLinea, precioAjustado, getAjustePedido, setAjustePedido, DESC_CON_EXTRA, DESC_EXTRA,
   otorgarPromo, limpiarOtorgadosInvalidos,
   getOrigen, setOrigen, marcarPrevia, getOrigenSkus, carritoHabilitado, puedePedir,
+  getOrigenDetalle, porDecidir, faltanDecidir, decidir, deshacer, cantidadesPosibles, rangoPorDecidir, fechaCorta: fechaOtro,
   setOtrosPedidos, getOtrosPedidos, htmlMarcasOtros, htmlDetalleOtros, textoResumenOtros,
   getPendiente, setPendiente, borrarPendiente, getAlta, setAlta,
 };
