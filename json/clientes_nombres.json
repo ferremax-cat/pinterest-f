@@ -12,16 +12,12 @@
       "nombre": "M y R SANITARIOS",
       "vendedor": "JG"
     },
-    "20163": {
-      "nombre": "EBEN EZER SANITARIOS",
-      "vendedor": "RF"
-    },
     "20164": {
       "nombre": "A Y B FERRETERIA",
       "vendedor": "RF"
     },
-    "965": {
-      "nombre": "CASA CAEIRO MATERIAL",
+    "20163": {
+      "nombre": "EBEN EZER SANITARIOS",
       "vendedor": "RF"
     },
     "70114": {
@@ -32,9 +28,17 @@
       "nombre": "RAFAEL  FERRETERIA",
       "vendedor": "RF"
     },
+    "950": {
+      "nombre": "MARIANO FERRETERIA",
+      "vendedor": "IC"
+    },
     "20241": {
       "nombre": "LOS CHAQUEÑOS FERRET",
       "vendedor": "JG"
+    },
+    "965": {
+      "nombre": "CASA CAEIRO MATERIAL",
+      "vendedor": "RF"
     },
     "90660": {
       "nombre": "VILLEGAS FERRETERIA",
@@ -43,10 +47,6 @@
     "10165": {
       "nombre": "FRETES FERRETERIA",
       "vendedor": "JG"
-    },
-    "950": {
-      "nombre": "MARIANO FERRETERIA",
-      "vendedor": "IC"
     },
     "20238": {
       "nombre": "LOS PEQUES FERRETERI",
@@ -64,13 +64,17 @@
       "nombre": "CASA MAXIMO",
       "vendedor": "CS"
     },
-    "70103": {
-      "nombre": "CERAMICA SAN EDUARDO",
+    "70113": {
+      "nombre": "ILUMINARTE",
       "vendedor": "RF"
     },
     "1021": {
       "nombre": "FERRETERIA GERMAN",
       "vendedor": "CS"
+    },
+    "61012": {
+      "nombre": "EL TREBOL FERRETERIA",
+      "vendedor": "JG"
     },
     "20228": {
       "nombre": "PABLO GISELA CORRALO",
@@ -84,24 +88,16 @@
       "nombre": "J.R. FERRETERIA",
       "vendedor": "JG"
     },
-    "20290": {
-      "nombre": "CONSTRUCTORA SYS SA",
-      "vendedor": "JG"
-    },
-    "61012": {
-      "nombre": "EL TREBOL FERRETERIA",
-      "vendedor": "JG"
-    },
     "50808": {
       "nombre": "CORRALON LA CURVA",
       "vendedor": "RF"
     },
+    "20290": {
+      "nombre": "CONSTRUCTORA SYS SA",
+      "vendedor": "JG"
+    },
     "1018": {
       "nombre": "EL CORDOBES FERRETER",
-      "vendedor": "RF"
-    },
-    "70113": {
-      "nombre": "ILUMINARTE",
       "vendedor": "RF"
     },
     "50623": {
@@ -120,10 +116,6 @@
       "nombre": "FERRETERIA VALVERDE",
       "vendedor": "RF"
     },
-    "1002": {
-      "nombre": "CORRALON HS",
-      "vendedor": "RF"
-    },
     "20309": {
       "nombre": "LATINA FERRETERIA",
       "vendedor": "JG"
@@ -136,9 +128,17 @@
       "nombre": "CORRALON 1001",
       "vendedor": "RF"
     },
-    "20137": {
-      "nombre": "COR.DE MATE.CABOT SR",
-      "vendedor": "JG"
+    "962": {
+      "nombre": "AZ FERRTERIA",
+      "vendedor": "RF"
+    },
+    "90708": {
+      "nombre": "ALAN VAZQUEZ",
+      "vendedor": "IC"
+    },
+    "1002": {
+      "nombre": "CORRALON HS",
+      "vendedor": "RF"
     },
     "61001": {
       "nombre": "FERRIYAN 2 FERRETERI",
@@ -152,20 +152,12 @@
       "nombre": "CASA MIGUEL FERRETER",
       "vendedor": "RF"
     },
-    "987": {
-      "nombre": "LA HERRADURA FERRETE",
+    "20284": {
+      "nombre": "LA PATORA FERRETERIA",
       "vendedor": "RF"
-    },
-    "20282": {
-      "nombre": "LEOPARDI FERRETERIA",
-      "vendedor": "JG"
     },
     "60126": {
       "nombre": "MARY FERRETERIA",
-      "vendedor": "RF"
-    },
-    "962": {
-      "nombre": "AZ FERRTERIA",
       "vendedor": "RF"
     },
     "20380": {
@@ -176,12 +168,20 @@
       "nombre": "FERRETERIA GALLELLI",
       "vendedor": "JG"
     },
+    "20301": {
+      "nombre": "LARRAYA FERRETERIA",
+      "vendedor": "RF"
+    },
     "90671": {
       "nombre": "CLAVIJO OSCAR ALBERT",
       "vendedor": "JG"
     },
     "20180": {
       "nombre": "R.R FERRETERIA",
+      "vendedor": "JG"
+    },
+    "20116": {
+      "nombre": "DE LA FUENTE FERRETE",
       "vendedor": "JG"
     },
     "1038": {
@@ -192,17 +192,29 @@
       "nombre": "LA QUINTA MATERIALES",
       "vendedor": "JG"
     },
+    "60253": {
+      "nombre": "FERRETERIA EMILIANO",
+      "vendedor": "CS"
+    },
     "60195": {
       "nombre": "MIK-MA FERRETERIA",
       "vendedor": "JG"
     },
-    "60139": {
-      "nombre": "VICTOR FERRETERIA",
+    "987": {
+      "nombre": "LA HERRADURA FERRETE",
       "vendedor": "RF"
     },
     "1006": {
       "nombre": "CORRALON LA ESTACION",
       "vendedor": "RF"
+    },
+    "60139": {
+      "nombre": "VICTOR FERRETERIA",
+      "vendedor": "RF"
+    },
+    "20282": {
+      "nombre": "LEOPARDI FERRETERIA",
+      "vendedor": "JG"
     },
     "963": {
       "nombre": "CORDERO J.CARLOS FER",
@@ -212,13 +224,9 @@
       "nombre": "TAHIEL FERRETERIA",
       "vendedor": "JG"
     },
-    "20303": {
-      "nombre": "CORRALON NICOL",
+    "20137": {
+      "nombre": "COR.DE MATE.CABOT SR",
       "vendedor": "JG"
-    },
-    "90708": {
-      "nombre": "ALAN VAZQUEZ",
-      "vendedor": "IC"
     },
     "40151": {
       "nombre": "FERRETERIA LUJAN",
@@ -240,17 +248,25 @@
       "nombre": "FERRETERIA IMPERIO",
       "vendedor": "JG"
     },
-    "70640": {
-      "nombre": "LOS 4 HERMANOS FERRE",
+    "20303": {
+      "nombre": "CORRALON NICOL",
       "vendedor": "JG"
     },
-    "1016": {
-      "nombre": "FERRETERIA FERREMAX",
+    "20319": {
+      "nombre": "LU-MI FERRETERIA",
+      "vendedor": "JG"
+    },
+    "70640": {
+      "nombre": "LOS 4 HERMANOS FERRE",
       "vendedor": "JG"
     },
     "20362": {
       "nombre": "FERRETERIA RAMIREZ",
       "vendedor": "RF"
+    },
+    "1016": {
+      "nombre": "FERRETERIA FERREMAX",
+      "vendedor": "JG"
     },
     "50820": {
       "nombre": "FERRETERIA LA PETY",
@@ -264,9 +280,9 @@
       "nombre": "FERRETERIA HUMBERTO",
       "vendedor": "CS"
     },
-    "60253": {
-      "nombre": "FERRETERIA EMILIANO",
-      "vendedor": "CS"
+    "20292": {
+      "nombre": "CIRO FERRETERIA",
+      "vendedor": "RF"
     },
     "60244": {
       "nombre": "FERRETERIA MARTINEZ",
@@ -276,52 +292,44 @@
       "nombre": "P y P FERRETERIA",
       "vendedor": "RF"
     },
-    "1009": {
-      "nombre": "SUPERMERCADO LAS HER",
+    "971": {
+      "nombre": "CORRALON MIMAR",
       "vendedor": "RF"
     },
     "20236": {
       "nombre": "FERRETERIA S Y D",
       "vendedor": "RF"
     },
-    "20319": {
-      "nombre": "LU-MI FERRETERIA",
-      "vendedor": "JG"
-    },
-    "969": {
-      "nombre": "CORRALON LINCH",
+    "50226": {
+      "nombre": "FERRETERIA RAUCH ADR",
       "vendedor": "RF"
     },
-    "20116": {
-      "nombre": "DE LA FUENTE FERRETE",
-      "vendedor": "JG"
-    },
-    "20374": {
-      "nombre": "NAVARRO FERRETERIA",
-      "vendedor": "JG"
+    "1027": {
+      "nombre": "FERRETERIA GARAY",
+      "vendedor": "CS"
     },
     "20173": {
       "nombre": "CORRALON TRANSOL",
+      "vendedor": "JG"
+    },
+    "20110": {
+      "nombre": "MATEO (2) FERRETERIA",
       "vendedor": "JG"
     },
     "50622": {
       "nombre": "LAFE-RRETERIA PONTEV",
       "vendedor": "RF"
     },
-    "971": {
-      "nombre": "CORRALON MIMAR",
+    "50809": {
+      "nombre": "CORRALON EL GATO",
       "vendedor": "RF"
-    },
-    "60308": {
-      "nombre": "FERRETERIA RyV",
-      "vendedor": "CS"
-    },
-    "20166": {
-      "nombre": "CASA LEO FERRETERIA",
-      "vendedor": "JG"
     },
     "20310": {
       "nombre": "AMANDA FERRETERIA",
+      "vendedor": "JG"
+    },
+    "20166": {
+      "nombre": "CASA LEO FERRETERIA",
       "vendedor": "JG"
     },
     "60205": {
@@ -336,24 +344,16 @@
       "nombre": "KALO TM",
       "vendedor": "IC"
     },
-    "1012": {
-      "nombre": "CORRALON CURTO MARTI",
-      "vendedor": "RF"
-    },
     "20277": {
       "nombre": "ORTIZ FERRETERIA",
       "vendedor": "RF"
     },
+    "20381": {
+      "nombre": "CASA LAUTARO",
+      "vendedor": "JG"
+    },
     "60133": {
       "nombre": "MARITO OBARRIO FERRE",
-      "vendedor": "RF"
-    },
-    "1027": {
-      "nombre": "FERRETERIA GARAY",
-      "vendedor": "CS"
-    },
-    "50809": {
-      "nombre": "CORRALON EL GATO",
       "vendedor": "RF"
     },
     "40124": {
@@ -370,14 +370,6 @@
     },
     "20384": {
       "nombre": "CORRALON IBERA",
-      "vendedor": "JG"
-    },
-    "1010": {
-      "nombre": "FERRETERIA CHIOZZA",
-      "vendedor": "RF"
-    },
-    "20318": {
-      "nombre": "CASA DAMIAN",
       "vendedor": "JG"
     },
     "20100": {
@@ -408,6 +400,14 @@
       "nombre": "CORRALON LA VICTORIA",
       "vendedor": "JG"
     },
+    "1009": {
+      "nombre": "SUPERMERCADO LAS HER",
+      "vendedor": "RF"
+    },
+    "20268": {
+      "nombre": "CORRALON CARCAZA",
+      "vendedor": "RF"
+    },
     "60225": {
       "nombre": "MATERIALES AGUILAR",
       "vendedor": "JG"
@@ -416,9 +416,17 @@
       "nombre": "MATIAS FERRETERIA",
       "vendedor": "RF"
     },
+    "969": {
+      "nombre": "CORRALON LINCH",
+      "vendedor": "RF"
+    },
     "20267": {
       "nombre": "FERRETERIA VIGO",
       "vendedor": "RF"
+    },
+    "60194": {
+      "nombre": "EL BUHO FERRETERIA",
+      "vendedor": "CS"
     },
     "61018": {
       "nombre": "FERREIRA FERRETERIA",
@@ -431,6 +439,14 @@
     "20179": {
       "nombre": "DOBALE CORRALON",
       "vendedor": "IC"
+    },
+    "20318": {
+      "nombre": "CASA DAMIAN",
+      "vendedor": "JG"
+    },
+    "20374": {
+      "nombre": "NAVARRO FERRETERIA",
+      "vendedor": "JG"
     },
     "40145": {
       "nombre": "SANITARIO ANTONIO",
@@ -448,13 +464,13 @@
       "nombre": "NUNE FERRETERIA",
       "vendedor": "RF"
     },
+    "50224": {
+      "nombre": "JUANCHI CORDERO FERR",
+      "vendedor": "RF"
+    },
     "940": {
       "nombre": "EL 44 FERRETERIA",
       "vendedor": "JG"
-    },
-    "308": {
-      "nombre": "ADRIAN BULON CAMERO",
-      "vendedor": "IC"
     },
     "50826": {
       "nombre": "RODOLFO FERRETERIA",
@@ -464,29 +480,33 @@
       "nombre": "FERRETERIA BECO",
       "vendedor": "CS"
     },
-    "20301": {
-      "nombre": "LARRAYA FERRETERIA",
+    "1012": {
+      "nombre": "CORRALON CURTO MARTI",
       "vendedor": "RF"
     },
     "60180": {
       "nombre": "ALUM-GLASS FERRETERI",
       "vendedor": "CS"
     },
-    "20110": {
-      "nombre": "MATEO (2) FERRETERIA",
+    "20331": {
+      "nombre": "LA ESQUINA FERRETERI",
       "vendedor": "JG"
     },
     "60222": {
       "nombre": "FERRETERIA AFFRE",
       "vendedor": "JG"
     },
+    "20289": {
+      "nombre": "SAN AGUSTIN FERRETER",
+      "vendedor": "JG"
+    },
     "60284": {
       "nombre": "LA FLECHA",
       "vendedor": "CS"
     },
-    "60194": {
-      "nombre": "EL BUHO FERRETERIA",
-      "vendedor": "CS"
+    "20386": {
+      "nombre": "CARMEN EL PORTUGUES",
+      "vendedor": "JG"
     },
     "10158": {
       "nombre": "EL SUEÑO CORRALON",
@@ -496,6 +516,10 @@
       "nombre": "FERRETERIA PERICO",
       "vendedor": "CS"
     },
+    "1010": {
+      "nombre": "FERRETERIA CHIOZZA",
+      "vendedor": "RF"
+    },
     "1030": {
       "nombre": "FERRETERIA CONTRERAS",
       "vendedor": "CS"
@@ -504,21 +528,13 @@
       "nombre": "ROBERTO FERRETERIA",
       "vendedor": "JG"
     },
-    "20292": {
-      "nombre": "CIRO FERRETERIA",
+    "50818": {
+      "nombre": "EL URU FERRETERIA",
       "vendedor": "RF"
     },
-    "933": {
-      "nombre": "FERRETERIA D3",
-      "vendedor": "JG"
-    },
-    "990": {
-      "nombre": "FERRETERIA BEDINI",
+    "958": {
+      "nombre": "FORRAJERIA MARTIN",
       "vendedor": "RF"
-    },
-    "20114": {
-      "nombre": "CASA GABY CERAMICA",
-      "vendedor": "JG"
     },
     "90714": {
       "nombre": "GRAMA COMERCIAL",
@@ -528,17 +544,9 @@
       "nombre": "FERRETERIA EL TALA",
       "vendedor": "JG"
     },
-    "20381": {
-      "nombre": "CASA LAUTARO",
+    "20114": {
+      "nombre": "CASA GABY CERAMICA",
       "vendedor": "JG"
-    },
-    "90668": {
-      "nombre": "PABLO ARAUJO",
-      "vendedor": "IC"
-    },
-    "20284": {
-      "nombre": "LA PATORA FERRETERIA",
-      "vendedor": "RF"
     },
     "20257": {
       "nombre": "FERNANDEZ RUBEN FERR",
@@ -550,6 +558,14 @@
     },
     "955": {
       "nombre": "FERRETERIA VILLARRUB",
+      "vendedor": "RF"
+    },
+    "933": {
+      "nombre": "FERRETERIA D3",
+      "vendedor": "JG"
+    },
+    "70103": {
+      "nombre": "CERAMICA SAN EDUARDO",
       "vendedor": "RF"
     },
     "50821": {
@@ -568,12 +584,12 @@
       "nombre": "CORRALON NANO",
       "vendedor": "JG"
     },
-    "20331": {
-      "nombre": "LA ESQUINA FERRETERI",
-      "vendedor": "JG"
+    "961": {
+      "nombre": "CHICHO FERRETERIA",
+      "vendedor": "RF"
     },
-    "20178": {
-      "nombre": "DON PANCHO FERRETERI",
+    "20125": {
+      "nombre": "MATERIALES EL 35",
       "vendedor": "JG"
     },
     "60305": {
@@ -583,6 +599,10 @@
     "70638": {
       "nombre": "FERRETERIA MAGNUM",
       "vendedor": "RF"
+    },
+    "308": {
+      "nombre": "ADRIAN BULON CAMERO",
+      "vendedor": "IC"
     },
     "20262": {
       "nombre": "LA BANDA FERRETERIA",
@@ -608,10 +628,6 @@
       "nombre": "EL TAURO FERRETERIA",
       "vendedor": "RF"
     },
-    "60287": {
-      "nombre": "FERRETERIA PATRICIA",
-      "vendedor": "CS"
-    },
     "20224": {
       "nombre": "ACOSTA WALTER FERRET",
       "vendedor": "JG"
@@ -620,13 +636,9 @@
       "nombre": "EL PROGRESO FERRETER",
       "vendedor": "JG"
     },
-    "20386": {
-      "nombre": "CARMEN EL PORTUGUES",
-      "vendedor": "JG"
-    },
-    "60295": {
-      "nombre": "FERRETERIA FERREMAR",
-      "vendedor": "CS"
+    "1001": {
+      "nombre": "FERRETERIA CAÑUELAS",
+      "vendedor": "RF"
     },
     "20148": {
       "nombre": "FLORES FERRETERIA",
@@ -644,45 +656,33 @@
       "nombre": "FERRETERIA ALFA",
       "vendedor": "CS"
     },
-    "20125": {
-      "nombre": "MATERIALES EL 35",
-      "vendedor": "JG"
+    "60288": {
+      "nombre": "FERRETERIA ARGENTINA",
+      "vendedor": "CS"
     },
     "60241": {
       "nombre": "FERRETERIA LA LUZ",
       "vendedor": "CS"
     },
+    "20178": {
+      "nombre": "DON PANCHO FERRETERI",
+      "vendedor": "JG"
+    },
     "20397": {
       "nombre": "CORRALON SAN JORGE",
-      "vendedor": "CS"
-    },
-    "1032": {
-      "nombre": "FERRETERIA MELANI",
       "vendedor": "CS"
     },
     "60279": {
       "nombre": "FERRETERIA KJOCHALO",
       "vendedor": "JG"
     },
-    "961": {
-      "nombre": "CHICHO FERRETERIA",
-      "vendedor": "RF"
-    },
     "939": {
       "nombre": "AGUSTINA FERRETERIA",
-      "vendedor": "JG"
-    },
-    "20204": {
-      "nombre": "FERREPITER FERRETERI",
       "vendedor": "JG"
     },
     "991": {
       "nombre": "BENJA LOS 22 FERRETE",
       "vendedor": "RF"
-    },
-    "20289": {
-      "nombre": "SAN AGUSTIN FERRETER",
-      "vendedor": "JG"
     },
     "60137": {
       "nombre": "FERRETERIA CARRIZO",
@@ -692,20 +692,20 @@
       "nombre": "EMPRENDIMIENTOS DAMA",
       "vendedor": "CS"
     },
+    "20395": {
+      "nombre": "FERRETERIA RITA",
+      "vendedor": "JG"
+    },
     "60245": {
       "nombre": "FERRETERIA GENERAL",
       "vendedor": "CS"
     },
-    "20211": {
-      "nombre": "EL CHISPAZO CORRALON",
-      "vendedor": "JG"
+    "60285": {
+      "nombre": "FERRETERIA MUJICA",
+      "vendedor": "CS"
     },
     "50831": {
       "nombre": "FERRETERIA MYM",
-      "vendedor": "CS"
-    },
-    "60288": {
-      "nombre": "FERRETERIA ARGENTINA",
       "vendedor": "CS"
     },
     "1035": {
@@ -720,9 +720,17 @@
       "nombre": "EL TRUENO FERRETERIA",
       "vendedor": "JG"
     },
-    "1001": {
-      "nombre": "FERRETERIA CAÑUELAS",
+    "50813": {
+      "nombre": "MARCELO FERRETERIA",
       "vendedor": "RF"
+    },
+    "990": {
+      "nombre": "FERRETERIA BEDINI",
+      "vendedor": "RF"
+    },
+    "20200": {
+      "nombre": "VALDEZ DANIEL FERRET",
+      "vendedor": "IC"
     },
     "90711": {
       "nombre": "CONSTRUCTORA 22AC",
@@ -736,16 +744,8 @@
       "nombre": "AMADEO",
       "vendedor": "IC"
     },
-    "50224": {
-      "nombre": "JUANCHI CORDERO FERR",
-      "vendedor": "RF"
-    },
     "951": {
       "nombre": "GOMEZ OSCAR FERRETER",
-      "vendedor": "CS"
-    },
-    "60216": {
-      "nombre": "UNIMOK (MANOLO)",
       "vendedor": "CS"
     },
     "1044": {
@@ -756,12 +756,20 @@
       "nombre": "CORRALON REA",
       "vendedor": "RF"
     },
+    "60204": {
+      "nombre": "EL PANI CORRALON",
+      "vendedor": "CS"
+    },
+    "30101": {
+      "nombre": "CORRALON JESUS",
+      "vendedor": "JG"
+    },
     "10162": {
       "nombre": "ENRIQUE FERRETERIA",
       "vendedor": "JG"
     },
-    "70109": {
-      "nombre": "FATIMA GUALY FERRETE",
+    "20261": {
+      "nombre": "MG CORRALON",
       "vendedor": "RF"
     },
     "60196": {
@@ -770,6 +778,18 @@
     },
     "60198": {
       "nombre": "MATERIALES EL CHILEN",
+      "vendedor": "CS"
+    },
+    "20169": {
+      "nombre": "CHARLY FERRETERIA",
+      "vendedor": "RF"
+    },
+    "251": {
+      "nombre": "EL PITUTO FERRETERIA",
+      "vendedor": "JG"
+    },
+    "1032": {
+      "nombre": "FERRETERIA MELANI",
       "vendedor": "CS"
     },
     "60219": {
@@ -792,9 +812,9 @@
       "nombre": "QUIMICA",
       "vendedor": "CS"
     },
-    "60289": {
-      "nombre": "FERRETERIA EL ÑANDU",
-      "vendedor": "CS"
+    "20351": {
+      "nombre": "GARDUÑO FERRETERIA",
+      "vendedor": "JG"
     },
     "10167": {
       "nombre": "ISLEÑO FERRETERIA",
@@ -804,6 +824,10 @@
       "nombre": "FERRETERIA FERREMIX",
       "vendedor": "CS"
     },
+    "60125": {
+      "nombre": "HERRERA GABRIEL FERR",
+      "vendedor": "RF"
+    },
     "40137": {
       "nombre": "JAVI FERRETERIA",
       "vendedor": "JG"
@@ -811,6 +835,14 @@
     "20272": {
       "nombre": "EL COLIBRI CORRALON",
       "vendedor": "JG"
+    },
+    "20204": {
+      "nombre": "FERREPITER FERRETERI",
+      "vendedor": "JG"
+    },
+    "60287": {
+      "nombre": "FERRETERIA PATRICIA",
+      "vendedor": "CS"
     },
     "60202": {
       "nombre": "FERRETERIA CEBALLO",
@@ -820,17 +852,9 @@
       "nombre": "LA TORRE FERRETERIA",
       "vendedor": "CS"
     },
-    "50813": {
-      "nombre": "MARCELO FERRETERIA",
-      "vendedor": "RF"
-    },
-    "20138": {
-      "nombre": "TITO FERRETERIA",
+    "20294": {
+      "nombre": "TJ FERRETERIA",
       "vendedor": "JG"
-    },
-    "50818": {
-      "nombre": "EL URU FERRETERIA",
-      "vendedor": "RF"
     },
     "90706": {
       "nombre": "MOTOS COCO XL",
@@ -840,17 +864,25 @@
       "nombre": "ELEUTERIO FERNANDEZ",
       "vendedor": "RF"
     },
-    "20120": {
-      "nombre": "EL NONO FERRETERIA",
-      "vendedor": "JG"
+    "90668": {
+      "nombre": "PABLO ARAUJO",
+      "vendedor": "IC"
     },
     "20371": {
       "nombre": "DE TODO UN POCO FERR",
       "vendedor": "JG"
     },
-    "30101": {
-      "nombre": "CORRALON JESUS",
+    "60307": {
+      "nombre": "LOS MARIOS",
       "vendedor": "JG"
+    },
+    "20333": {
+      "nombre": "LINA FERRETERIA",
+      "vendedor": "JG"
+    },
+    "921": {
+      "nombre": "FERRETERIA DIONICIO",
+      "vendedor": "CS"
     },
     "10168": {
       "nombre": "FERRETERIA UNIVERSO",
@@ -859,6 +891,10 @@
     "20275": {
       "nombre": "LA CHAVETA FERRETERI",
       "vendedor": "RF"
+    },
+    "60308": {
+      "nombre": "FERRETERIA RyV",
+      "vendedor": "CS"
     },
     "50102": {
       "nombre": "LA ESPERANZA",
@@ -876,6 +912,10 @@
       "nombre": "FERRETERIA ARI",
       "vendedor": "CS"
     },
+    "50816": {
+      "nombre": "EL NUEVO VASQUITO FE",
+      "vendedor": "CS"
+    },
     "61102": {
       "nombre": "HERMANOS DE LA PUNA",
       "vendedor": "RF"
@@ -891,6 +931,10 @@
     "50608": {
       "nombre": "MATERIALES ROMA",
       "vendedor": "RF"
+    },
+    "20211": {
+      "nombre": "EL CHISPAZO CORRALON",
+      "vendedor": "JG"
     },
     "920": {
       "nombre": "ESTERCITA FERRETERIA",
@@ -932,29 +976,29 @@
       "nombre": "EMMA FERRETERIA",
       "vendedor": "CS"
     },
-    "60312": {
-      "nombre": "MEDEL FERRETERIA",
-      "vendedor": "CS"
+    "954": {
+      "nombre": "VILLALBA FERRETERIA",
+      "vendedor": "RF"
     },
     "1051": {
       "nombre": "FERRETERIA OROÑO",
       "vendedor": "CS"
     },
-    "20395": {
-      "nombre": "FERRETERIA RITA",
-      "vendedor": "JG"
-    },
     "10160": {
       "nombre": "BUTTNER FERRETERIA",
       "vendedor": "RF"
     },
-    "921": {
-      "nombre": "FERRETERIA DIONICIO",
-      "vendedor": "CS"
-    },
     "90707": {
       "nombre": "MARTIN COUTO",
       "vendedor": "RF"
+    },
+    "972": {
+      "nombre": "EL GALPON PINTURERIA",
+      "vendedor": "RF"
+    },
+    "60295": {
+      "nombre": "FERRETERIA FERREMAR",
+      "vendedor": "CS"
     },
     "20339": {
       "nombre": "GyG",
@@ -976,10 +1020,6 @@
       "nombre": "MORINICO FERRETERIA",
       "vendedor": "CS"
     },
-    "954": {
-      "nombre": "VILLALBA FERRETERIA",
-      "vendedor": "RF"
-    },
     "1026": {
       "nombre": "FERRETERIA BRADAMEL",
       "vendedor": "CS"
@@ -990,14 +1030,6 @@
     },
     "60278": {
       "nombre": "J.A FERRETERIA",
-      "vendedor": "JG"
-    },
-    "60307": {
-      "nombre": "LOS MARIOS",
-      "vendedor": "JG"
-    },
-    "20333": {
-      "nombre": "LINA FERRETERIA",
       "vendedor": "JG"
     },
     "1005": {
@@ -1012,13 +1044,21 @@
       "nombre": "EL VALLECITO CORRALO",
       "vendedor": "JG"
     },
+    "70109": {
+      "nombre": "FATIMA GUALY FERRETE",
+      "vendedor": "RF"
+    },
+    "20120": {
+      "nombre": "EL NONO FERRETERIA",
+      "vendedor": "JG"
+    },
     "70116": {
       "nombre": "FERRETERIA NEXO",
       "vendedor": "RF"
     },
-    "50226": {
-      "nombre": "FERRETERIA RAUCH ADR",
-      "vendedor": "RF"
+    "20385": {
+      "nombre": "FERRETERIA OHANA",
+      "vendedor": "JG"
     },
     "40144": {
       "nombre": "J.D ADRIANA FERRETER",
@@ -1028,20 +1068,24 @@
       "nombre": "CASTELLANO FERRETERI",
       "vendedor": "JG"
     },
-    "60204": {
-      "nombre": "EL PANI CORRALON",
-      "vendedor": "CS"
+    "50825": {
+      "nombre": "FERRETERIA V Y F",
+      "vendedor": "RF"
     },
     "60215": {
       "nombre": "FERRETERIA COLON",
       "vendedor": "JG"
     },
+    "50222": {
+      "nombre": "CASCOTITO CORRALON",
+      "vendedor": "RF"
+    },
     "929": {
       "nombre": "CASA PESCA ELIMAT",
       "vendedor": "IC"
     },
-    "70106": {
-      "nombre": "FATIMA DANIEL CORRAL",
+    "50814": {
+      "nombre": "CASA PEKY",
       "vendedor": "RF"
     },
     "20156": {
@@ -1052,12 +1096,20 @@
       "nombre": "COSENTINO JORGE FERR",
       "vendedor": "RF"
     },
+    "1036": {
+      "nombre": "FERRETERIA ALBERTO",
+      "vendedor": "CS"
+    },
     "60276": {
       "nombre": "FERRETERIA SAVIC",
       "vendedor": "JG"
     },
-    "20261": {
-      "nombre": "MG CORRALON",
+    "50824": {
+      "nombre": "FERRETERIA LA CAROSI",
+      "vendedor": "RF"
+    },
+    "70115": {
+      "nombre": "FERRETERIA ROSITA (L",
       "vendedor": "RF"
     },
     "90509": {
@@ -1076,6 +1128,10 @@
       "nombre": "BENITEZ FERRETERIA",
       "vendedor": "RF"
     },
+    "60216": {
+      "nombre": "UNIMOK (MANOLO)",
+      "vendedor": "CS"
+    },
     "50444": {
       "nombre": "MATERIALES ONICE",
       "vendedor": "CS"
@@ -1092,13 +1148,13 @@
       "nombre": "FERRETERIA CLAUDIO (",
       "vendedor": "CS"
     },
+    "50833": {
+      "nombre": "FERRETERIA NOR-CINTI",
+      "vendedor": "RF"
+    },
     "20299": {
       "nombre": "CORRALON EL OVALO",
       "vendedor": "RF"
-    },
-    "1029": {
-      "nombre": "FERRETERIA LA BROCA",
-      "vendedor": "CS"
     },
     "60158": {
       "nombre": "EL CHUECO FERRETERIA",
@@ -1128,6 +1184,10 @@
       "nombre": "GONZALEZ FERRETERIA",
       "vendedor": "RF"
     },
+    "20138": {
+      "nombre": "TITO FERRETERIA",
+      "vendedor": "JG"
+    },
     "60162": {
       "nombre": "JON-LUC FERRETERIA",
       "vendedor": "CS"
@@ -1138,10 +1198,6 @@
     },
     "60128": {
       "nombre": "EL CORTIJO FERRETERI",
-      "vendedor": "RF"
-    },
-    "982": {
-      "nombre": "A Y M FERRETERIA",
       "vendedor": "RF"
     },
     "61009": {
@@ -1159,6 +1215,10 @@
     "50827": {
       "nombre": "FERRETERIA LA PALOMA",
       "vendedor": "RF"
+    },
+    "20343": {
+      "nombre": "SALTA FERRETERIA",
+      "vendedor": "JG"
     },
     "20369": {
       "nombre": "ATALCO FERRETERIA",
@@ -1200,14 +1260,6 @@
       "nombre": "L Y M FERRETERIA",
       "vendedor": "RF"
     },
-    "50824": {
-      "nombre": "FERRETERIA LA CAROSI",
-      "vendedor": "RF"
-    },
-    "251": {
-      "nombre": "EL PITUTO FERRETERIA",
-      "vendedor": "JG"
-    },
     "20129": {
       "nombre": "LUCIA FERRETERIA",
       "vendedor": "RF"
@@ -1224,20 +1276,20 @@
       "nombre": "FERRETERIA JUAN FER",
       "vendedor": "CS"
     },
-    "60283": {
-      "nombre": "CACHO FERRETERIA",
-      "vendedor": "CS"
-    },
-    "20200": {
-      "nombre": "VALDEZ DANIEL FERRET",
-      "vendedor": "IC"
-    },
     "973": {
       "nombre": "JOSE LA TORRE FERRET",
       "vendedor": "RF"
     },
+    "1029": {
+      "nombre": "FERRETERIA LA BROCA",
+      "vendedor": "CS"
+    },
     "20325": {
       "nombre": "CATAN CITY FERRETERI",
+      "vendedor": "CS"
+    },
+    "60312": {
+      "nombre": "MEDEL FERRETERIA",
       "vendedor": "CS"
     },
     "60142": {
@@ -1248,17 +1300,21 @@
       "nombre": "EL PELA FERRETERIA",
       "vendedor": "RF"
     },
-    "1416": {
-      "nombre": "CORRALON COELHO",
+    "20160": {
+      "nombre": "RAUL FERRETERIA",
       "vendedor": "RF"
     },
-    "20169": {
-      "nombre": "CHARLY FERRETERIA",
+    "1416": {
+      "nombre": "CORRALON COELHO",
       "vendedor": "RF"
     },
     "10137": {
       "nombre": "FERRETERIA GASTON",
       "vendedor": "JG"
+    },
+    "20372": {
+      "nombre": "LA MATANCITA FERRETE",
+      "vendedor": "RF"
     },
     "20095": {
       "nombre": "LEZCANO FERRETERIA",
@@ -1268,29 +1324,21 @@
       "nombre": "FERRETERIA LUNA",
       "vendedor": "RF"
     },
+    "70106": {
+      "nombre": "FATIMA DANIEL CORRAL",
+      "vendedor": "RF"
+    },
     "20109": {
       "nombre": "VITO FERRETERIA",
       "vendedor": "JG"
     },
-    "972": {
-      "nombre": "EL GALPON PINTURERIA",
+    "50231": {
+      "nombre": "FERRETERIA LA LOMA",
       "vendedor": "RF"
-    },
-    "20343": {
-      "nombre": "SALTA FERRETERIA",
-      "vendedor": "JG"
     },
     "20165": {
       "nombre": "MI BANDERA CORRALON",
       "vendedor": "JG"
-    },
-    "50825": {
-      "nombre": "FERRETERIA V Y F",
-      "vendedor": "RF"
-    },
-    "994": {
-      "nombre": "FERRETERIA TE GUSTA",
-      "vendedor": "RF"
     },
     "20189": {
       "nombre": "PINTURERIA NINA",
@@ -1303,10 +1351,6 @@
     "1041": {
       "nombre": "CORRALON 1003",
       "vendedor": "CS"
-    },
-    "50222": {
-      "nombre": "CASCOTITO CORRALON",
-      "vendedor": "RF"
     },
     "60170": {
       "nombre": "CORRALON OASIS",
@@ -1340,17 +1384,9 @@
       "nombre": "FERRETERIA HORACIO",
       "vendedor": "CS"
     },
-    "20294": {
-      "nombre": "TJ FERRETERIA",
-      "vendedor": "JG"
-    },
-    "1014": {
-      "nombre": "PALOMER FERRETERIA",
+    "994": {
+      "nombre": "FERRETERIA TE GUSTA",
       "vendedor": "RF"
-    },
-    "60247": {
-      "nombre": "FERRETERIA LORENA",
-      "vendedor": "CS"
     },
     "20121": {
       "nombre": "GOITEA FERRETERIA",
@@ -1364,20 +1400,20 @@
       "nombre": "FERRETERIA PEPITO",
       "vendedor": "JG"
     },
+    "50206": {
+      "nombre": "CORRALON MARIA Y TAN",
+      "vendedor": "RF"
+    },
     "60184": {
       "nombre": "J.B BARGERO FERRETER",
       "vendedor": "JG"
     },
-    "20244": {
-      "nombre": "ROLON FERRETERIA",
+    "20106": {
+      "nombre": "LA PAZ CORRALON MAT.",
       "vendedor": "JG"
     },
     "20363": {
       "nombre": "DYLAN FERRETERIA",
-      "vendedor": "JG"
-    },
-    "20351": {
-      "nombre": "GARDUÑO FERRETERIA",
       "vendedor": "JG"
     },
     "50832": {
@@ -1392,17 +1428,9 @@
       "nombre": "ELIAS FERRETERIA",
       "vendedor": "JG"
     },
-    "60285": {
-      "nombre": "FERRETERIA MUJICA",
-      "vendedor": "CS"
-    },
     "916": {
       "nombre": "FERRETERIA ACYCA",
       "vendedor": "RF"
-    },
-    "50816": {
-      "nombre": "EL NUEVO VASQUITO FE",
-      "vendedor": "CS"
     },
     "20398": {
       "nombre": "FERRETERIA JULIAN",
@@ -1448,18 +1476,6 @@
       "nombre": "SPIRO EDUARDO FERRET",
       "vendedor": "JG"
     },
-    "1036": {
-      "nombre": "FERRETERIA ALBERTO",
-      "vendedor": "CS"
-    },
-    "60125": {
-      "nombre": "HERRERA GABRIEL FERR",
-      "vendedor": "RF"
-    },
-    "50814": {
-      "nombre": "CASA PEKY",
-      "vendedor": "RF"
-    },
     "60149": {
       "nombre": "MATERIALES MARIO",
       "vendedor": "RF"
@@ -1500,10 +1516,6 @@
       "nombre": "FERRETERIA LAURA",
       "vendedor": "CS"
     },
-    "50833": {
-      "nombre": "FERRETERIA NOR-CINTI",
-      "vendedor": "RF"
-    },
     "60301": {
       "nombre": "FERRETERIA SANTA ANG",
       "vendedor": "CS"
@@ -1512,16 +1524,20 @@
       "nombre": "FERRETERIA MARTINS",
       "vendedor": "CS"
     },
+    "60289": {
+      "nombre": "FERRETERIA EL ÑANDU",
+      "vendedor": "CS"
+    },
     "20394": {
       "nombre": "CORRALON LAU.MOREYRA",
       "vendedor": "JG"
     },
+    "60247": {
+      "nombre": "FERRETERIA LORENA",
+      "vendedor": "CS"
+    },
     "20254": {
       "nombre": "GENESIS CERRAJERIA",
-      "vendedor": "RF"
-    },
-    "50231": {
-      "nombre": "FERRETERIA LA LOMA",
       "vendedor": "RF"
     },
     "943": {
@@ -1531,14 +1547,6 @@
     "938": {
       "nombre": "QUIROGA FERRETERIA",
       "vendedor": "JG"
-    },
-    "20106": {
-      "nombre": "LA PAZ CORRALON MAT.",
-      "vendedor": "JG"
-    },
-    "70115": {
-      "nombre": "FERRETERIA ROSITA (L",
-      "vendedor": "RF"
     },
     "61007": {
       "nombre": "LOS PRIMOS FERRETERI",
@@ -1556,124 +1564,36 @@
       "nombre": "FERRETERIA LOS VASCO",
       "vendedor": "RF"
     },
-    "20372": {
-      "nombre": "LA MATANCITA FERRETE",
-      "vendedor": "RF"
+    "60283": {
+      "nombre": "CACHO FERRETERIA",
+      "vendedor": "CS"
     },
     "1034": {
       "nombre": "FERRETERIA VARELA LU",
       "vendedor": "CS"
     },
-    "90701": {
-      "nombre": "JUAN DISTRIBUIDORA J",
-      "vendedor": "RF"
-    },
-    "20253": {
-      "nombre": "FERRETERIA 17 SEPTIE",
-      "vendedor": "JG"
-    },
-    "1004": {
-      "nombre": "FERRETERIA SAN JUAN",
-      "vendedor": "RF"
+    "1025": {
+      "nombre": "MADERERA SERGIO",
+      "vendedor": "CS"
     },
     "20091": {
       "nombre": "EL POLACO FERRETERIA",
       "vendedor": "JG"
     },
-    "60176": {
-      "nombre": "SAN JAVIER FERRETERI",
-      "vendedor": "JG"
-    },
-    "90713": {
-      "nombre": "SANTO DOMINGO",
-      "vendedor": "IC"
-    },
-    "60266": {
-      "nombre": "FERRETERIA EL PUENTE",
-      "vendedor": "CS"
-    },
-    "1008": {
-      "nombre": "CLEYPOLEY FERRETERIA",
+    "90698": {
+      "nombre": "ELI STRAK DISTRIBUCI",
       "vendedor": "RF"
     },
-    "988": {
-      "nombre": "LUCKY FERRETERIA",
-      "vendedor": "RF"
-    },
-    "157": {
-      "nombre": "NUEVO CLIENTE RF",
-      "vendedor": "RF"
-    },
-    "90672": {
-      "nombre": "BULONERA LAS HERAS",
-      "vendedor": "IC"
-    },
-    "1025": {
-      "nombre": "MADERERA SERGIO",
-      "vendedor": "CS"
-    },
-    "60255": {
-      "nombre": "GUSTAVO DOMINICO FER",
-      "vendedor": "JG"
-    },
-    "20171": {
-      "nombre": "MYL FERRETERIA",
-      "vendedor": "JG"
-    },
-    "60131": {
-      "nombre": "ELELOS FERRETERIA",
-      "vendedor": "RF"
-    },
-    "159": {
-      "nombre": "NUEVO CLIENTE CS",
-      "vendedor": "CS"
-    },
-    "984": {
-      "nombre": "SUCURSAL LINCH",
-      "vendedor": "RF"
-    },
-    "20150": {
-      "nombre": "MEDINA ADRIAN FERRET",
-      "vendedor": "IC"
-    },
-    "40138": {
-      "nombre": "ESCUDERO FERRETERIA",
-      "vendedor": "JG"
-    },
-    "104": {
-      "nombre": "ACUARIO 1º AÑO 2018/",
-      "vendedor": "IC"
-    },
-    "60256": {
-      "nombre": "FERRE-LIBERTAD",
+    "158": {
+      "nombre": "NUEVO CLIENTE JG",
       "vendedor": "JG"
     },
     "50630": {
       "nombre": "FERRETERIA BENJAMIN",
       "vendedor": "CS"
     },
-    "956": {
-      "nombre": "LOS POZOS FERRETERIA",
-      "vendedor": "RF"
-    },
-    "20321": {
-      "nombre": "EL ARABE FERRETERIA",
-      "vendedor": "JG"
-    },
-    "934": {
-      "nombre": "CORRALON JP",
-      "vendedor": "RF"
-    },
-    "60309": {
-      "nombre": "FERRETERIA VIZCA",
-      "vendedor": "CS"
-    },
-    "60147": {
-      "nombre": "FERRETERIA ZENGARO(E",
-      "vendedor": "RF"
-    },
-    "50619": {
-      "nombre": "LO DE FACU FERRETERI",
+    "60131": {
+      "nombre": "ELELOS FERRETERIA",
       "vendedor": "RF"
     },
     "90680": {
@@ -1688,40 +1608,24 @@
       "nombre": "CLIENTE PRUEBA-NO FA",
       "vendedor": "IC"
     },
-    "90712": {
-      "nombre": "FERRETERIA",
-      "vendedor": "RF"
-    },
-    "20108": {
-      "nombre": "EL TANO FERRETERIA",
-      "vendedor": "JG"
-    },
-    "60185": {
-      "nombre": "CORRALON P.H.B",
-      "vendedor": "JG"
-    },
-    "90698": {
-      "nombre": "ELI STRAK DISTRIBUCI",
-      "vendedor": "RF"
-    },
     "50618": {
       "nombre": "GUSTAVO",
       "vendedor": "RF"
     },
-    "61204": {
-      "nombre": "CORRALON EL 10",
-      "vendedor": "RF"
+    "159": {
+      "nombre": "NUEVO CLIENTE CS",
+      "vendedor": "CS"
     },
-    "50811": {
-      "nombre": "EL COSITO DEL COSO F",
-      "vendedor": "RF"
+    "935": {
+      "nombre": "FERRETERIA MARIO",
+      "vendedor": "JG"
     },
     "90663": {
       "nombre": "LA SALVADORA FERRETE",
       "vendedor": "RF"
     },
-    "20250": {
-      "nombre": "S Y S FERRETERIA",
+    "20161": {
+      "nombre": "TONY FERRETERIA",
       "vendedor": "RF"
     },
     "90669": {
@@ -1732,44 +1636,148 @@
       "nombre": "MR CONSTRUCCIONES",
       "vendedor": "IC"
     },
+    "40138": {
+      "nombre": "ESCUDERO FERRETERIA",
+      "vendedor": "JG"
+    },
+    "104": {
+      "nombre": "ACUARIO 1º AÑO 2018/",
+      "vendedor": "IC"
+    },
+    "20321": {
+      "nombre": "EL ARABE FERRETERIA",
+      "vendedor": "JG"
+    },
+    "60176": {
+      "nombre": "SAN JAVIER FERRETERI",
+      "vendedor": "JG"
+    },
     "50822": {
       "nombre": "FERRETERIA VIKINGO M",
       "vendedor": "RF"
+    },
+    "90672": {
+      "nombre": "BULONERA LAS HERAS",
+      "vendedor": "IC"
+    },
+    "60309": {
+      "nombre": "FERRETERIA VIZCA",
+      "vendedor": "CS"
     },
     "20158": {
       "nombre": "CORRALON EVITA 2",
       "vendedor": "JG"
     },
-    "935": {
-      "nombre": "FERRETERIA MARIO",
-      "vendedor": "JG"
-    },
-    "60157": {
-      "nombre": "COOPERATIVA R.J.R.T",
-      "vendedor": "RF"
-    },
-    "947": {
-      "nombre": "EL 47 CORRALON DE MA",
-      "vendedor": "RF"
-    },
-    "10161": {
-      "nombre": "COOP.de TRABAJO MI P",
-      "vendedor": "IC"
-    },
-    "158": {
-      "nombre": "NUEVO CLIENTE JG",
+    "60256": {
+      "nombre": "FERRE-LIBERTAD",
       "vendedor": "JG"
     },
     "20099": {
       "nombre": "O.S. FERRETERIA",
       "vendedor": "JG"
     },
+    "50811": {
+      "nombre": "EL COSITO DEL COSO F",
+      "vendedor": "RF"
+    },
+    "20150": {
+      "nombre": "MEDINA ADRIAN FERRET",
+      "vendedor": "IC"
+    },
+    "20108": {
+      "nombre": "EL TANO FERRETERIA",
+      "vendedor": "JG"
+    },
+    "988": {
+      "nombre": "LUCKY FERRETERIA",
+      "vendedor": "RF"
+    },
+    "60255": {
+      "nombre": "GUSTAVO DOMINICO FER",
+      "vendedor": "JG"
+    },
+    "1008": {
+      "nombre": "CLEYPOLEY FERRETERIA",
+      "vendedor": "RF"
+    },
+    "50619": {
+      "nombre": "LO DE FACU FERRETERI",
+      "vendedor": "RF"
+    },
     "90665": {
       "nombre": "EL FONDO FERRETERIA",
       "vendedor": "IC"
     },
-    "20161": {
-      "nombre": "TONY FERRETERIA",
+    "956": {
+      "nombre": "LOS POZOS FERRETERIA",
+      "vendedor": "RF"
+    },
+    "157": {
+      "nombre": "NUEVO CLIENTE RF",
+      "vendedor": "RF"
+    },
+    "934": {
+      "nombre": "CORRALON JP",
+      "vendedor": "RF"
+    },
+    "10161": {
+      "nombre": "COOP.de TRABAJO MI P",
+      "vendedor": "IC"
+    },
+    "60157": {
+      "nombre": "COOPERATIVA R.J.R.T",
+      "vendedor": "RF"
+    },
+    "60266": {
+      "nombre": "FERRETERIA EL PUENTE",
+      "vendedor": "CS"
+    },
+    "20253": {
+      "nombre": "FERRETERIA 17 SEPTIE",
+      "vendedor": "JG"
+    },
+    "60185": {
+      "nombre": "CORRALON P.H.B",
+      "vendedor": "JG"
+    },
+    "61204": {
+      "nombre": "CORRALON EL 10",
+      "vendedor": "RF"
+    },
+    "20171": {
+      "nombre": "MYL FERRETERIA",
+      "vendedor": "JG"
+    },
+    "984": {
+      "nombre": "SUCURSAL LINCH",
+      "vendedor": "RF"
+    },
+    "1004": {
+      "nombre": "FERRETERIA SAN JUAN",
+      "vendedor": "RF"
+    },
+    "60147": {
+      "nombre": "FERRETERIA ZENGARO(E",
+      "vendedor": "RF"
+    },
+    "20250": {
+      "nombre": "S Y S FERRETERIA",
+      "vendedor": "RF"
+    },
+    "90713": {
+      "nombre": "SANTO DOMINGO",
+      "vendedor": "IC"
+    },
+    "90712": {
+      "nombre": "FERRETERIA",
+      "vendedor": "RF"
+    },
+    "947": {
+      "nombre": "EL 47 CORRALON DE MA",
+      "vendedor": "RF"
+    },
+    "90701": {
+      "nombre": "JUAN DISTRIBUIDORA J",
       "vendedor": "RF"
     },
     "10166": {
@@ -1800,10 +1808,6 @@
       "nombre": "FERRETERIA MAGNASCO",
       "vendedor": "JG"
     },
-    "20385": {
-      "nombre": "FERRETERIA OHANA",
-      "vendedor": "JG"
-    },
     "60296": {
       "nombre": "CORRALON LAS MORADAS",
       "vendedor": "CS"
@@ -1815,10 +1819,6 @@
     "60304": {
       "nombre": "EL RESERO CORRALON",
       "vendedor": "JG"
-    },
-    "50206": {
-      "nombre": "CORRALON MARIA Y TAN",
-      "vendedor": "RF"
     },
     "20205": {
       "nombre": "CASA DAVID CORRALON",
@@ -1856,9 +1856,9 @@
       "nombre": "CASA PORTUGAL",
       "vendedor": "RF"
     },
-    "20160": {
-      "nombre": "RAUL FERRETERIA",
-      "vendedor": "RF"
+    "20244": {
+      "nombre": "ROLON FERRETERIA",
+      "vendedor": "JG"
     },
     "60134": {
       "nombre": "EL FARO FERRETERIA",
@@ -1871,6 +1871,10 @@
     "20191": {
       "nombre": "FERRETERIA DAUBERT",
       "vendedor": "JG"
+    },
+    "982": {
+      "nombre": "A Y M FERRETERIA",
+      "vendedor": "RF"
     },
     "60306": {
       "nombre": "FERRETERIA A y J",
@@ -1916,6 +1920,10 @@
       "nombre": "FERRETERIA MONCHO",
       "vendedor": "CS"
     },
+    "1014": {
+      "nombre": "PALOMER FERRETERIA",
+      "vendedor": "RF"
+    },
     "60293": {
       "nombre": "FERRETERIA 07",
       "vendedor": "CS"
@@ -1935,10 +1943,6 @@
     "1052": {
       "nombre": "FERRETERIA RAMASOLI",
       "vendedor": "CS"
-    },
-    "20268": {
-      "nombre": "CORRALON CARCAZA",
-      "vendedor": "RF"
     },
     "20090": {
       "nombre": "CAÑETE RAFAEL FERRET",
@@ -1962,10 +1966,6 @@
     },
     "70110": {
       "nombre": "DG FERRETERIA",
-      "vendedor": "RF"
-    },
-    "958": {
-      "nombre": "FORRAJERIA MARTIN",
       "vendedor": "RF"
     }
   }
