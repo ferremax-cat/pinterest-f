@@ -197,8 +197,12 @@ function estadoCarritoDe(cuenta, id) {
   if (C.getPendiente(cuenta)) return 'pendiente';
   const actual = C.getOrigen(cuenta);
   if (!actual) return '';
-  const conArticulos = C.leer(cuenta).length > 0;
-  if (actual === id) return conArticulos ? 'mismo' : '';
+  // Tanda 3b-1: lo pedido mas de una vez (por decidir o en "No llevar") tambien
+  // es algo cargado, aunque no este en el carrito
+  const conArticulos = C.leer(cuenta).length > 0 || C.porDecidir(cuenta).length > 0;
+  // El origen puede ser una lista (pedidos abiertos juntos): tocar Revisar en
+  // cualquiera de ellos solo abre el carrito
+  if (idsDe(actual).indexOf(id) >= 0) return conArticulos ? 'mismo' : '';
   const conObs = (C.getAjustePedido(cuenta).observaciones || []).length > 0;
   return conArticulos || conObs ? 'otro' : '';
 }
@@ -219,6 +223,10 @@ function avisarBloqueo(motivo, cuenta, boton) {
   document.querySelectorAll('#panel-revision .rv-bloqueo').forEach(x => x.remove());
   const actual = window.Carrito.getOrigen(cuenta);
   const abierto = pendientes.find(p => p.id === actual);   // el pedido abierto, si esta en la bandeja (puede venir sin numero)
+  // Varios abiertos juntos (3b-1): el texto con numeros solo si todos estan en
+  // la bandeja con su numero, el mismo criterio que con uno
+  const abiertos = idsDe(actual);
+  const nums = abiertos.length > 1 ? numerosDe(abiertos) : null;
   const aviso = document.createElement('div');
   aviso.className = 'rv-bloqueo';
   aviso.dataset.motivo = motivo;
@@ -226,7 +234,8 @@ function avisarBloqueo(motivo, cuenta, boton) {
   aviso.innerHTML = '<p style="margin:0 0 6px"></p><button type="button" class="rv-ir-carrito">Ir al carrito</button>';
   aviso.querySelector('p').textContent = motivo === 'pendiente'
     ? 'Este cliente tiene un pedido esperando confirmación. Resolvelo en el carrito antes de revisar otro.'
-    : abierto?.numero ? `Ya estás revisando el pedido N° ${abierto.numero} de este cliente. Confirmalo o dejalo sin revisar antes de abrir otro.`
+    : nums ? `Ya estás revisando los pedidos N° ${unirConY(nums)} de este cliente. Confirmalos o dejalos sin revisar antes de abrir otro.`
+    : abiertos.length === 1 && abierto?.numero ? `Ya estás revisando el pedido N° ${abierto.numero} de este cliente. Confirmalo o dejalo sin revisar antes de abrir otro.`
     // Texto neutro en dos casos: el pedido abierto no esta en la bandeja (la lista
     // del panel puede estar vieja, la bandeja viene filtrada por vendedor, o el
     // cliente cambio de vendedor y el pedido sigue pendiente), o esta pero llego sin
@@ -254,7 +263,7 @@ async function resueltoPorGuarda(cuenta, id, boton) {
  * Una entrada por pedido y articulo, con las unidades de ese pedido: nada se
  * suma al carrito
  */
-function otrosPedidosDe(d) {
+function otrosPedidosDe(d, delGrupo = []) {
   if (!Array.isArray(d.otrosPendientes) && !Array.isArray(d.revisadas) && !Array.isArray(d.cargadosCasa)) return null;
   const skus = {};
   const anotar = (ped, base) => {
@@ -268,11 +277,81 @@ function otrosPedidosDe(d) {
         { numero: String(ped.numero ?? ''), fecha: String(ped.fecha ?? ''), cantidad: porSku[s] }, base));
     });
   };
-  (d.otrosPendientes || []).forEach(x => anotar(x, { tipo: 'pendiente' }));
+  // D2 (3b-1): con el grupo, el servidor manda en otrosPendientes tambien a los
+  // demas pedidos que se abren en esta misma revision. No son "otros": se descartan
+  (d.otrosPendientes || []).filter(x => delGrupo.indexOf(String(x.id ?? '')) < 0)
+    .forEach(x => anotar(x, { tipo: 'pendiente' }));
   (d.revisadas || []).forEach(x => anotar(x, { tipo: x.impreso === true ? 'impresa' : 'revisada',
     origenes: (x.origenes || []).map(o => String(o ?? '')) }));
   (d.cargadosCasa || []).forEach(x => anotar(x, { tipo: 'casa', impreso: x.impreso === true }));
   return skus;
+}
+
+/** Los ids de una lista 'a,b' (el ::origen del carrito): recortados, sin vacios ni repetidos */
+function idsDe(v) {
+  const ids = [];
+  String(v || '').split(',').forEach(x => { const k = x.trim(); if (k && ids.indexOf(k) < 0) ids.push(k); });
+  return ids;
+}
+
+/** "A", "A y B", "A, B y C" */
+function unirConY(xs) {
+  return xs.length < 2 ? (xs[0] || '') : xs.slice(0, -1).join(', ') + ' y ' + xs[xs.length - 1];
+}
+
+const skuDe = l => String(l.sku ?? '').trim().toUpperCase();
+
+/**
+ * Tanda 3b-1: varios pedidos del cliente en una sola revision (pedido_detalle
+ * con grupo, del mas viejo al mas nuevo). Se unen los PEDIDOS, no las
+ * cantidades: un articulo que esta en uno solo entra con su cantidad, como
+ * siempre (dentro de un mismo pedido, sus lineas se suman); uno que esta en dos
+ * o mas queda por decidir (::origenDetalle) y NO entra al carrito, aunque las
+ * cantidades sean iguales. Si el vendedor ya lo tenia cargado, sale del
+ * carrito y se recuerda ("vos tenias")
+ */
+function cargarGrupo(d, grupo) {
+  const C = window.Carrito;
+  const ids = grupo.map(p => String(p.id));
+  const orden = [];
+  const enPedidos = {};   // sku -> [{ id, numero, fecha, cantidad }]
+  const nombres = {};
+  grupo.forEach(p => {
+    const cant = {};
+    const suyos = [];
+    (p.lineas || []).forEach(l => {
+      const s = skuDe(l);
+      if (!s) return;
+      if (!(s in cant)) { cant[s] = 0; suyos.push(s); }
+      cant[s] += Number(l.cantidad) || 0;
+      if (!nombres[s]) nombres[s] = String(l.nombre ?? '');
+    });
+    suyos.forEach(s => {
+      if (!enPedidos[s]) { enPedidos[s] = []; orden.push(s); }
+      enPedidos[s].push({ id: String(p.id), numero: String(p.numero ?? ''), fecha: String(p.fecha ?? ''), cantidad: cant[s] });
+    });
+  });
+
+  const skus = {};
+  orden.forEach(s => {
+    const previa = C.cantidadDe(s);
+    if (enPedidos[s].length === 1) {
+      const cantidad = enPedidos[s][0].cantidad;
+      C.agregar(s, cantidad);
+      if (previa && previa !== cantidad) C.marcarPrevia(s, previa);
+      return;
+    }
+    if (previa) C.quitar(s);
+    skus[s] = { nombre: nombres[s], pedidos: enPedidos[s], decidida: null, ...(previa ? { previa } : {}) };
+  });
+
+  const origen = ids.join(',');
+  C.setOrigen(origen, orden, undefined, {
+    origen,
+    pedidos: grupo.map(p => ({ id: String(p.id), numero: String(p.numero ?? ''), fecha: String(p.fecha ?? '') })),
+    skus
+  });
+  C.setOtrosPedidos(origen, otrosPedidosDe(d, ids));
 }
 
 async function revisar(id, boton) {
@@ -289,7 +368,10 @@ async function revisar(id, boton) {
       token: sessionStorage.getItem('authToken'),
       id,
       // Tanda 3a: los demas pedidos del cliente, para marcar sus articulos
-      avisos: true
+      avisos: true,
+      // Tanda 3b-1: todos sus pedidos pendientes, para revisarlos juntos. Sin
+      // pedidos en la respuesta (servidor viejo o unificar_pedidos apagado), uno solo
+      grupo: true
     });
     if (!d.ok) throw new Error(d.error);
 
@@ -304,17 +386,26 @@ async function revisar(id, boton) {
     // Seleccionar el cliente igual que desde el buscador: lista, barra y cupo
     await window.busquedaClientes.seleccionarCliente(d.cliente);
 
-    // Traer los productos a memoria antes de cargarlos
-    await window.productManager.loadSpecificProducts(d.lineas.map(l => l.sku));
+    // Dos o mas pedidos en el grupo: se revisan juntos. Uno solo (o sin grupo): como siempre
+    const grupo = Array.isArray(d.pedidos) && d.pedidos.length > 1 ? d.pedidos : null;
 
-    for (const l of d.lineas) {
-      const previa = window.Carrito.cantidadDe(l.sku);
-      window.Carrito.agregar(l.sku, l.cantidad);
-      if (previa && previa !== l.cantidad) window.Carrito.marcarPrevia(l.sku, previa);
+    // Traer los productos a memoria antes de cargarlos (los del grupo entero:
+    // tambien los que quedan por decidir, para su precio)
+    const todas = grupo ? grupo.flatMap(p => p.lineas || []) : d.lineas;
+    await window.productManager.loadSpecificProducts(todas.map(l => l.sku));
+
+    if (grupo) {
+      cargarGrupo(d, grupo);
+    } else {
+      for (const l of d.lineas) {
+        const previa = window.Carrito.cantidadDe(l.sku);
+        window.Carrito.agregar(l.sku, l.cantidad);
+        if (previa && previa !== l.cantidad) window.Carrito.marcarPrevia(l.sku, previa);
+      }
+
+      window.Carrito.setOrigen(id, d.lineas.map(l => String(l.sku).trim().toUpperCase()));
+      window.Carrito.setOtrosPedidos(id, otrosPedidosDe(d));
     }
-
-    window.Carrito.setOrigen(id, d.lineas.map(l => String(l.sku).trim().toUpperCase()));
-    window.Carrito.setOtrosPedidos(id, otrosPedidosDe(d));
     document.getElementById('panel-revision')?.remove();
     window.CarritoPanel.abrir();
 

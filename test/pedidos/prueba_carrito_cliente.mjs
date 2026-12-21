@@ -1174,6 +1174,380 @@ prepararServidor({ lista: '100', extra: [['avisos_pedidos', 'si']] });
 }
 await terminar(p);
 
+// 2i. Revision unificada (tanda 3b-1; servidor con unificar_pedidos y avisos_pedidos en si).
+// Los pedidos pendientes del cliente se abren juntos: se unen los PEDIDOS, no las
+// cantidades. Un articulo en un solo pedido entra como siempre; uno en dos o mas queda
+// por decidir (fuera del carrito) aunque las cantidades sean iguales, con botones por
+// articulo y el resumen en plata. No se confirma con algo por decidir (tres capas) ni
+// con el detalle perdido (D3), los hermanos del grupo no marcan como "otros pedidos"
+// (D2) y P queda con la lista de ids
+prepararServidor({ lista: '100,200', extra: [['unificar_pedidos', 'si'], ['avisos_pedidos', 'si']] });
+{
+  const linea = ([sku, cantidad]) => ({ sku, nombre: 'Articulo ' + sku, cantidad, listaAplicada: 'D',
+    mecanismo: 'lista_cliente', precioBase: 100, precio: 100, subtotal: 100 * cantidad });
+  const cli = (token, id, cuenta, ls) => srv.post({ accion: 'guardar_pedido', token, pedido: { id, cliente: cuenta, lista: 'D',
+    canal: 'app', totalBruto: 100 * ls.reduce((a, x) => a + x[1], 0), totalNeto: 100 * ls.reduce((a, x) => a + x[1], 0), lineas: ls.map(linea) } });
+  const t100 = srv.post({ accion: 'login', clave: '100' }).token;
+  const t200 = srv.post({ accion: 'login', clave: '200' }).token;
+  const gU = [cli(t100, 'u-1', '100', [['P001', 2]]), cli(t100, 'u-2', '100', [['P002', 1]]), cli(t100, 'u-3', '100', [['P003', 4]])];
+  const [nU1, nU2, nU3] = gU.map(g => g.numero);
+  ver('2i (premisa) tres pedidos de la 100, con numero', gU.every(g => g.ok && /^CLI-\d+$/.test(g.numero)), JSON.stringify(gU));
+
+  p = await pagina('vendedor', null, { tokenYa: true });
+  await dormir(3300);
+  await tick(10);
+  const C = p.w.Carrito;
+  const detalles = () => p.llamadas.filter(a => a === 'pedido_detalle').length;
+  const guardados = () => p.llamadas.filter(a => a === 'guardar_pedido').length;
+  const ultimoDetalle = () => p.ctl.cuerpos.filter(b => b.accion === 'pedido_detalle').pop();
+  const ultimoGuardar = () => p.ctl.cuerpos.filter(b => b.accion === 'guardar_pedido').pop();
+  const bandeja = async () => { p.Q('#panel-revision')?.remove(); p.Q('#btn-revision').click();
+    return esperar(() => p.Q('#panel-revision')?.dataset.estado === 'listo'); };
+  const fila = id => p.Q(`#panel-revision .rv-abrir[data-id="${id}"]`);
+  const bloqueo = () => p.Q('#panel-revision .rv-bloqueo');
+  const panel = () => p.Q('#carrito-panel');
+  const carritoAbierto = () => panel()?.style.display === 'flex';
+  const cerrarCarrito = () => { p.Q('#carrito-panel .cp-cerrar')?.click(); return !carritoAbierto(); };
+  const lineasDe = c => JSON.stringify(C.leer(c).sort((x, y) => x.orden - y.orden).map(l => [l.sku, l.cantidad]));
+  const conf = () => p.Q('#carrito-panel .cp-confirmar');
+  const falta = () => p.Q('#carrito-panel .cp-falta-elegir')?.textContent ?? '';
+  const item = sku => p.Q(`#carrito-panel .cp-decidir[data-sku="${sku}"]`);
+  const botones = sku => [...(item(sku)?.querySelectorAll('.cp-dec-botones button') || [])].map(b => b.textContent.trim());
+  const meta = sku => p.Q(`#carrito-panel .cp-fila[data-sku="${sku}"] .cp-meta`)?.textContent || '';
+  const dec = c => C.porDecidir(c);
+  const decDe = (c, sku) => dec(c).find(s => s.sku === sku);
+  const avisoError = () => p.Q('#carrito-panel .cp-aviso-error')?.childNodes[0]?.textContent ?? '';
+  const enPendiente = () => !!p.Q('#carrito-panel .cp-reintentar');
+  const textoPendiente = () => p.QQ('#carrito-panel .cp-exito-det')[0]?.textContent ?? '';
+  const volver = () => p.Q('#carrito-panel .cp-volver-carrito');
+  const confirmar = async () => {
+    if (!carritoAbierto()) p.w.CarritoPanel.abrir();
+    await esperar(() => !!conf());
+    await dormir(300);
+    conf()?.click();
+  };
+  const ENC_L = srv.estado.hojas.pedidos_lineas[0];
+  const lineasGuardadas = id => JSON.stringify(srv.estado.hojas.pedidos_lineas.slice(1).filter(l => l[0] === id)
+    .sort((a, b) => a[ENC_L.indexOf('orden')] - b[ENC_L.indexOf('orden')])
+    .map(l => [l[ENC_L.indexOf('sku')], l[ENC_L.indexOf('cantidad')], l[ENC_L.indexOf('origen_linea')]]));
+  // Los textos, escritos aca y no tomados de la app: si la app los cambia, la prueba lo ve
+  const TEXTO_PERDIDO = 'No se encontró lo que había que elegir de los pedidos del cliente. Dejalos sin revisar y volvé a abrirlos.';
+  const TEXTO_VARIOS = n => `Uno de estos pedidos del cliente ya fue revisado en el N° ${n} y esta revisión no se guardó. Para seguir, ` +
+    'tocá «Volver al carrito», después «Dejar sin revisar», y abrí de nuevo los pedidos: se cargan sin el que ya se revisó. ' +
+    'Si tenés dudas, consultá con la oficina.';
+  const FECHA = '\\((dom|lun|mar|mié|jue|vie|sáb) \\d{2}/\\d{2}\\)';
+
+  // ---- A. Tres pedidos sin articulos repetidos (el caso de siempre: 18 grupos en 60 dias, ninguno con repetidos)
+  let respDetalle = null;
+  p.ctl.cambiarDetalle = r => { respDetalle = JSON.parse(JSON.stringify(r)); };
+  ver('2i A la bandeja muestra los tres, uno por fila (la bandeja agrupada es de la 3b-2)', await bandeja() &&
+    !!fila('u-1') && !!fila('u-2') && !!fila('u-3'));
+  fila('u-2')?.click();
+  ver('2i A Revisar en el del medio abre los tres: todas las lineas, del mas viejo al mas nuevo',
+    await esperar(() => C.getOrigen('100') === 'u-1,u-2,u-3') && lineasDe('100') === '[["P001",2],["P002",1],["P003",4]]',
+    JSON.stringify([C.getOrigen('100'), lineasDe('100')]));
+  ver('2i A pedido_detalle se pide con grupo y con avisos', ultimoDetalle()?.grupo === true && ultimoDetalle()?.avisos === true,
+    JSON.stringify(ultimoDetalle()));
+  ver('2i A (premisa H1) el servidor manda a los hermanos del grupo en otrosPendientes',
+    (respDetalle?.otrosPendientes || []).some(x => x.id === 'u-1' || x.id === 'u-3'), JSON.stringify(respDetalle?.otrosPendientes));
+  p.ctl.cambiarDetalle = null;
+  ver('2i A D2: los hermanos del grupo no marcan como "otros pedidos"',
+    ['P001', 'P002', 'P003'].every(s => C.getOtrosPedidos(s, '100').length === 0), JSON.stringify(C.getOtrosPedidos('P001', '100')));
+  await esperar(() => !!conf());
+  ver('2i A ... ni en el panel', !p.Q('#carrito-panel .cp-otros'), panel()?.textContent.slice(0, 300));
+  ver('2i A sin articulos repetidos: sin bloque, sin resumen y Confirmar habilitado',
+    !p.Q('#carrito-panel .cp-por-decidir') && !falta() && conf()?.disabled === false && dec('100').length === 0);
+  ver('2i A el encabezado nombra los tres pedidos', p.Q('#carrito-panel .cp-revision-de')?.textContent ===
+    `Revisión de los pedidos N° ${nU1}, ${nU2} y ${nU3}`, p.Q('#carrito-panel .cp-revision-de')?.textContent);
+  ver('2i A las tres lineas cuentan como del cliente (sin "agregado por vos")', !/agregado por vos/.test(panel()?.textContent || ''));
+  ver('2i A (premisa) carrito cerrado', cerrarCarrito());
+  await bandeja();
+  let antes = detalles();
+  fila('u-3')?.click();
+  ver('2i A Revisar en otro del grupo abierto: solo abre el carrito, sin pedir el detalle',
+    await esperar(() => carritoAbierto()) && detalles() === antes && C.getOrigen('100') === 'u-1,u-2,u-3');
+  ver('2i A "Dejar sin revisar" nombra los tres', (() => { p.Q('#carrito-panel .cp-vaciar')?.click();
+    const t = p.Q('#carrito-panel .cp-confirma')?.textContent || '';
+    p.Q('#carrito-panel .cp-confirma-cancelar')?.click();
+    return t.includes(`Los pedidos N° ${nU1}, ${nU2} y ${nU3} vuelven a la bandeja sin revisar.`); })());
+  await confirmar();
+  ver('2i A confirma: una sola revision, con P = la lista de los tres',
+    await esperar(() => !!p.Q('#carrito-panel .cp-exito-num'), 8000) && cab().filter(f => col(f, 'id_pedido_origen') === 'u-1,u-2,u-3').length === 1,
+    panel()?.textContent.slice(0, 200));
+  ver('2i A y lo que viajo: idOrigen con la lista', ultimoGuardar()?.pedido?.idOrigen === 'u-1,u-2,u-3', JSON.stringify(ultimoGuardar()?.pedido?.idOrigen));
+  ver('2i A los tres salen de la bandeja', await bandeja() && !fila('u-1') && !fila('u-2') && !fila('u-3'));
+  cerrarCarrito();
+
+  // ---- B. Dos pedidos con articulos repetidos: P001 con la misma cantidad (2 y 2), P002 con distintas (3 y 5)
+  const gR = [cli(t100, 'r-1', '100', [['P001', 2], ['P002', 3]]), cli(t100, 'r-2', '100', [['P001', 2], ['P003', 1], ['P002', 5]])];
+  const [nR1, nR2] = gR.map(g => g.numero);
+  // Confirmar una revision deja la app sin cliente elegido: el vendedor elige la 100 y carga P002 x 4
+  await p.w.busquedaClientes.seleccionarCliente('100');
+  C.agregar('P002', 4, '100');   // el vendedor ya tenia P002 x 4, sin revision abierta
+  ver('2i B (premisa) el vendedor tenia P002 x 4, sin origen', C.cantidadDe('P002', '100') === 4 && C.getOrigen('100') === '');
+  await bandeja();
+  fila('r-1')?.click();
+  ver('2i B abre los dos: solo P003 (de un solo pedido) entra al carrito; P001 y P002 quedan afuera',
+    await esperar(() => C.getOrigen('100') === 'r-1,r-2') && lineasDe('100') === '[["P003",1]]', JSON.stringify([C.getOrigen('100'), lineasDe('100')]));
+  ver('2i B el detalle: P001 2 y 2, P002 3 y 5, con "vos tenías 4", los dos sin elegir',
+    JSON.stringify(dec('100').map(s => [s.sku, s.pedidos.map(x => x.cantidad), s.decidida, s.previa || 0])) ===
+    '[["P001",[2,2],null,0],["P002",[3,5],null,4]]', JSON.stringify(dec('100')));
+  ver('2i B ... con el numero y la fecha de cada pedido', dec('100')[0]?.pedidos.map(x => x.numero).join(',') === `${nR1},${nR2}` &&
+    dec('100')[0]?.pedidos.every(x => !isNaN(Date.parse(x.fecha))));
+  ver('2i B el origen sigue contando todos los articulos del cliente', JSON.stringify(C.getOrigenSkus('100')) === '["P001","P002","P003"]',
+    JSON.stringify(C.getOrigenSkus('100')));
+  await esperar(() => !!p.Q('#carrito-panel .cp-por-decidir'));
+  ver('2i B el bloque va arriba de las lineas, con su titulo',
+    !!p.Q('#carrito-panel .cp-lista')?.firstElementChild?.classList.contains('cp-por-decidir') &&
+    p.Q('#carrito-panel .cp-dec-titulo')?.textContent === 'Pedidos más de una vez: elegí la cantidad');
+  // Un boton por pedido aunque la cantidad se repita: "2 (CLI-4 y CLI-5)" se leia como
+  // una unidad de cada uno (21/12)
+  ver('2i B iguales (2 y 2): un boton por pedido, nunca fusionados, y la suma aparte', JSON.stringify(botones('P001')) ===
+    JSON.stringify([`2 (${nR1})`, `2 (${nR2})`, '4 (los dos)', 'Otra', 'No llevar']), JSON.stringify(botones('P001')));
+  ver('2i B ... ningun boton nombra dos pedidos', !botones('P001').concat(botones('P002')).some(t => / y CLI-/.test(t)));
+  ver('2i B distintas (3 y 5): 3, 5 y la suma 8', JSON.stringify(botones('P002')) ===
+    JSON.stringify([`3 (${nR1})`, `5 (${nR2})`, '8 (los dos)', 'Otra', 'No llevar']), JSON.stringify(botones('P002')));
+  ver('2i B el desglose con la fecha de cada pedido y lo que tenia el vendedor',
+    new RegExp(`^${nR1} ${FECHA} × 3 · ${nR2} ${FECHA} × 5 · vos tenías 4$`).test(item('P002')?.querySelector('.cp-dec-desglose')?.textContent || ''),
+    item('P002')?.querySelector('.cp-dec-desglose')?.textContent);
+  ver('2i B Confirmar deshabilitado, con el motivo', conf()?.disabled === true && conf()?.title === 'Faltan elegir 2 cantidades', conf()?.outerHTML);
+  ver('2i B el resumen en plata: el minimo y el maximo de lo que falta elegir', falta() === 'Faltan elegir 2 · entre $500 y $1.200', falta());
+  // Forzar el boton: la segunda capa no arma el pendiente ni llama al servidor
+  let g = guardados();
+  conf().disabled = false;
+  conf().click();
+  await dormir(500);
+  await tick(10);
+  ver('2i B forzar Confirmar con algo por elegir: sin pendiente y sin guardar_pedido', !C.getPendiente('100') && guardados() === g,
+    JSON.stringify([C.getPendiente('100'), guardados(), g]));
+  ver('2i B ... con el aviso', avisoError() === 'Faltan elegir 2 cantidades antes de confirmar.', avisoError());
+  p.w.CarritoPanel.abrir();
+  await esperar(() => !!item('P001'));
+  // Elegir con un boton: el del primer pedido deja 2, y el del segundo tambien (mas abajo)
+  item('P001')?.querySelectorAll('.cp-dec-elegir[data-cant="2"]')[0]?.click();
+  ver('2i B elegir 2 (el del primer pedido): entra al carrito con 2 y sale del bloque', await esperar(() => C.cantidadDe('P001', '100') === 2 && !item('P001')) &&
+    decDe('100', 'P001')?.decidida === 2, JSON.stringify(decDe('100', 'P001')));
+  ver('2i B la linea dice lo elegido y lo que pidio el cliente, con "cambiar"',
+    meta('P001').includes(`Elegiste 2 · el cliente pidió 2 (${nR1}) + 2 (${nR2}) cambiar`), meta('P001'));
+  ver('2i B queda uno: el resumen y el motivo se actualizan', falta() === 'Faltan elegir 1 · entre $300 y $800' &&
+    conf()?.disabled === true && conf()?.title === 'Falta elegir 1 cantidad', falta());
+  p.Q('#carrito-panel .cp-dec-cambiar[data-sku="P001"]')?.click();
+  ver('2i B "cambiar": sale del carrito y vuelve al bloque, sin elegir', await esperar(() => !!item('P001')) &&
+    C.cantidadDe('P001', '100') === 0 && decDe('100', 'P001')?.decidida === null);
+  const dosBotones = item('P001')?.querySelectorAll('.cp-dec-elegir[data-cant="2"]') || [];
+  ver('2i B (premisa) hay dos botones "2", uno por pedido', dosBotones.length === 2);
+  dosBotones[1]?.click();
+  ver('2i B el "2" del segundo pedido tambien deja 2 (no 4)', await esperar(() => C.cantidadDe('P001', '100') === 2 && !item('P001')) &&
+    decDe('100', 'P001')?.decidida === 2);
+  p.Q('#carrito-panel .cp-dec-cambiar[data-sku="P001"]')?.click();
+  await esperar(() => !!item('P001'));
+  item('P001')?.querySelector('.cp-dec-suma')?.click();
+  ver('2i B la suma: 4', await esperar(() => C.cantidadDe('P001', '100') === 4) && decDe('100', 'P001')?.decidida === 4);
+  // Desde el campo del catalogo (agregar): tambien es una decision. Y el campo en 0 sobre uno por elegir no decide nada
+  C.deshacer('P001', '100');
+  C.quitar('P001', '100');
+  ver('2i B el campo en 0 sobre uno por elegir no lo deja en "No llevar"', decDe('100', 'P001')?.decidida === null);
+  C.agregar('P001', 3, '100');
+  ver('2i B poner la cantidad desde el catalogo cuenta como decision', decDe('100', 'P001')?.decidida === 3 && C.cantidadDe('P001', '100') === 3);
+  // No llevar y Deshacer
+  item('P002')?.querySelector('.cp-dec-no')?.click();
+  ver('2i B "No llevar": tachado, con Deshacer, fuera del carrito, y Confirmar se habilita',
+    await esperar(() => !!p.Q('#carrito-panel .cp-dec-nollevar[data-sku="P002"]')) &&
+    /line-through/.test(item('P002')?.querySelector('.cp-dec-nombre')?.getAttribute('style') || '') &&
+    !!item('P002')?.querySelector('.cp-dec-deshacer') && C.cantidadDe('P002', '100') === 0 && conf()?.disabled === false && !falta(),
+    item('P002')?.outerHTML.slice(0, 300));
+  item('P002')?.querySelector('.cp-dec-deshacer')?.click();
+  ver('2i B Deshacer: vuelve a quedar por elegir', await esperar(() => !!item('P002')?.querySelector('.cp-dec-otra')) &&
+    conf()?.disabled === true && decDe('100', 'P002')?.decidida === null);
+  // Otra
+  item('P002')?.querySelector('.cp-dec-otra')?.click();
+  const otra = item('P002')?.querySelector('.cp-dec-otra-n');
+  ver('2i B "Otra" muestra el campo', item('P002')?.querySelector('.cp-dec-otra-campo')?.style.display === 'flex');
+  otra.value = '0';
+  item('P002')?.querySelector('.cp-dec-otra-ok')?.click();
+  ver('2i B "Otra" con 0 no decide nada', decDe('100', 'P002')?.decidida === null && C.cantidadDe('P002', '100') === 0);
+  otra.value = '6';
+  item('P002')?.querySelector('.cp-dec-otra-ok')?.click();
+  ver('2i B "Otra" 6: entra con 6 y recuerda que el vendedor tenia 4', await esperar(() => C.cantidadDe('P002', '100') === 6) &&
+    C.leer('100').find(l => l.sku === 'P002')?.cantVendedor === 4 && decDe('100', 'P002')?.decidida === 6);
+  // La X sobre uno elegido: queda en "No llevar", nunca sin estado
+  p.Q('#carrito-panel .cp-quitar[data-sku="P002"]')?.click();
+  ver('2i B quitar con la X uno elegido: queda en "No llevar", a la vista', await esperar(() => decDe('100', 'P002')?.decidida === 0) &&
+    !!p.Q('#carrito-panel .cp-dec-nollevar[data-sku="P002"]'));
+  C.agregar('P002', 7, '100');
+  ver('2i B volver a ponerlo desde el catalogo lo decide', decDe('100', 'P002')?.decidida === 7 && C.cantidadDe('P002', '100') === 7);
+
+  // La guarda con la lista: un pedido que llego despues bloquea; uno del grupo solo abre el carrito
+  const gR3 = cli(t100, 'r-3', '100', [['P001', 9]]);
+  cerrarCarrito();
+  await bandeja();
+  antes = detalles();
+  fila('r-3')?.click();
+  ver('2i B un pedido que llego despues de abrir: bloquea, con los numeros de los abiertos',
+    await esperar(() => !!bloqueo()) && bloqueo()?.dataset.motivo === 'otro' && bloqueo()?.querySelector('p')?.textContent ===
+    `Ya estás revisando los pedidos N° ${nR1} y ${nR2} de este cliente. Confirmalos o dejalos sin revisar antes de abrir otro.` &&
+    detalles() === antes && C.getOrigen('100') === 'r-1,r-2', bloqueo()?.textContent);
+  fila('r-2')?.click();
+  ver('2i B Revisar en uno del grupo abierto: solo abre el carrito', await esperar(() => carritoAbierto()) && detalles() === antes &&
+    lineasDe('100') === '[["P003",1],["P001",3],["P002",7]]', lineasDe('100'));
+
+  // origen_ya_revisado con la lista, y el reintento con la misma lista
+  p.ctl.respuestaGuardar = () => ({ ok: false, error: 'origen_ya_revisado', numero: 7 });
+  g = guardados();
+  await confirmar();
+  ver('2i B origen_ya_revisado con varios pedidos: el texto con la salida',
+    await esperar(() => enPendiente() && textoPendiente() === TEXTO_VARIOS(7)) && C.getPendiente('100')?.pedido?.idOrigen === 'r-1,r-2',
+    textoPendiente());
+  const idPend = C.getPendiente('100')?.pedido?.id;
+  p.Q('#carrito-panel .cp-reintentar')?.click();
+  ver('2i B Reintentar manda el mismo pedido con la misma lista', await esperar(() => guardados() === g + 2) &&
+    ultimoGuardar()?.pedido?.idOrigen === 'r-1,r-2' && ultimoGuardar()?.pedido?.id === idPend, JSON.stringify(ultimoGuardar()?.pedido?.idOrigen));
+  await esperar(() => enPendiente() && !!volver());
+  volver()?.click();
+  ver('2i B "Volver al carrito": el detalle y las lineas siguen', await esperar(() => !C.getPendiente('100') && !!conf()) &&
+    lineasDe('100') === '[["P003",1],["P001",3],["P002",7]]' && decDe('100', 'P002')?.decidida === 7);
+  p.ctl.respuestaGuardar = null;
+  await confirmar();
+  ver('2i B confirma: una revision con P = "r-1,r-2"', await esperar(() => !!p.Q('#carrito-panel .cp-exito-num'), 8000) &&
+    cab().filter(f => col(f, 'id_pedido_origen') === 'r-1,r-2').length === 1, panel()?.textContent.slice(0, 200));
+  const revB = cab().find(f => col(f, 'id_pedido_origen') === 'r-1,r-2');
+  ver('2i B lo que se guardo: P003 1 y lo elegido (P001 3, P002 7), del cliente y "ambos" donde el vendedor tenia',
+    lineasGuardadas(revB?.[0]) === '[["P003",1,"cliente"],["P001",3,"cliente"],["P002",7,"ambos"]]', lineasGuardadas(revB?.[0]));
+  ver('2i B despues de confirmar no queda detalle', C.getOrigen('100') === '' && dec('100').length === 0 &&
+    localStorage.getItem('carrito::V1::100::origenDetalle') === null);
+  ver('2i B los dos salen de la bandeja; el que llego despues sigue', await bandeja() && !fila('r-1') && !fila('r-2') && !!fila('r-3'));
+  cerrarCarrito();
+
+  // ---- D3: varios ids y el detalle perdido o de otros pedidos: no se confirma. Uno solo sin detalle: como siempre
+  await p.w.busquedaClientes.seleccionarCliente('100');
+  C.agregar('P001', 1, '100');
+  C.setOrigen('x-1,x-2', ['P001'], '100');
+  p.w.CarritoPanel.abrir();
+  await esperar(() => !!conf());
+  ver('2i D3 varios ids sin detalle: Confirmar bloqueado, con el texto', C.faltanDecidir('100').perdido === true &&
+    conf()?.disabled === true && falta() === TEXTO_PERDIDO, falta());
+  g = guardados();
+  conf().disabled = false;
+  conf().click();
+  await dormir(500);
+  await tick(10);
+  ver('2i D3 forzado: sin pendiente, sin guardar_pedido y con el aviso', !C.getPendiente('100') && guardados() === g &&
+    avisoError() === TEXTO_PERDIDO, avisoError());
+  localStorage.setItem('carrito::V1::100::origenDetalle', JSON.stringify({ origen: 'x-1,x-9', pedidos: [], skus: {} }));
+  ver('2i D3 un detalle de otros pedidos tambien bloquea', C.getOrigenDetalle('100') === null && C.faltanDecidir('100').perdido === true);
+  localStorage.setItem('carrito::V1::100::origenDetalle', '{roto');
+  ver('2i D3 un detalle que no se puede leer tambien bloquea', C.getOrigenDetalle('100') === null && C.faltanDecidir('100').perdido === true);
+  C.setOrigen('x-1', ['P001'], '100');
+  p.w.CarritoPanel.abrir();
+  await esperar(() => !!conf());
+  ver('2i D3 un solo id sin detalle: como siempre, Confirmar habilitado', C.faltanDecidir('100').perdido === false &&
+    conf()?.disabled === false && !falta());
+  localStorage.setItem('carrito::V1::100::origenDetalle', JSON.stringify({ origen: 'x-1', pedidos: [], skus: {} }));
+  C.vaciar('100');
+  ver('2i vaciar borra el detalle', localStorage.getItem('carrito::V1::100::origenDetalle') === null && C.getOrigen('100') === '');
+  cerrarCarrito();
+
+  // ---- El rango en plata: con una promocion por cantidad y un articulo sin precio
+  const gS = [cli(t200, 's-1', '200', [['P002', 2], ['P999', 1]]), cli(t200, 's-2', '200', [['P002', 5], ['P999', 2]])];
+  const [nS1, nS2] = gS.map(g => g.numero);
+  p.w.Promos = { precioSegunCantidad: (s, n) => (s === 'P002' && n >= 5 ? { precio: 80, pct: 20, desde: 5, conTramos: true,
+    precioEspecial: 80, cantidadMinima: 5 } : null), precioDeEscalon: () => null, promoDe: () => null, siguienteTramo: () => null };
+  await bandeja();
+  fila('s-1')?.click();
+  ver('2i rango (premisa) los dos de la 200 abiertos, P002 y P999 por elegir', await esperar(() => C.getOrigen('200') === 's-1,s-2') &&
+    dec('200').length === 2 && lineasDe('200') === '[]');
+  ver('2i rango: todo por elegir y el carrito vacio no es una caja vacia: el bloque se ve', await esperar(() => !!item('P002') && !!item('P999')) &&
+    !p.Q('#carrito-panel .cp-vacio') && conf()?.disabled === true);
+  ver('2i rango: la promocion por cantidad cuenta (2 = $200, 5 = $400, 7 = $560) y el sin precio se nombra',
+    falta() === 'Faltan elegir 2 · entre $200 y $560 · sin precio: P999', falta());
+  ver('2i rango: lo mismo por dentro', JSON.stringify(C.rangoPorDecidir('200')) === '{"faltan":2,"min":200,"max":560,"sinPrecio":["P999"]}',
+    JSON.stringify(C.rangoPorDecidir('200')));
+  ver('2i rango: el nombre del articulo sin catalogo sale del pedido', item('P999')?.querySelector('.cp-dec-nombre')?.textContent.startsWith('Articulo P999'));
+  C.decidir('P999', 0, '200');
+  ver('2i rango: lo que esta en "No llevar" no cuenta y el minimo no baja a cero',
+    JSON.stringify(C.rangoPorDecidir('200')) === '{"faltan":1,"min":200,"max":560,"sinPrecio":[]}', JSON.stringify(C.rangoPorDecidir('200')));
+  ver('2i rango: ... y el resumen lo dice', await esperar(() => falta() === 'Faltan elegir 1 · entre $200 y $560'), falta());
+  delete p.w.Promos;
+  // Dejar sin revisar con dos: nombra los dos y los deja en la bandeja
+  p.Q('#carrito-panel .cp-vaciar')?.click();
+  await esperar(() => !!p.Q('#carrito-panel .cp-confirma-vaciar'));
+  ver('2i "Dejar sin revisar" con dos pedidos los nombra', (p.Q('#carrito-panel .cp-confirma')?.textContent || '')
+    .includes(`Los pedidos N° ${nS1} y ${nS2} vuelven a la bandeja sin revisar.`), p.Q('#carrito-panel .cp-confirma')?.textContent);
+  p.Q('#carrito-panel .cp-confirma-vaciar')?.click();
+  ver('2i ... y al aceptar: sin origen, sin detalle, y los dos siguen en la bandeja', await esperar(() => C.getOrigen('200') === '') &&
+    localStorage.getItem('carrito::V1::200::origenDetalle') === null && await bandeja() && !!fila('s-1') && !!fila('s-2'));
+
+  // ---- El servidor sin pedidos en la respuesta (servidor viejo o interruptor apagado): uno solo, como hoy
+  p.ctl.cambiarDetalle = r => { delete r.pedidos; };
+  fila('s-2')?.click();
+  ver('2i sin pedidos en la respuesta: abre uno solo, con sus lineas y sin detalle', await esperar(() => C.getOrigen('200') === 's-2') &&
+    lineasDe('200') === '[["P002",5],["P999",2]]' && C.getOrigenDetalle('200') === null && C.faltanDecidir('200').perdido === false,
+    JSON.stringify([C.getOrigen('200'), lineasDe('200')]));
+  p.ctl.cambiarDetalle = null;
+  C.vaciar('200');
+  cerrarCarrito();
+
+  // ---- Seis pedidos: ningun articulo queda sin estado (en el pedido, elegido o en "No llevar")
+  const gF = [cli(t100, 'f-2', '100', [['P002', 2]]), cli(t100, 'f-3', '100', [['P001', 3]]), cli(t100, 'f-4', '100', [['P003', 1]]),
+    cli(t100, 'f-5', '100', [['P003', 1]]), cli(t100, 'f-6', '100', [['P003', 2]])];
+  const [, nF3, nF4, nF5, nF6] = gF.map(g => g.numero);
+  await bandeja();
+  fila('f-4')?.click();
+  const SEIS = 'r-3,f-2,f-3,f-4,f-5,f-6';
+  ver('2i seis: el que quedo pendiente y los cinco nuevos, del mas viejo al mas nuevo', await esperar(() => C.getOrigen('100') === SEIS),
+    C.getOrigen('100'));
+  const sinEstado = () => C.getOrigenSkus('100').filter(s => !C.cantidadDe(s, '100') && !dec('100').some(x => x.sku === s));
+  ver('2i seis: cada articulo esta en el carrito o por elegir (ninguno se pierde)', sinEstado().length === 0 &&
+    lineasDe('100') === '[["P002",2]]' && JSON.stringify(dec('100').map(s => s.sku)) === '["P001","P003"]', JSON.stringify([sinEstado(), lineasDe('100'), dec('100')]));
+  await esperar(() => !!item('P003'));
+  ver('2i seis: P003 en tres pedidos (1, 1 y 2): un boton por pedido y "4 (los tres)"', JSON.stringify(botones('P003')) ===
+    JSON.stringify([`1 (${nF4})`, `1 (${nF5})`, `2 (${nF6})`, '4 (los tres)', 'Otra', 'No llevar']), JSON.stringify(botones('P003')));
+  ver('2i seis: P001 en dos (9 y 3)', JSON.stringify(botones('P001')) === JSON.stringify([`9 (${gR3.numero})`, `3 (${nF3})`, '12 (los dos)', 'Otra', 'No llevar']),
+    JSON.stringify(botones('P001')));
+  item('P001')?.querySelector('.cp-dec-suma')?.click();
+  await esperar(() => C.cantidadDe('P001', '100') === 12);
+  item('P003')?.querySelector('.cp-dec-no')?.click();
+  await esperar(() => decDe('100', 'P003')?.decidida === 0);
+  ver('2i seis: todos con estado: P002 en el pedido, P001 elegido (12), P003 en "No llevar"', sinEstado().filter(s => s !== 'P003').length === 0 &&
+    decDe('100', 'P001')?.decidida === 12 && decDe('100', 'P003')?.decidida === 0 && C.faltanDecidir('100').faltan === 0);
+  await confirmar();
+  ver('2i seis: confirma con P = los seis ids, y sin P003', await esperar(() => !!p.Q('#carrito-panel .cp-exito-num'), 8000) &&
+    lineasGuardadas(cab().find(f => col(f, 'id_pedido_origen') === SEIS)?.[0]) === '[["P002",2,"cliente"],["P001",12,"cliente"]]',
+    lineasGuardadas(cab().find(f => col(f, 'id_pedido_origen') === SEIS)?.[0]));
+  ver('2i seis: los seis salen de la bandeja', await bandeja() && ['r-3', 'f-2', 'f-3', 'f-4', 'f-5', 'f-6'].every(id => !fila(id)));
+  cerrarCarrito();
+
+  // ---- Cuatro pedidos: todos con la misma cantidad, un solo boton "(cada uno)"; mezclados, uno por pedido
+  const gC = ['c-1', 'c-2', 'c-3', 'c-4'].map((id, k) => cli(t100, id, '100', [['P001', 2], ['P002', k === 3 ? 3 : 1]]));
+  const nC = gC.map(g => g.numero);
+  await bandeja();
+  fila('c-1')?.click();
+  ver('2i cuatro (premisa) los cuatro abiertos, P001 y P002 por elegir', await esperar(() => C.getOrigen('100') === 'c-1,c-2,c-3,c-4') &&
+    JSON.stringify(dec('100').map(s => s.sku)) === '["P001","P002"]', C.getOrigen('100'));
+  await esperar(() => !!item('P001') && !!item('P002'));
+  ver('2i cuatro: todos piden 2: un solo boton "2 (cada uno)" y la suma "8 (los cuatro)"', JSON.stringify(botones('P001')) ===
+    JSON.stringify(['2 (cada uno)', '8 (los cuatro)', 'Otra', 'No llevar']), JSON.stringify(botones('P001')));
+  ver('2i cuatro: mezclados (1, 1, 1 y 3): un boton por pedido y "6 (los cuatro)"', JSON.stringify(botones('P002')) ===
+    JSON.stringify([`1 (${nC[0]})`, `1 (${nC[1]})`, `1 (${nC[2]})`, `3 (${nC[3]})`, '6 (los cuatro)', 'Otra', 'No llevar']),
+    JSON.stringify(botones('P002')));
+  item('P001')?.querySelector('.cp-dec-elegir')?.click();
+  ver('2i cuatro: "2 (cada uno)" deja 2', await esperar(() => C.cantidadDe('P001', '100') === 2) && decDe('100', 'P001')?.decidida === 2);
+  // Once pedidos, sin armarlos en el servidor: el detalle a mano. Cantidades mezcladas (1 a 11)
+  const once = Array.from({ length: 11 }, (_, k) => ({ id: 'o-' + k, numero: 'CLI-9' + k, fecha: new Date().toISOString(), cantidad: k + 1 }));
+  C.setOrigen(once.map(x => x.id).join(','), ['P003'], '100', { origen: once.map(x => x.id).join(','),
+    pedidos: once.map(({ id, numero, fecha }) => ({ id, numero, fecha })), skus: { P003: { nombre: 'Articulo P003', pedidos: once, decidida: null } } });
+  p.w.CarritoPanel.abrir();
+  await esperar(() => !!item('P003'));
+  ver('2i once: un boton por pedido y la suma con numero, "66 (los 11)"', botones('P003').length === 14 &&
+    botones('P003')[0] === '1 (CLI-90)' && botones('P003')[10] === '11 (CLI-910)' && botones('P003')[11] === '66 (los 11)',
+    JSON.stringify(botones('P003')));
+  C.vaciar('100');
+  cerrarCarrito();
+
+  ver('2i sin registros de fallos', p.registros.length === 0, JSON.stringify(p.registros));
+}
+await terminar(p);
+
 // 3. Cuenta fuera de la lista: como hoy (en la app y en el servidor)
 prepararServidor({ lista: '100' });
 p = await pagina('cliente', '200');
