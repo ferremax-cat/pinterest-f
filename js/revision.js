@@ -224,13 +224,18 @@ function htmlFila(ps, opc = {}) {
         ${boton}
       </div>`;
   }
+  // El total de la fila: la suma de sus pedidos, redondeada a centavos. Si alguno no trae
+  // un total numerico no se muestra: mejor ningun numero que uno mal sumado
+  const totales = ps.map(p => p.total);
+  const total = totales.every(Number.isFinite)
+    ? ` · <b class="pp-total-grupo" style="color:#111">${fmt(Math.round(totales.reduce((s, x) => s + x, 0) * 100) / 100)}</b>` : '';
   const lineas = ps.map(p => `
             <li class="pp-cli" data-id="${escTexto(p.id)}" style="margin:2px 0;font-size:12px;color:#4b5563">${htmlNumero(p)}${fechaFila(p)} · ${textoArticulos(p)} · <b style="color:#111">${fmt(p.total)}</b>${textoHace(p, false)}</li>`).join('');
   return `
       <div class="pp-fila pp-grupo">
         <div class="pp-desc">
           <p class="pp-nombre">${escTexto(p0.nombre)}${prueba}</p>
-          <p class="pp-meta">${escTexto(cuenta)} · ${ps.length} pedidos, se revisan juntos</p>
+          <p class="pp-meta">${escTexto(cuenta)} · ${ps.length} pedidos, se revisan juntos${total}</p>
           <ul class="pp-cli-lista" style="margin:3px 0 0;padding:0;list-style:none">${lineas}
           </ul>${abierto}
         </div>
