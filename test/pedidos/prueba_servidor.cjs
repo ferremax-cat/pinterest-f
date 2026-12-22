@@ -1154,7 +1154,7 @@ if (!SOLO_CASO_REAL) {
   ver('P6 semaforo: la promocion queda fuera del descuento sobre el total (655 en verde)', fc[C('verde')] === 655 &&
     fc[C('total_neto')] === 655, `${fc[C('verde')]} ${fc[C('total_neto')]}`);
   const regPP = hojas.registro_guardados.slice(1).find(f => f[1] === pp.id);
-  ver('P7 version del servidor: v56-mis-pedidos-cliente', regPP?.[8] === 'v56-mis-pedidos-cliente', regPP?.[8]);
+  ver('P7 version del servidor: v57-lector-config', regPP?.[8] === 'v57-lector-config', regPP?.[8]);
 
   const bp = ctx.accionPedidosParaImprimir({ token: 'ofi', modo: 'pendientes' });
   const lp = (bp.pedidos.find(x => x.id === pp.id) || {}).lineas || [];
@@ -1776,7 +1776,7 @@ if (!SOLO_CASO_REAL) {
     cb[CB('nombre_nueva')] === 'Cliente 200' && cb[CB('lista_anterior')] === 'D' && cb[CB('lista_nueva')] === 'E' &&
     cb[CB('quien')] === 'V1' && cb[CB('rol')] === 'vendedor_estandar' && cb[CB('estaba_impreso')] === 'NO' &&
     cb[CB('total_anterior')] === 800 && cb[CB('total_nuevo')] === 1010 && cb[CB('lineas_cambiadas')] === 2 &&
-    cb[CB('version')] === 'v56-mis-pedidos-cliente' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
+    cb[CB('version')] === 'v57-lector-config' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
   let det = [];
   try { det = JSON.parse(cb[CB('detalle_lineas')]); } catch (e) {}
   ver('C4 cambios_cuenta: detalle de las lineas que cambiaron (antes -> despues)', det.length === 2 &&
@@ -2435,7 +2435,7 @@ if (!SOLO_CASO_REAL) {
   ver('CC4 y no duplica nada', cabDe(pd.id).length === 1 && lin(pd.id).length === 2);
 
   // CC5. Version
-  ver('CC5 version del servidor: v56-mis-pedidos-cliente', get({ accion: 'version' }).version === 'v56-mis-pedidos-cliente');
+  ver('CC5 version del servidor: v57-lector-config', get({ accion: 'version' }).version === 'v57-lector-config');
   } catch (e) {
     ver('carrito por cliente: la seccion se corto con un error de JavaScript: ' + String((e && e.message) || e).slice(0, 160), false);
   } finally {
@@ -3739,6 +3739,89 @@ if (!SOLO_CASO_REAL) {
     delete tokens.cli200;
   }
   console.log(`Casos de la tanda 5: ${ok + fallas - antesT5}`);
+}
+
+// ===================== Tanda 5b: la trampa de la coma en las filas de cuentas =====================
+// "7,104" en config: Sheets lo guarda como el numero 7,104 y la fila llega "7.104".
+// No se parte por el punto ("7,100" llega "7.1": daria la cuenta 1). Falla cerrado
+// y deja un aviso; limpiarCacheConfig informa cuantas cuentas lee cada fila
+{
+  const antesT5b = ok + fallas;
+  const configT5b = ctx.getConfig;
+  const base = configT5b();
+  const logReal = ctx.console.log, warnReal = ctx.console.warn;
+  let avisos = [], logs = [];
+  ctx.console.warn = (...a) => { avisos.push(a.join(' ')); };
+  ctx.console.log = (...a) => { logs.push(a.join(' ')); };
+  const conCfg = extra => { ctx.getConfig = () => ({ ...base, ...extra }); avisos = []; logs = []; };
+  const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  try {
+    for (const fila of ['7.104', '7.1', ' 7.104 ', '100.5']) {
+      for (const clave of ['clientes_mis_pedidos', 'clientes_carrito']) {
+        conCfg({ [clave]: fila });
+        const r = clave === 'clientes_carrito' ? ctx.cuentasCarrito() : ctx.cuentasMisPedidos();
+        ver('T5b ' + clave + ' = ' + JSON.stringify(fila) + ': nadie habilitado (ni 7 ni 104 ni 1)', igual(r, []), JSON.stringify(r));
+        ver('T5b ' + clave + ' = ' + JSON.stringify(fila) + ': deja el aviso con la fila y "|"', avisos.length === 1 &&
+          avisos[0].includes('config ' + clave + ' = ' + fila.trim()) && avisos[0].includes('parece un número') && avisos[0].includes('7|104'),
+          JSON.stringify(avisos));
+      }
+    }
+    for (const [fila, esperado] of [['7|104', ['7', '104']], ['7, 104', ['7', '104']], ['7,104', ['7', '104']], ['7 104', ['7', '104']],
+      ['100', ['100']], ['7.104|200', ['7.104', '200']], ['', []]]) {
+      conCfg({ clientes_mis_pedidos: fila, clientes_carrito: fila });
+      ver('T5b fila ' + JSON.stringify(fila) + ': se lee como siempre, sin aviso', igual(ctx.cuentasMisPedidos(), esperado) &&
+        igual(ctx.cuentasCarrito(), esperado) && avisos.length === 0, JSON.stringify([ctx.cuentasMisPedidos(), avisos]));
+    }
+    // El cliente 100 en una fila convertida: no ve la opcion ni la lista (como pasaba, ahora con aviso)
+    conCfg({ clientes_mis_pedidos: '100.104' });
+    ver('T5b fila convertida: el cliente no queda habilitado', igual(ctx.accionMisPedidosRecientes({ token: 'cli', soloHabilitado: true }), { ok: true, habilitado: false }));
+    // limpiarCacheConfig: cuantas cuentas lee cada fila, sin las cuentas
+    conCfg({ clientes_carrito: '100|200|300', clientes_mis_pedidos: '4567' });
+    ctx.limpiarCacheConfig();
+    const resumen = logs.find(x => x.startsWith('clientes_carrito:')) || '';
+    ver('T5b limpiarCacheConfig informa las cantidades', resumen === 'clientes_carrito: 3 cuentas · clientes_mis_pedidos: 1 cuenta', JSON.stringify(logs));
+    ver('T5b limpiarCacheConfig no muestra las cuentas', !/100|200|300|4567/.test(logs.join(' ')), JSON.stringify(logs));
+    conCfg({ clientes_carrito: '100|200', clientes_mis_pedidos: '7.104' });
+    ctx.limpiarCacheConfig();
+    ver('T5b limpiarCacheConfig con una fila convertida: 0 cuentas y el aviso', logs.some(x => x === 'clientes_carrito: 2 cuentas · clientes_mis_pedidos: 0 cuentas') &&
+      avisos.length === 1 && avisos[0].includes('clientes_mis_pedidos = 7.104'), JSON.stringify([logs, avisos]));
+    conCfg({ clientes_carrito: undefined, clientes_mis_pedidos: undefined });
+    ctx.limpiarCacheConfig();
+    ver('T5b limpiarCacheConfig sin las filas: 0 y 0, sin aviso', logs.some(x => x === 'clientes_carrito: 0 cuentas · clientes_mis_pedidos: 0 cuentas') &&
+      avisos.length === 0, JSON.stringify(logs));
+
+    // ---------- clientes_mis_pedidos = "carrito": las mismas cuentas que clientes_carrito ----------
+    for (const palabra of ['carrito', 'CARRITO', '  Carrito  ']) {
+      conCfg({ clientes_carrito: '100|200', clientes_mis_pedidos: palabra });
+      ver('T5b mis pedidos = ' + JSON.stringify(palabra) + ': las cuentas de clientes_carrito', igual(ctx.cuentasMisPedidos(), ['100', '200']) &&
+        igual(ctx.accionMisPedidosRecientes({ token: 'cli', soloHabilitado: true }), { ok: true, habilitado: true }), JSON.stringify(ctx.cuentasMisPedidos()));
+    }
+    conCfg({ clientes_carrito: '200|300', clientes_mis_pedidos: 'carrito' });
+    ver('T5b "carrito": un cliente sin carrito tampoco tiene Mis pedidos', igual(ctx.accionMisPedidosRecientes({ token: 'cli', soloHabilitado: true }), { ok: true, habilitado: false }));
+    conCfg({ clientes_carrito: '200|300|100', clientes_mis_pedidos: 'carrito' });
+    ver('T5b "carrito": al sumar un carrito, tiene Mis pedidos sin tocar la otra fila', igual(ctx.cuentasMisPedidos(), ['200', '300', '100']) &&
+      ctx.accionMisPedidosRecientes({ token: 'cli', soloHabilitado: true }).habilitado === true);
+    conCfg({ clientes_carrito: undefined, clientes_mis_pedidos: 'carrito' });
+    ver('T5b "carrito" sin la fila clientes_carrito: nadie', igual(ctx.cuentasMisPedidos(), []));
+    conCfg({ clientes_carrito: '7.104', clientes_mis_pedidos: 'carrito' });
+    ver('T5b "carrito" con clientes_carrito convertida en numero: nadie, y el aviso de esa fila', igual(ctx.cuentasMisPedidos(), []) &&
+      avisos.length === 1 && avisos[0].includes('config clientes_carrito = 7.104'), JSON.stringify(avisos));
+    conCfg({ clientes_carrito: '100|200', clientes_mis_pedidos: '4567|200' });
+    ver('T5b una lista propia sigue valiendo (distinta de clientes_carrito)', igual(ctx.cuentasMisPedidos(), ['4567', '200']) &&
+      ctx.accionMisPedidosRecientes({ token: 'cli', soloHabilitado: true }).habilitado === false);
+    conCfg({ clientes_carrito: '100|200', clientes_mis_pedidos: 'carrito|4567' });
+    ver('T5b la palabra dentro de una lista no es especial (se lee como lista)', igual(ctx.cuentasMisPedidos(), ['carrito', '4567']));
+    conCfg({ clientes_carrito: '100|200|300', clientes_mis_pedidos: 'carrito' });
+    ctx.limpiarCacheConfig();
+    ver('T5b limpiarCacheConfig con "carrito": la cantidad real, no la palabra',
+      logs.some(x => x === 'clientes_carrito: 3 cuentas · clientes_mis_pedidos: 3 cuentas (las de clientes_carrito)'), JSON.stringify(logs));
+  } catch (e) {
+    ver('T5b: la seccion se corto con un error de JavaScript: ' + String((e && e.stack) || e).slice(0, 300), false);
+  } finally {
+    ctx.getConfig = configT5b;
+    ctx.console.log = logReal; ctx.console.warn = warnReal;
+  }
+  console.log(`Casos de la tanda 5b: ${ok + fallas - antesT5b}`);
 }
 
 console.log(`\n${ok}/${ok + fallas} pruebas bien`);

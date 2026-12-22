@@ -8,7 +8,10 @@
 // pedidos, error, que cada apertura vuelve a pedir la lista, y la LISTA BLANCA:
 // aunque el servidor mandara estado, precio, total o impreso, la pantalla no
 // los muestra (nunca "anulado" ni nada que lo sugiera). Datos sinteticos; no
-// conecta a nada.
+// conecta a nada. El buscador (tanda 5b): con 6 lineas o mas entre todos los
+// pedidos, busca en todos a la vez por codigo y nombre sin acentos, oculta los
+// pedidos sin coincidencias, dice cuantas coinciden y en cuales, y "Ninguna línea
+// coincide." si no hay; la lista blanca sigue valiendo con el buscador.
 // Uso, desde la raiz del proyecto:
 //   node test/pedidos/prueba_mis_pedidos_cliente.mjs
 import { JSDOM, RAIZ } from './preparar.mjs';
@@ -32,6 +35,7 @@ process.on('exit', () => { try { rmSync(dir, { recursive: true, force: true }); 
 mkdirSync(join(dir, 'js'));
 writeFileSync(join(dir, 'package.json'), '{ "type": "module" }\n');
 copyFileSync(join(RAIZ, 'js', 'hoja.js'), join(dir, 'js', 'hoja.js'));
+copyFileSync(join(RAIZ, 'js', 'ver-pedido.js'), join(dir, 'js', 'ver-pedido.js'));   // sinAcentos, para el buscador
 const MODULO = readFileSync(join(RAIZ, 'js', 'mis-pedidos-cliente.js'));
 const MENU = readFileSync(join(RAIZ, 'js', 'funcionalidades-menu.js'), 'utf8');
 const { VirtualConsole } = createRequire(join(RAIZ, 'package.json'))('jsdom');
@@ -270,6 +274,97 @@ for (const [caso, f] of [['ok:false', () => ({ ok: false, error: 'no_habilitado'
   e.hoja().querySelector('.mpc-cerrar').click();
   soltar(); await pendiente; await tick();
   ver('hoja: cerrada antes de la respuesta, no reaparece', !e.hoja() && !document.querySelector('.mpc-pedido'));
+}
+
+// ============ el buscador (tanda 5b) ============
+const SEIS = [
+  { numero: 'CLI-15', fecha: '2026-12-22T17:49:00.000Z', lineas: [L('ROT123', 'TORNILLO AUTOPERF 8X1', 3), L('ROT10', 'ARANDELA PLANA 1/4', 50),
+    L('BM6911', 'LLAVE TÉRMICA 2X20', 1), L('CA20', 'CINTA AISLADORA NEGRA', 12)] },
+  { numero: 'CLI-14', fecha: '2026-12-21T15:56:00.000Z', lineas: [L('ROT14', 'TUERCA 1/4', 100), L('PVC12', 'CAÑO PVC 1/2 X 4 M', 6),
+    L('CA21', 'CINTA AISLADORA ROJA', 2)] }
+];
+const escribir = (el, v) => { el.value = v; el.dispatchEvent(new window.Event('input', { bubbles: true })); };
+{
+  const e = await escenario({ lista: () => ({ ok: true, habilitado: true, horas: 72, pedidos: SEIS }) });
+  await e.mod.abrir(); await tick();
+  const h = e.hoja();
+  const inp = h.querySelector('.mpc-buscar');
+  const visibles = () => [...h.querySelectorAll('.mpc-pedido')].filter(x => !x.hidden).map(x => x.dataset.numero);
+  const lineasVis = () => [...h.querySelectorAll('.mpc-linea')].filter(x => !x.hidden && !x.closest('.mpc-pedido').hidden)
+    .map(x => texto(x.querySelector('.mpc-cod')));
+  const resumen = () => { const r = h.querySelector('.mpc-resumen'); return r && !r.hidden ? texto(r) : ''; };
+  const ninguna = () => !h.querySelector('.mpc-ninguna').hidden;
+  ver('buscador: con 7 lineas entre los dos pedidos, aparece arriba, como el de "Ver pedido"', !!inp &&
+    inp.classList.contains('cc-buscar') && inp.classList.contains('vp-buscar') && inp.type === 'search' &&
+    inp.placeholder === 'Buscar en tus pedidos (código o nombre)' && h.querySelector('.hj-cuerpo').firstElementChild === inp);
+  ver('buscador: vacio, todo a la vista y sin resumen', JSON.stringify(visibles()) === '["CLI-15","CLI-14"]' && lineasVis().length === 7 &&
+    resumen() === '' && !ninguna());
+  escribir(inp, 'rot1');
+  ver('buscador: por codigo, en los dos pedidos a la vez', JSON.stringify(lineasVis()) === '["ROT123","ROT10","ROT14"]' &&
+    JSON.stringify(visibles()) === '["CLI-15","CLI-14"]', JSON.stringify(lineasVis()));
+  ver('buscador: cuantas y en cuales', resumen() === '3 líneas coinciden, en 2 pedidos: N° CLI-15 (2) y CLI-14 (1).', resumen());
+  ver('buscador: el encabezado de cada pedido no cambia', texto(h.querySelector('.mpc-cab')) === 'Pedido N° CLI-15 · mar 22/12 14:49 · 4 artículos');
+  escribir(inp, 'cano');
+  ver('buscador: "cano" encuentra "CAÑO" y oculta entero el pedido sin coincidencias', JSON.stringify(visibles()) === '["CLI-14"]' &&
+    JSON.stringify(lineasVis()) === '["PVC12"]' && h.querySelector('.mpc-pedido[data-numero="CLI-15"]').hidden, JSON.stringify(visibles()));
+  ver('buscador: con una sola, en singular', resumen() === '1 línea coincide, en el pedido N° CLI-14.', resumen());
+  escribir(inp, 'TERMICA');
+  ver('buscador: "TERMICA" encuentra "TÉRMICA" (sin acentos ni mayusculas)', JSON.stringify(lineasVis()) === '["BM6911"]' &&
+    resumen() === '1 línea coincide, en el pedido N° CLI-15.', resumen());
+  // Escrito con acento tambien encuentra (la busqueda se compara sin acentos, como en "Ver pedido")
+  escribir(inp, 'térmica');
+  ver('buscador: "térmica" (con acento) encuentra "TÉRMICA"', JSON.stringify(lineasVis()) === '["BM6911"]', JSON.stringify(lineasVis()));
+  escribir(inp, 'CAÑO');
+  ver('buscador: "CAÑO" (con eñe) encuentra "CAÑO PVC"', JSON.stringify(lineasVis()) === '["PVC12"]', JSON.stringify(lineasVis()));
+  escribir(inp, 'cinta');
+  ver('buscador: por nombre, una en cada pedido', resumen() === '2 líneas coinciden, en 2 pedidos: N° CLI-15 (1) y CLI-14 (1).', resumen());
+  escribir(inp, 'zzz');
+  ver('buscador: sin coincidencias, los pedidos ocultos y "Ninguna línea coincide."', visibles().length === 0 && ninguna() && resumen() === '' &&
+    texto(h.querySelector('.mpc-ninguna')) === 'Ninguna línea coincide.');
+  escribir(inp, '   ');
+  ver('buscador: borrar el texto (o solo espacios) vuelve todo y saca el resumen', visibles().length === 2 && lineasVis().length === 7 &&
+    resumen() === '' && !ninguna());
+  escribir(inp, 'rot');
+  ver('buscador: sin precios ni nada mas mientras busca', !/\$|anul|estado|pendiente|revis|impres/i.test(h.textContent), h.textContent.slice(0, 200));
+  h.querySelector('.mpc-cerrar').click();
+  await e.mod.abrir(); await tick();
+  ver('buscador: al reabrir empieza vacio, con todo a la vista', e.hoja().querySelector('.mpc-buscar').value === '' &&
+    [...e.hoja().querySelectorAll('.mpc-pedido')].every(x => !x.hidden));
+}
+{
+  // Pocas lineas: sin buscador (como "Ver pedido")
+  const cinco = [{ ...SEIS[0] }, { ...SEIS[1], lineas: SEIS[1].lineas.slice(0, 1) }];
+  const e = await escenario({ lista: () => ({ ok: true, pedidos: cinco }) });
+  await e.mod.abrir(); await tick();
+  ver('buscador: con 5 lineas entre todos, no aparece', !e.hoja().querySelector('.mpc-buscar') && !e.hoja().querySelector('.mpc-resumen') &&
+    e.hoja().querySelectorAll('.mpc-linea').length === 5);
+  const e6 = await escenario({ lista: () => ({ ok: true, pedidos: [{ ...SEIS[0] }, { ...SEIS[1], lineas: SEIS[1].lineas.slice(0, 2) }] }) });
+  await e6.mod.abrir(); await tick();
+  ver('buscador: con 6, aparece', !!e6.hoja().querySelector('.mpc-buscar'));
+}
+{
+  // La lista blanca con el buscador: el servidor manda de mas y nada aparece, ni en el resumen
+  const sucio = SEIS.map((p, k) => ({ ...p, estado: k ? 'anulado' : 'ANULADO por oficina', total: 987654, impreso: 'si', revision: 'APP-9',
+    lineas: p.lineas.map(l => ({ ...l, precio: 12345, subtotal: 24690, estado: 'anulado' })) }));
+  const e = await escenario({ lista: () => ({ ok: true, pedidos: sucio }) });
+  await e.mod.abrir(); await tick();
+  const h = e.hoja();
+  escribir(h.querySelector('.mpc-buscar'), 'cinta');
+  ver('lista blanca con el buscador: nunca "anul", "$", precios ni estados', !/anul|estado|pendiente|revis|impres|\$|12345|12\.345|987654|24690/i.test(h.innerHTML) &&
+    texto(h.querySelector('.mpc-resumen')) === '2 líneas coinciden, en 2 pedidos: N° CLI-15 (1) y CLI-14 (1).', texto(h.querySelector('.mpc-resumen')));
+  escribir(h.querySelector('.mpc-buscar'), 'anulado');
+  ver('lista blanca con el buscador: buscar "anulado" no encuentra nada (el estado no esta en las lineas)',
+    !h.querySelector('.mpc-ninguna').hidden && [...h.querySelectorAll('.mpc-pedido')].every(x => x.hidden));
+}
+{
+  // Escape en el resumen
+  const raros = [{ numero: 'CLI-<i>1</i>', fecha: '', lineas: SEIS[0].lineas }, { numero: 'CLI-2 & "x"', fecha: '', lineas: SEIS[1].lineas }];
+  const e = await escenario({ lista: () => ({ ok: true, pedidos: raros }) });
+  await e.mod.abrir(); await tick();
+  const h = e.hoja();
+  escribir(h.querySelector('.mpc-buscar'), 'cinta');
+  ver('escape: el resumen muestra los numeros como texto', texto(h.querySelector('.mpc-resumen')) === '2 líneas coinciden, en 2 pedidos: N° CLI-<i>1</i> (1) y CLI-2 & "x" (1).' &&
+    !h.querySelector('.mpc-resumen i'), texto(h.querySelector('.mpc-resumen')));
 }
 
 console.log(`\n${ok}/${ok + fallas} pruebas bien`);
