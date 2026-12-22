@@ -303,6 +303,52 @@ ver('por cliente: si la lista de clientes no carga, no se cae', texto(cont3).inc
   ver('vista: el numero se escapa', esc11.querySelector('.zz-marca') === null && texto(esc11).includes('<i class="zz-marca">X</i>'));
 }
 
+// Tanda 3b-2: una revision de varios pedidos del cliente nombra a todos
+// (revisionesDe) y tiene un boton por cada uno, en el orden de P
+{
+  const de = (...ns) => ({ revisionesDe: ns.map(n => ({ numero: 'CLI-' + n, id: 'o-' + n })), revisionDe: 'CLI-' + ns[0], revisionDeId: 'o-' + ns[0] });
+  const dos = texto(armar(pedidoBase(de(13, 14))));
+  ver('3b-2 vista: dos pedidos, "Revisión de los pedidos que cargó el cliente: N° CLI-13 y CLI-14."',
+    dos.includes('Revisión de los pedidos que cargó el cliente: N° CLI-13 y CLI-14.') && !dos.includes('Revisión del pedido'), dos.slice(0, 300));
+  const tres = texto(armar(pedidoBase(de(13, 14, 15))));
+  ver('3b-2 vista: tres, "N° CLI-13, CLI-14 y CLI-15."', tres.includes('Revisión de los pedidos que cargó el cliente: N° CLI-13, CLI-14 y CLI-15.'),
+    tres.slice(0, 300));
+  const uno = texto(armar(pedidoBase(de(13))));
+  ver('3b-2 vista: con uno solo en la lista, el texto de siempre', uno.includes('Revisión del pedido que cargó el cliente: N° CLI-13.'), uno.slice(0, 300));
+  const escV = armar(pedidoBase({ revisionesDe: [{ numero: '<i class="zz-v1">A</i>', id: 'o-1' }, { numero: 'CLI-2', id: 'o-2' }] }));
+  ver('3b-2 vista: los numeros de la lista se escapan', escV.querySelector('.zz-v1') === null && texto(escV).includes('<i class="zz-v1">A</i> y CLI-2'));
+
+  respuestas.ver_pedido = b => Promise.resolve(/^o-/.test(b.id)
+    ? { ...pedidoBase({ numero: 'CLI-' + b.id.slice(2), delCliente: true, revisadoEn: 'APP-7' }), id: b.id }
+    : { ...pedidoBase(b.id === 'p-tres' ? de(13, 14, 15) : b.id === 'p-uno' ? de(13) : de(13, 14)), id: b.id });
+  let volvioLista = 0;
+  const pieTextos = () => $$('.hj-pie button').map(x => x.textContent);
+  await VP.abrirVista('p-dos', { alVolver: () => { volvioLista++; } }); await tick();
+  ver('3b-2 revision de dos: Volver, "Ver CLI-13" y "Ver CLI-14", en ese orden, sin "Ver el pedido del cliente"',
+    JSON.stringify(pieTextos()) === '["Volver","Ver CLI-13","Ver CLI-14"]', JSON.stringify(pieTextos()));
+  boton('Ver CLI-14').click(); await tick();
+  ver('3b-2 "Ver CLI-14" abre ese pedido (su id) en la misma hoja', llamadas.at(-1).b.id === 'o-14' &&
+    $('.hj-titulo')?.textContent === 'Pedido N° CLI-14' && $$('.hj-titulo').length === 1);
+  ver('3b-2 el original: solo Volver', JSON.stringify(pieTextos()) === '["Volver"]', JSON.stringify(pieTextos()));
+  boton('Volver').click(); await tick();
+  ver('3b-2 Volver desde el original vuelve a la revision, con sus dos botones', llamadas.at(-1).b.id === 'p-dos' && volvioLista === 0 &&
+    JSON.stringify(pieTextos()) === '["Volver","Ver CLI-13","Ver CLI-14"]');
+  boton('Ver CLI-13').click(); await tick();
+  ver('3b-2 "Ver CLI-13" abre el otro', llamadas.at(-1).b.id === 'o-13' && $('.hj-titulo')?.textContent === 'Pedido N° CLI-13');
+  boton('Volver').click(); await tick();
+  boton('Volver').click();
+  ver('3b-2 Volver desde la revision vuelve a la lista de donde se vino', volvioLista === 1);
+  await VP.abrirVista('p-tres', { alVolver: () => {} }); await tick();
+  ver('3b-2 revision de tres: un boton por cada uno', JSON.stringify(pieTextos()) === '["Volver","Ver CLI-13","Ver CLI-14","Ver CLI-15"]',
+    JSON.stringify(pieTextos()));
+  boton('Ver CLI-15').click(); await tick();
+  ver('3b-2 ... y el tercero abre el suyo', llamadas.at(-1).b.id === 'o-15');
+  await VP.abrirVista('p-uno', { alVolver: () => {} }); await tick();
+  ver('3b-2 con uno solo en la lista: "Ver el pedido del cliente", como antes', JSON.stringify(pieTextos()) === '["Volver","Ver el pedido del cliente"]',
+    JSON.stringify(pieTextos()));
+  respuestas.ver_pedido = b => Promise.resolve({ ...pedidoBase(), id: b.id });
+}
+
 
 // ---------- diferencias con lo que pidio el cliente (tanda 2c) ----------
 // Armadas con las funciones reales del servidor (textoDiferencias, que escribe la
