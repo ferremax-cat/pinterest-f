@@ -190,6 +190,17 @@ export function htmlDiferencias(df) {
   }
 }
 
+/**
+ * Tanda 3b-2: los pedidos del cliente de una revision, en el orden de P, con
+ * numero e id (revisionesDe, servidor v53+). Solo los que traen los dos. Sin la
+ * lista (servidor viejo): vacia, y se usa revisionDe / revisionDeId como antes
+ */
+function revisionesDe(d) {
+  return (Array.isArray(d.revisionesDe) ? d.revisionesDe : [])
+    .filter(o => o && typeof o === 'object' && String(o.numero ?? '') !== '' && String(o.id ?? '') !== '')
+    .map(o => ({ numero: String(o.numero), id: String(o.id) }));
+}
+
 /** HTML del pedido entero (lo que devuelve ver_pedido) */
 export function htmlPedido(d) {
   const lineas = d.lineas || [];
@@ -197,8 +208,12 @@ export function htmlPedido(d) {
   const delCliente = !d.delCliente ? ''
     : d.revisadoEn ? `<p class="cc-aviso">Lo cargó el cliente y ya se revisó: la revisión es el N° ${esc(d.revisadoEn)}.</p>`
     : '<p class="cc-aviso">Lo cargó el cliente y todavía no se revisó.</p>';
-  // Una revision: de que pedido del cliente viene. En los demas pedidos no se agrega nada
-  const deRevision = d.revisionDe ? `<p class="cc-aviso">Revisión del pedido que cargó el cliente: N° ${esc(d.revisionDe)}.</p>` : '';
+  // Una revision: de que pedidos del cliente viene (3b-2: todos, revisionesDe;
+  // servidor viejo: solo el primero, revisionDe). En los demas pedidos no se agrega nada
+  const origenes = revisionesDe(d);
+  const deRevision = origenes.length > 1
+    ? `<p class="cc-aviso">Revisión de los pedidos que cargó el cliente: N° ${esc(unirConY(origenes.map(o => o.numero)))}.</p>`
+    : d.revisionDe ? `<p class="cc-aviso">Revisión del pedido que cargó el cliente: N° ${esc(d.revisionDe)}.</p>` : '';
   const buscador = lineas.length >= MIN_LINEAS_BUSCADOR
     ? '<input type="search" class="cc-buscar vp-buscar" placeholder="Buscar en este pedido (código o nombre)" aria-label="Buscar en este pedido">' : '';
   const htmlLineas = lineas.map(l => `
@@ -299,9 +314,14 @@ export async function abrirVista(id, opc = {}) {
   // Una revision de un pedido de cliente: abrir el original (lo que pidio el
   // cliente) en la misma hoja. Su Volver vuelve a esta revision, y el de la
   // revision, a donde se vino. Solo si el servidor manda el id (puede verlo)
-  const verOriginal = d.revisionDeId && ['Ver el pedido del cliente', 'hj-btn',
-    () => abrirVista(d.revisionDeId, { hoja: h, alVolver: () => abrirVista(id, { ...opc, hoja: h }) })];
-  pie(h, [volver, verOriginal, d.sePuedeCambiar && opc.alCambiar && ['Cambiar el cliente', 'hj-btn', () => opc.alCambiar(d.id)]]);
+  // 3b-2: una revision de varios pedidos del cliente, un boton por cada uno
+  // ("Ver CLI-13", "Ver CLI-14"), en el orden de P; con uno, como antes
+  const abrirOriginal = oid => () => abrirVista(oid, { hoja: h, alVolver: () => abrirVista(id, { ...opc, hoja: h }) });
+  const origenes = revisionesDe(d);
+  const verOriginales = origenes.length > 1
+    ? origenes.map(o => [`Ver ${o.numero}`, 'hj-btn vp-ver-origen', abrirOriginal(o.id)])
+    : [d.revisionDeId && ['Ver el pedido del cliente', 'hj-btn', abrirOriginal(d.revisionDeId)]];
+  pie(h, [volver, ...verOriginales, d.sePuedeCambiar && opc.alCambiar && ['Cambiar el cliente', 'hj-btn', () => opc.alCambiar(d.id)]]);
 }
 
 /** Pedidos de un cliente: elegirlo, el periodo y la lista. Devuelve { estado() } */

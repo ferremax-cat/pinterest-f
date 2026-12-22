@@ -87,8 +87,10 @@ async function pagina(quien, cuenta, opc = {}) {
   // servidor nuevo que rechaza antes de escribir)
   // cuerpos: cada llamada POST tal como sale. cambiarDetalle(resp): cambia la respuesta de
   // pedido_detalle (2f: un servidor sin las listas, o un numero con HTML)
+  // cambiarPendientes(resp): cambia la respuesta de pedidos_pendientes (2j: un servidor
+  // sin unificar ni diasGrupo, el interruptor apagado o otro dias_grupo)
   const ctl = { demoraPendientesMs: 0, fallarPendientes: false, numeroDe: null, respuestaGuardar: null,
-    cuerpos: [], cambiarDetalle: null };
+    cuerpos: [], cambiarDetalle: null, cambiarPendientes: null };
   if (quien === 'cliente') {
     localStorage.setItem('clientData', JSON.stringify({ account: cuenta, priceList: 'D' }));
     w.menuFuncionalidades = { usuarioActual: { clave: cuenta, rol: 'cliente_estandar' } };
@@ -125,6 +127,7 @@ async function pagina(quien, cuenta, opc = {}) {
         }
         const resp = srv.post(body);
         if (body.accion === 'pedidos_pendientes' && ctl.numeroDe) (resp.pedidos || []).forEach(ctl.numeroDe);
+        if (body.accion === 'pedidos_pendientes' && ctl.cambiarPendientes && resp.ok) ctl.cambiarPendientes(resp);
         if (body.accion === 'pedido_detalle' && ctl.cambiarDetalle && resp.ok) ctl.cambiarDetalle(resp);
         return { ok: true, text: async () => JSON.stringify(resp), json: async () => resp };
       }
@@ -1203,7 +1206,9 @@ prepararServidor({ lista: '100,200', extra: [['unificar_pedidos', 'si'], ['aviso
   const ultimoGuardar = () => p.ctl.cuerpos.filter(b => b.accion === 'guardar_pedido').pop();
   const bandeja = async () => { p.Q('#panel-revision')?.remove(); p.Q('#btn-revision').click();
     return esperar(() => p.Q('#panel-revision')?.dataset.estado === 'listo'); };
-  const fila = id => p.Q(`#panel-revision .rv-abrir[data-id="${id}"]`);
+  // 3b-2: con unificar, los pedidos de un cliente van en una sola fila: el
+  // Revisar de ese pedido es el de su fila (data-ids los tiene a todos)
+  const fila = id => p.QQ('#panel-revision .rv-abrir').find(b => (b.dataset.ids || b.dataset.id).split(',').includes(id)) || null;
   const bloqueo = () => p.Q('#panel-revision .rv-bloqueo');
   const panel = () => p.Q('#carrito-panel');
   const carritoAbierto = () => panel()?.style.display === 'flex';
@@ -1240,8 +1245,8 @@ prepararServidor({ lista: '100,200', extra: [['unificar_pedidos', 'si'], ['aviso
   // ---- A. Tres pedidos sin articulos repetidos (el caso de siempre: 18 grupos en 60 dias, ninguno con repetidos)
   let respDetalle = null;
   p.ctl.cambiarDetalle = r => { respDetalle = JSON.parse(JSON.stringify(r)); };
-  ver('2i A la bandeja muestra los tres, uno por fila (la bandeja agrupada es de la 3b-2)', await bandeja() &&
-    !!fila('u-1') && !!fila('u-2') && !!fila('u-3'));
+  ver('2i A la bandeja muestra los tres en una sola fila, con un solo Revisar (3b-2)', await bandeja() &&
+    !!fila('u-1') && fila('u-1') === fila('u-2') && fila('u-2') === fila('u-3') && fila('u-1').dataset.id === 'u-1');
   fila('u-2')?.click();
   ver('2i A Revisar en el del medio abre los tres: todas las lineas, del mas viejo al mas nuevo',
     await esperar(() => C.getOrigen('100') === 'u-1,u-2,u-3') && lineasDe('100') === '[["P001",2],["P002",1],["P003",4]]',
@@ -1377,18 +1382,26 @@ prepararServidor({ lista: '100,200', extra: [['unificar_pedidos', 'si'], ['aviso
   C.agregar('P002', 7, '100');
   ver('2i B volver a ponerlo desde el catalogo lo decide', decDe('100', 'P002')?.decidida === 7 && C.cantidadDe('P002', '100') === 7);
 
-  // La guarda con la lista: un pedido que llego despues bloquea; uno del grupo solo abre el carrito
+  // La guarda con la lista (3b-2): un pedido que llega despues de abrir el
+  // grupo va en la misma fila; la fila lo dice y Revisar avisa, sin cargar
   const gR3 = cli(t100, 'r-3', '100', [['P001', 9]]);
+  const nR3 = gR3.numero;
   cerrarCarrito();
   await bandeja();
   antes = detalles();
+  const notaR = () => fila('r-3')?.closest('.pp-fila')?.querySelector('.pp-abierto')?.textContent ?? '';
+  ver('2i B el que llego despues va en la fila del grupo abierto', fila('r-3') === fila('r-1') && fila('r-1')?.dataset.ids === 'r-1,r-2,r-3',
+    fila('r-3')?.dataset.ids);
+  ver('2i B la fila dice cuales estan abiertos y cual llego despues, antes de tocar nada',
+    notaR() === `Abierto en tu carrito: ${nR1} y ${nR2} · ${nR3} llegó después`, notaR());
   fila('r-3')?.click();
-  ver('2i B un pedido que llego despues de abrir: bloquea, con los numeros de los abiertos',
-    await esperar(() => !!bloqueo()) && bloqueo()?.dataset.motivo === 'otro' && bloqueo()?.querySelector('p')?.textContent ===
-    `Ya estás revisando los pedidos N° ${nR1} y ${nR2} de este cliente. Confirmalos o dejalos sin revisar antes de abrir otro.` &&
-    detalles() === antes && C.getOrigen('100') === 'r-1,r-2', bloqueo()?.textContent);
-  fila('r-2')?.click();
-  ver('2i B Revisar en uno del grupo abierto: solo abre el carrito', await esperar(() => carritoAbierto()) && detalles() === antes &&
+  ver('2i B Revisar en esa fila: bloquea con el texto de "llegó después", sin pedir el detalle ni tocar el carrito',
+    await esperar(() => !!bloqueo()) && bloqueo()?.dataset.motivo === 'llegoOtro' && bloqueo()?.querySelector('p')?.textContent ===
+    `El pedido N° ${nR3} llegó después de que abriste ${nR1} y ${nR2}. Confirmá la revisión abierta y ${nR3} queda en la bandeja ` +
+    'para revisarlo después, o dejala sin revisar y volvé a abrir para revisarlos todos juntos.' &&
+    detalles() === antes && C.getOrigen('100') === 'r-1,r-2' && lineasDe('100') === '[["P003",1],["P001",3],["P002",7]]', bloqueo()?.textContent);
+  bloqueo()?.querySelector('.rv-ir-carrito')?.click();
+  ver('2i B "Ir al carrito" abre el carrito sin cargar nada', await esperar(() => carritoAbierto()) && detalles() === antes &&
     lineasDe('100') === '[["P003",1],["P001",3],["P002",7]]', lineasDe('100'));
 
   // origen_ya_revisado con la lista, y el reintento con la misma lista
@@ -1477,11 +1490,13 @@ prepararServidor({ lista: '100,200', extra: [['unificar_pedidos', 'si'], ['aviso
   ver('2i ... y al aceptar: sin origen, sin detalle, y los dos siguen en la bandeja', await esperar(() => C.getOrigen('200') === '') &&
     localStorage.getItem('carrito::V1::200::origenDetalle') === null && await bandeja() && !!fila('s-1') && !!fila('s-2'));
 
-  // ---- El servidor sin pedidos en la respuesta (servidor viejo o interruptor apagado): uno solo, como hoy
+  // ---- El servidor sin pedidos en la respuesta (servidor viejo o interruptor apagado): uno solo, como hoy.
+  // La fila agrupada manda el mas viejo (s-1): se abre ese solo
   p.ctl.cambiarDetalle = r => { delete r.pedidos; };
   fila('s-2')?.click();
-  ver('2i sin pedidos en la respuesta: abre uno solo, con sus lineas y sin detalle', await esperar(() => C.getOrigen('200') === 's-2') &&
-    lineasDe('200') === '[["P002",5],["P999",2]]' && C.getOrigenDetalle('200') === null && C.faltanDecidir('200').perdido === false,
+  ver('2i sin pedidos en la respuesta: abre uno solo (el mas viejo de la fila), con sus lineas y sin detalle',
+    await esperar(() => C.getOrigen('200') === 's-1') &&
+    lineasDe('200') === '[["P002",2],["P999",1]]' && C.getOrigenDetalle('200') === null && C.faltanDecidir('200').perdido === false,
     JSON.stringify([C.getOrigen('200'), lineasDe('200')]));
   p.ctl.cambiarDetalle = null;
   C.vaciar('200');
@@ -1545,6 +1560,188 @@ prepararServidor({ lista: '100,200', extra: [['unificar_pedidos', 'si'], ['aviso
   cerrarCarrito();
 
   ver('2i sin registros de fallos', p.registros.length === 0, JSON.stringify(p.registros));
+}
+await terminar(p);
+
+// 2j. La bandeja en dos secciones (tanda 3b-2; servidor v55, que manda unificar y
+// diasGrupo). Arriba "Para revisar": con unificar, una fila por cliente con todos sus
+// pedidos y un solo Revisar; sin unificar (apagado o servidor viejo), uno por fila.
+// Abajo, aparte, los de mas de diasGrupo dias, uno por fila con "hace N dias". El orden
+// de arriba no cambia (del mas nuevo al mas viejo). Un pedido que llega con el grupo
+// abierto: la fila lo dice y Revisar avisa ('llegoOtro'), sin pisar el carrito
+prepararServidor({ lista: '100,200', extra: [['unificar_pedidos', 'si'], ['avisos_pedidos', 'si']] });
+{
+  const linea = ([sku, cantidad]) => ({ sku, nombre: 'Articulo ' + sku, cantidad, listaAplicada: 'D',
+    mecanismo: 'lista_cliente', precioBase: 100, precio: 100, subtotal: 100 * cantidad });
+  const cli = (token, id, cuenta, ls) => srv.post({ accion: 'guardar_pedido', token, pedido: { id, cliente: cuenta, lista: 'D',
+    canal: 'app', totalBruto: 100 * ls.reduce((a, x) => a + x[1], 0), totalNeto: 100 * ls.reduce((a, x) => a + x[1], 0), lineas: ls.map(linea) } });
+  const t100 = srv.post({ accion: 'login', clave: '100' }).token;
+  const t200 = srv.post({ accion: 'login', clave: '200' }).token;
+  const tV1 = srv.post({ accion: 'login', clave: 'V1' }).token;
+  const fechar = (id, v) => { srv.estado.hojas.pedidos_cabecera.find(r => r[0] === id)[1] = v; };
+  const hace = ms => new Date(Date.now() - ms);
+  const H = 3600000, D = 24 * H;
+  const num = {};
+  // 100: tres recientes (uno de hace 3 dias) y uno de hace 10; 200: uno reciente y uno con la fecha ilegible
+  [['j-1', '100', [['P001', 1]], hace(2 * H)], ['j-2', '100', [['P002', 2]], hace(1 * H)], ['j-3', '100', [['P003', 3]], hace(3 * D)],
+    ['j-viejo', '100', [['P001', 5]], hace(10 * D)], ['k-1', '200', [['P002', 1]], hace(H / 2)], ['k-ilegible', '200', [['P003', 1]], 'escrito a mano']]
+    .forEach(([id, cuenta, ls, fecha]) => { num[id] = cli(cuenta === '100' ? t100 : t200, id, cuenta, ls).numero; fechar(id, fecha); });
+  // Lo que manda el servidor, para comparar (los dias los calcula el, en la zona de Argentina)
+  const delServidor = srv.post({ accion: 'pedidos_pendientes', token: tV1 });
+  const srvDe = id => delServidor.pedidos.find(x => x.id === id) || {};
+  ver('2j (premisa) el servidor manda unificar, diasGrupo 7, y los antiguos marcados',
+    delServidor.unificar === true && delServidor.diasGrupo === 7 && srvDe('j-viejo').antiguo === true && srvDe('k-ilegible').antiguo === true &&
+    srvDe('k-ilegible').dias === null && srvDe('j-3').antiguo === false && srvDe('j-3').dias >= 2 && srvDe('j-viejo').dias >= 9,
+    JSON.stringify(delServidor.pedidos.map(x => [x.id, x.antiguo, x.dias])));
+
+  p = await pagina('vendedor', null, { tokenYa: true });
+  await dormir(3300);
+  await tick(10);
+  const C = p.w.Carrito;
+  const detalles = () => p.llamadas.filter(a => a === 'pedido_detalle').length;
+  const bandeja = async () => { p.Q('#panel-revision')?.remove(); p.Q('#btn-revision').click();
+    return esperar(() => p.Q('#panel-revision')?.dataset.estado === 'listo'); };
+  const fila = id => p.QQ('#panel-revision .rv-abrir').find(b => (b.dataset.ids || b.dataset.id).split(',').includes(id)) || null;
+  const filaDe = id => fila(id)?.closest('.pp-fila') || null;
+  const idsArriba = () => p.QQ('#panel-revision .pp-sec-recientes .rv-abrir').map(b => b.dataset.ids);
+  const idsAbajo = () => p.QQ('#panel-revision .pp-sec-viejos .rv-abrir').map(b => b.dataset.ids);
+  const titulos = () => p.QQ('#panel-revision .pp-seccion').map(x => x.textContent);
+  const bloqueo = () => p.Q('#panel-revision .rv-bloqueo');
+  const panel = () => p.Q('#carrito-panel');
+  const carritoAbierto = () => panel()?.style.display === 'flex';
+  const cerrarCarrito = () => { p.Q('#carrito-panel .cp-cerrar')?.click(); return !carritoAbierto(); };
+  const conf = () => p.Q('#carrito-panel .cp-confirmar');
+  const icono = () => p.Q('#btn-revision');
+
+  // ---- Con unificar: dos secciones, arriba agrupada por cliente
+  ver('2j las dos secciones, con sus titulos', await bandeja() && JSON.stringify(titulos()) === '["Para revisar","Pendientes de más de 7 días"]',
+    JSON.stringify(titulos()));
+  ver('2j arriba: una fila por cliente, del mas nuevo al mas viejo (200 primero: su pedido es el mas nuevo)',
+    JSON.stringify(idsArriba()) === '["k-1","j-3,j-1,j-2"]', JSON.stringify(idsArriba()));
+  ver('2j la fila de la 100: sus tres pedidos del mas viejo al mas nuevo, un solo Revisar que manda el mas viejo',
+    filaDe('j-1')?.classList.contains('pp-grupo') && fila('j-1').dataset.id === 'j-3' && fila('j-1') === fila('j-2') &&
+    JSON.stringify(p.QQ('#panel-revision .pp-grupo .pp-cli').map(x => x.dataset.id)) === '["j-3","j-1","j-2"]' &&
+    filaDe('j-1').querySelectorAll('.rv-abrir').length === 1);
+  const cliTexto = id => p.Q(`#panel-revision .pp-cli[data-id="${id}"]`)?.textContent.replace(/\s+/g, ' ').trim() ?? '';
+  // "artículos" cuenta renglones (columna H), no unidades: j-3 es un renglon de 3
+  ver('2j cada pedido de la fila con su numero, artículos y total',
+    cliTexto('j-3').startsWith(`N° ${num['j-3']} · `) && /1 artículo · \$300/.test(cliTexto('j-3')) && /1 artículo · \$100/.test(cliTexto('j-1')),
+    cliTexto('j-3'));
+  ver('2j "hace N días" en el de hace 3 dias (con los dias del servidor), no en los de hoy',
+    cliTexto('j-3').endsWith(`hace ${srvDe('j-3').dias} días`) && !/hace/.test(cliTexto('j-1')) && !/hace/.test(cliTexto('j-2')), cliTexto('j-3'));
+  ver('2j la fila dice cuantos se revisan juntos', filaDe('j-1')?.querySelector('.pp-meta')?.textContent === '100 · 3 pedidos, se revisan juntos',
+    filaDe('j-1')?.querySelector('.pp-meta')?.textContent);
+  ver('2j la 200 con un solo pedido: la fila de siempre', !filaDe('k-1')?.classList.contains('pp-grupo') &&
+    filaDe('k-1')?.querySelector('.pp-meta')?.textContent.startsWith(`N° ${num['k-1']} · 200 · `));
+  ver('2j abajo: los antiguos, uno por fila, del mas viejo al mas nuevo (la fecha ilegible al final)',
+    JSON.stringify(idsAbajo()) === '["j-viejo","k-ilegible"]', JSON.stringify(idsAbajo()));
+  const metaDe = id => filaDe(id)?.querySelector('.pp-meta')?.textContent ?? '';
+  ver('2j el antiguo con la fecha y "hace N días" en negrita', metaDe('j-viejo').endsWith(`hace ${srvDe('j-viejo').dias} días`) &&
+    /\d{2}\/\d{2}/.test(metaDe('j-viejo')) && filaDe('j-viejo')?.querySelector('.pp-hace')?.style.fontWeight === '700', metaDe('j-viejo'));
+  ver('2j el de fecha ilegible lo dice, sin "hace"', /fecha ilegible/.test(metaDe('k-ilegible')) && !/hace/.test(metaDe('k-ilegible')), metaDe('k-ilegible'));
+  ver('2j el antiguo de la 100 NO entra en la fila de la 100', fila('j-viejo') !== fila('j-1') && !fila('j-1').dataset.ids.includes('j-viejo'));
+  ver('2j el icono sigue contando todos los pedidos (6) y el titulo dice cuantos son antiguos',
+    icono()?.querySelector('.rv-numero')?.textContent === '6' && icono()?.title === '6 pedidos de clientes para revisar (2 de más de 7 días)',
+    icono()?.title);
+
+  // ---- Revisar en un antiguo: abre solo ese
+  let antes = detalles();
+  fila('j-viejo')?.click();
+  ver('2j Revisar en el antiguo abre solo ese pedido', await esperar(() => C.getOrigen('100') === 'j-viejo') &&
+    detalles() === antes + 1 && C.getOrigenDetalle('100') === null && JSON.stringify(C.leer('100').map(l => [l.sku, l.cantidad])) === '[["P001",5]]',
+    C.getOrigen('100'));
+  C.vaciar('100');
+  cerrarCarrito();
+
+  // ---- Revisar en la fila agrupada: los tres juntos; despues, la fila dice que esta abierta y solo abre el carrito
+  await bandeja();
+  fila('j-2')?.click();
+  ver('2j Revisar en la fila de la 100 abre los tres juntos', await esperar(() => C.getOrigen('100') === 'j-3,j-1,j-2'), C.getOrigen('100'));
+  cerrarCarrito();
+  await bandeja();
+  const nota = id => filaDe(id)?.querySelector('.pp-abierto')?.textContent ?? '';
+  ver('2j con el grupo abierto, la fila lo dice (sin "llegó después")',
+    nota('j-1') === `Abierto en tu carrito: ${num['j-3']}, ${num['j-1']} y ${num['j-2']}`, nota('j-1'));
+  ver('2j ... y las demas filas no dicen nada', !nota('k-1') && !nota('j-viejo'));
+  antes = detalles();
+  fila('j-1')?.click();
+  ver('2j todos abiertos: Revisar solo abre el carrito, sin pedir el detalle', await esperar(() => carritoAbierto()) && detalles() === antes && !bloqueo());
+  cerrarCarrito();
+
+  // ---- Llega otro pedido con el grupo abierto ('llegoOtro')
+  // Fechas como las de la planilla (Date): el simulador las guarda como texto
+  num['j-4'] = cli(t100, 'j-4', '100', [['P002', 4]]).numero;
+  fechar('j-4', hace(10 * 60000));
+  await bandeja();
+  ver('2j el que llego despues va en la misma fila', fila('j-4') === fila('j-1') && fila('j-1')?.dataset.ids === 'j-3,j-1,j-2,j-4',
+    fila('j-1')?.dataset.ids);
+  ver('2j la fila dice cual llego despues, antes de tocar Revisar',
+    nota('j-4') === `Abierto en tu carrito: ${num['j-3']}, ${num['j-1']} y ${num['j-2']} · ${num['j-4']} llegó después`, nota('j-4'));
+  antes = detalles();
+  const lineasAntes = JSON.stringify(C.leer('100'));
+  fila('j-4')?.click();
+  ver('2j Revisar avisa que llego despues, debajo de su fila, sin pedir el detalle ni tocar el carrito',
+    await esperar(() => !!bloqueo()) && bloqueo()?.dataset.motivo === 'llegoOtro' && bloqueo()?.previousElementSibling === filaDe('j-4') &&
+    bloqueo()?.querySelector('p')?.textContent === `El pedido N° ${num['j-4']} llegó después de que abriste ${num['j-3']}, ${num['j-1']} y ${num['j-2']}. ` +
+    `Confirmá la revisión abierta y ${num['j-4']} queda en la bandeja para revisarlo después, o dejala sin revisar y volvé a abrir para revisarlos todos juntos.` &&
+    detalles() === antes && C.getOrigen('100') === 'j-3,j-1,j-2' && JSON.stringify(C.leer('100')) === lineasAntes, bloqueo()?.textContent);
+  // Dos que llegan despues: el texto en plural
+  num['j-5'] = cli(t100, 'j-5', '100', [['P003', 1]]).numero;
+  fechar('j-5', hace(5 * 60000));
+  await bandeja();
+  fila('j-5')?.click();
+  ver('2j dos que llegaron despues: el texto en plural', await esperar(() => !!bloqueo()) && (bloqueo()?.querySelector('p')?.textContent || '')
+    .startsWith(`Los pedidos N° ${num['j-4']} y ${num['j-5']} llegaron después de que abriste`) &&
+    (bloqueo()?.querySelector('p')?.textContent || '').includes(`${num['j-4']} y ${num['j-5']} quedan en la bandeja para revisarlos después`),
+    bloqueo()?.textContent);
+  // Confirmar la revision abierta: los que llegaron despues quedan solos, en su fila
+  p.w.CarritoPanel.abrir();
+  await esperar(() => !!conf());
+  await dormir(300);
+  conf()?.click();
+  ver('2j confirmar la revision abierta: P con los tres que estaban abiertos',
+    await esperar(() => !!p.Q('#carrito-panel .cp-exito-num'), 8000) && cab().filter(f => col(f, 'id_pedido_origen') === 'j-3,j-1,j-2').length === 1,
+    panel()?.textContent.slice(0, 200));
+  cerrarCarrito();
+  await bandeja();
+  ver('2j ... y los que llegaron despues quedan en su fila, sin aviso de abierto',
+    fila('j-4') === fila('j-5') && fila('j-4')?.dataset.ids === 'j-4,j-5' && !nota('j-4') && !fila('j-1'), fila('j-4')?.dataset.ids);
+
+  // ---- Otro dias_grupo: el titulo usa el que manda el servidor
+  p.ctl.cambiarPendientes = r => { r.diasGrupo = 10; };
+  await bandeja();
+  ver('2j con diasGrupo 10: "Pendientes de más de 10 días"', titulos()[1] === 'Pendientes de más de 10 días' &&
+    icono()?.title.endsWith('(2 de más de 10 días)'), JSON.stringify([titulos(), icono()?.title]));
+
+  // ---- Interruptor apagado: uno por fila, como antes de la 3b; los antiguos igual abajo
+  p.ctl.cambiarPendientes = r => { r.unificar = false; };
+  await bandeja();
+  ver('2j sin unificar: uno por fila (del mas nuevo al mas viejo) y los antiguos abajo',
+    JSON.stringify(idsArriba()) === '["j-5","j-4","k-1"]' && JSON.stringify(idsAbajo()) === '["j-viejo","k-ilegible"]' &&
+    !p.Q('#panel-revision .pp-grupo'), JSON.stringify([idsArriba(), idsAbajo()]));
+
+  // ---- Servidor viejo (sin los dos campos): uno por fila, titulo sin numero
+  p.ctl.cambiarPendientes = r => { delete r.unificar; delete r.diasGrupo; };
+  await bandeja();
+  ver('2j servidor sin unificar ni diasGrupo: uno por fila y "Pendientes más viejos"',
+    JSON.stringify(idsArriba()) === '["j-5","j-4","k-1"]' && titulos()[1] === 'Pendientes más viejos' &&
+    icono()?.title === '5 pedidos de clientes para revisar (2 más viejos)', JSON.stringify([idsArriba(), titulos(), icono()?.title]));
+  for (const malo of ['7', 0, -3, 2.5, null]) {
+    p.ctl.cambiarPendientes = r => { r.diasGrupo = malo; };
+    await bandeja();
+    ver('2j diasGrupo que no vale (' + JSON.stringify(malo) + '): "Pendientes más viejos"', titulos()[1] === 'Pendientes más viejos', JSON.stringify(titulos()));
+  }
+
+  // ---- Sin antiguos: sin titulos, como antes; solo antiguos: solo su seccion
+  p.ctl.cambiarPendientes = r => { r.pedidos = r.pedidos.filter(x => !x.antiguo); };
+  await bandeja();
+  ver('2j sin antiguos: sin titulos ni seccion de abajo', titulos().length === 0 && !p.Q('#panel-revision .pp-sec-viejos') &&
+    JSON.stringify(idsArriba()) === '["j-4,j-5","k-1"]', JSON.stringify([titulos(), idsArriba()]));
+  p.ctl.cambiarPendientes = r => { r.pedidos = r.pedidos.filter(x => x.antiguo); };
+  await bandeja();
+  ver('2j solo antiguos: solo su seccion', JSON.stringify(titulos()) === '["Pendientes de más de 7 días"]' && idsArriba().length === 0 &&
+    JSON.stringify(idsAbajo()) === '["j-viejo","k-ilegible"]', JSON.stringify(titulos()));
+  p.ctl.cambiarPendientes = null;
 }
 await terminar(p);
 

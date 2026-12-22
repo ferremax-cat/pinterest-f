@@ -882,7 +882,7 @@ function calcularSemaforo(lineas, cupo, totalNeto) {
 
 // "El servicio Hojas de calculo fallo al acceder al documento" y parecidos:
 // se reintenta dentro del mismo bloqueo, con pausas cortas (3 intentos)
-const VERSION_API = 'v54-avisos-pedidos';
+const VERSION_API = 'v55-bandeja-secciones';
 // Registro de cada guardado (solo se agregan filas). Si la hoja no existe se
 // omite: se crea una vez desde el editor con crearRegistroGuardados()
 const HOJA_REGISTRO = 'registro_guardados';
@@ -2811,7 +2811,10 @@ function accionPedidosPendientes(body) {
   });
 
   pedidos.sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
-  return responder({ ok: true, pedidos });
+  // Tanda 3b-2: para que la bandeja sepa si agrupar por cliente (unificar) y con
+  // cuantos dias titular la seccion de los antiguos (diasGrupo, ya validado).
+  // Campos agregados: una app que no los conoce los ignora
+  return responder({ ok: true, pedidos, unificar: unificarPedidos(), diasGrupo: diasGrupo() });
 }
 
 /**
