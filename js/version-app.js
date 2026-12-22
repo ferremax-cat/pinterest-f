@@ -1,4 +1,4 @@
 // Version de la app: huella de sus archivos (js, css y html). La compara
 // js/actualizacion-app.js con la publicada en json/version.json ("app").
 // GENERADO por scripts/version_app.py (workflow "Version de la app"): no editar a mano
-window.VERSION_APP = { huella: '139a762f66ab', generado: '2026-12-22T14:06:42Z' };
+window.VERSION_APP = { huella: '058747d548f7', generado: '2026-12-22T18:31:46Z' };
