@@ -1154,7 +1154,7 @@ if (!SOLO_CASO_REAL) {
   ver('P6 semaforo: la promocion queda fuera del descuento sobre el total (655 en verde)', fc[C('verde')] === 655 &&
     fc[C('total_neto')] === 655, `${fc[C('verde')]} ${fc[C('total_neto')]}`);
   const regPP = hojas.registro_guardados.slice(1).find(f => f[1] === pp.id);
-  ver('P7 version del servidor: v55-bandeja-secciones', regPP?.[8] === 'v55-bandeja-secciones', regPP?.[8]);
+  ver('P7 version del servidor: v56-mis-pedidos-cliente', regPP?.[8] === 'v56-mis-pedidos-cliente', regPP?.[8]);
 
   const bp = ctx.accionPedidosParaImprimir({ token: 'ofi', modo: 'pendientes' });
   const lp = (bp.pedidos.find(x => x.id === pp.id) || {}).lineas || [];
@@ -1776,7 +1776,7 @@ if (!SOLO_CASO_REAL) {
     cb[CB('nombre_nueva')] === 'Cliente 200' && cb[CB('lista_anterior')] === 'D' && cb[CB('lista_nueva')] === 'E' &&
     cb[CB('quien')] === 'V1' && cb[CB('rol')] === 'vendedor_estandar' && cb[CB('estaba_impreso')] === 'NO' &&
     cb[CB('total_anterior')] === 800 && cb[CB('total_nuevo')] === 1010 && cb[CB('lineas_cambiadas')] === 2 &&
-    cb[CB('version')] === 'v55-bandeja-secciones' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
+    cb[CB('version')] === 'v56-mis-pedidos-cliente' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
   let det = [];
   try { det = JSON.parse(cb[CB('detalle_lineas')]); } catch (e) {}
   ver('C4 cambios_cuenta: detalle de las lineas que cambiaron (antes -> despues)', det.length === 2 &&
@@ -2435,7 +2435,7 @@ if (!SOLO_CASO_REAL) {
   ver('CC4 y no duplica nada', cabDe(pd.id).length === 1 && lin(pd.id).length === 2);
 
   // CC5. Version
-  ver('CC5 version del servidor: v55-bandeja-secciones', get({ accion: 'version' }).version === 'v55-bandeja-secciones');
+  ver('CC5 version del servidor: v56-mis-pedidos-cliente', get({ accion: 'version' }).version === 'v56-mis-pedidos-cliente');
   } catch (e) {
     ver('carrito por cliente: la seccion se corto con un error de JavaScript: ' + String((e && e.message) || e).slice(0, 160), false);
   } finally {
@@ -3627,6 +3627,118 @@ if (!SOLO_CASO_REAL) {
     delete tokens.cli200; delete tokens.cli999;
   }
   console.log(`Casos de la tanda 2d: ${ok + fallas - antesT2d}`);
+}
+
+// ===================== Tanda 5: el cliente ve sus pedidos de las ultimas 72 h =====================
+// mis_pedidos_recientes: solo el rol cliente, la cuenta del token, solo lo que cargo el,
+// sin estado, sin precios y sin nada de la revision. Un anulado sale como cualquier otro:
+// el cliente nunca ve "anulado" ni nada que lo sugiera
+{
+  const antesT5 = ok + fallas;
+  const configT5 = ctx.getConfig;
+  const base = configT5();
+  const conCfg = extra => { ctx.getConfig = () => ({ ...base, clientes_carrito: '100,200,999', ...extra }); };
+  tokens.cli200 = { rol: 'cliente_estandar', cod: '200', usr: '200' };
+  try {
+    const mis = (t = 'cli', extra = {}) => ctx.accionMisPedidosRecientes({ token: t, ...extra });
+    const filaCab = id => hojas.pedidos_cabecera.find(r => r[0] === id);
+    const ponerFecha = (id, d) => { filaCab(id)[C('timestamp')] = d; };
+    const haceH = h => new Date(Date.now() - h * 3600000);
+    const numDe = id => filaCab(id)[C('numero')];
+    const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const lineasCli = id => hojas.pedidos_lineas.slice(1).filter(r => String(r[0]).trim() === id)
+      .sort((a, b) => Number(a[1]) - Number(b[1])).map(r => ({ sku: String(r[2]).trim(), nombre: String(r[3]), cantidad: Number(r[4]) }));
+
+    reiniciar();
+    conCfg({ clientes_mis_pedidos: '100' });
+    // Del cliente 100: tres recientes (uno anulado y otro "ANULADO por ..."), uno de 73 h, uno con fecha ilegible
+    const a = pedido(3), b = pedido(2), c = pedido(1), viejo = pedido(1), ilegible = pedido(1);
+    [a, b, c, viejo, ilegible].forEach(x => guardar(x, 'cli'));
+    ponerFecha(a.id, haceH(71)); ponerFecha(b.id, haceH(5)); ponerFecha(c.id, haceH(1));
+    ponerFecha(viejo.id, haceH(73)); ponerFecha(ilegible.id, 'escrito a mano');
+    filaCab(b.id)[C('estado')] = 'anulado';
+    filaCab(c.id)[C('estado')] = '  ANULADO por oficina';
+    // La casa: la revision de a (con otras cantidades) y un pedido cargado en la cuenta 100
+    const rev = pedido(2, { idOrigen: a.id, revision: 1 });
+    rev.lineas.forEach(l => { l.cantidad = 9; });
+    ver('T5 (premisa) la revision de a se guarda', guardar(rev).ok);
+    const casa = pedido(1); guardar(casa);
+    ponerFecha(rev.id, haceH(2)); ponerFecha(casa.id, haceH(3));
+    // Otro cliente con carrito
+    const otro = pedido(1, { cliente: '200' }); guardar(otro, 'cli200'); ponerFecha(otro.id, haceH(1));
+
+    // ---------- permisos ----------
+    ver('T5 sin token: token_invalido', igual(mis('nadie'), { ok: false, error: 'token_invalido' }));
+    for (const t of ['vend', 'admin', 'ofi'])
+      ver('T5 ' + t + ': rol_sin_permiso (solo el rol cliente)', igual(mis(t), { ok: false, error: 'rol_sin_permiso' }) &&
+        igual(mis(t, { soloHabilitado: true }), { ok: false, error: 'rol_sin_permiso' }));
+    ver('T5 cliente no habilitado: no_habilitado', igual(mis('cli200'), { ok: false, error: 'no_habilitado' }));
+    lecturas.length = 0; hojasPedidas.length = 0;
+    ver('T5 soloHabilitado, habilitado: {ok, habilitado:true}', igual(mis('cli', { soloHabilitado: true }), { ok: true, habilitado: true }));
+    ver('T5 soloHabilitado, no habilitado: {ok, habilitado:false}', igual(mis('cli200', { soloHabilitado: true }), { ok: true, habilitado: false }));
+    ver('T5 soloHabilitado no abre hojas', lecturas.length === 0 && hojasPedidas.length === 0, JSON.stringify([lecturas, hojasPedidas]));
+    ver('T5 soloHabilitado solo con true (otro valor trae la lista)', Array.isArray(mis('cli', { soloHabilitado: 'si' }).pedidos));
+
+    // ---------- que entra ----------
+    let r = mis();
+    ver('T5 ok, con la forma exacta arriba', r.ok === true && igual(Object.keys(r), ['ok', 'habilitado', 'horas', 'pedidos']) &&
+      r.habilitado === true && r.horas === 72, JSON.stringify(Object.keys(r)));
+    ver('T5 entran los tres de las ultimas 72 h, del mas nuevo al mas viejo (anulados incluidos)',
+      igual(r.pedidos.map(x => x.numero), [numDe(c.id), numDe(b.id), numDe(a.id)]), JSON.stringify(r.pedidos.map(x => x.numero)));
+    ver('T5 los numeros son los CLI-n del cliente', r.pedidos.every(x => /^CLI-\d+$/.test(x.numero)), JSON.stringify(r.pedidos.map(x => x.numero)));
+    ver('T5 el de 73 h no entra; el de fecha ilegible tampoco', !r.pedidos.some(x => x.numero === numDe(viejo.id) || x.numero === numDe(ilegible.id)));
+    ver('T5 ni la revision, ni lo que cargo la casa, ni el pedido de otro cliente',
+      !r.pedidos.some(x => [rev.id, casa.id, otro.id].map(numDe).includes(x.numero)) && r.pedidos.length === 3);
+    ver('T5 cada pedido: numero, fecha y lineas, nada mas', r.pedidos.every(x => igual(Object.keys(x), ['numero', 'fecha', 'lineas'])),
+      JSON.stringify(r.pedidos[0]));
+    ver('T5 la fecha en ISO, la del pedido', r.pedidos[2].fecha === filaCab(a.id)[C('timestamp')].toISOString(), r.pedidos[2].fecha);
+    ver('T5 cada linea: codigo, nombre y cantidad, nada mas (sin precio ni subtotal)',
+      r.pedidos.every(x => x.lineas.length && x.lineas.every(l => igual(Object.keys(l), ['sku', 'nombre', 'cantidad']))),
+      JSON.stringify(r.pedidos[0].lineas[0]));
+    ver('T5 las lineas de a son las que cargo el cliente (no las de la revision), en orden',
+      igual(r.pedidos[2].lineas, lineasCli(a.id)) && igual(r.pedidos[2].lineas.map(l => l.cantidad), [1, 2, 3]) &&
+      igual(r.pedidos[2].lineas.map(l => l.sku), ['SKU1', 'SKU2', 'SKU3']), JSON.stringify(r.pedidos[2].lineas));
+    ver('T5 la cuenta sale del token: con body.cuenta de otro cliente, los propios', igual(mis('cli', { cuenta: '200' }), r));
+
+    // ---------- anulado: nunca llega al cliente ----------
+    const texto = JSON.stringify(r);
+    ver('T5 la respuesta no dice "anul" en ningun lado', !/anul/i.test(texto), texto.slice(0, 300));
+    ver('T5 la respuesta no dice "estado" en ningun lado', !/estado/i.test(texto));
+    const deAnulados = r.pedidos.filter(x => x.numero === numDe(b.id) || x.numero === numDe(c.id));
+    ver('T5 los anulados salen con la misma forma que los demas', deAnulados.length === 2 &&
+      deAnulados.every(x => igual(Object.keys(x), Object.keys(r.pedidos[2])) && igual(Object.keys(x.lineas[0]), ['sku', 'nombre', 'cantidad'])));
+    ver('T5 la respuesta no trae ningun dato de la revision ni de la casa', !texto.includes(rev.id) && !texto.includes(casa.id) &&
+      !texto.includes(a.id) && !/APP-|precio|total|impres|revis|origen/i.test(texto), texto.slice(0, 300));
+
+    // ---------- la fila clientes_mis_pedidos: el mismo formato que clientes_carrito ----------
+    for (const fila of ['100, 200', '100|200', '100 200', '  200 ,  100  ', '200,100,', '100', '', undefined]) {
+      conCfg({ clientes_mis_pedidos: fila, clientes_carrito: fila });
+      const esperado = ctx.cuentasCarrito().indexOf('100') >= 0;
+      ver('T5 fila ' + JSON.stringify(fila) + ': se lee igual que clientes_carrito',
+        igual(ctx.cuentasMisPedidos(), ctx.cuentasCarrito()) && mis('cli', { soloHabilitado: true }).habilitado === esperado,
+        JSON.stringify([ctx.cuentasMisPedidos(), ctx.cuentasCarrito()]));
+    }
+    ctx.getConfig = () => ({ ...base, clientes_carrito: '100' });
+    ver('T5 sin la fila: nadie habilitado', igual(ctx.cuentasMisPedidos(), []) && igual(mis(), { ok: false, error: 'no_habilitado' }));
+
+    // ---------- sin pedidos, y el tope ----------
+    conCfg({ clientes_mis_pedidos: '100,200' });
+    ponerFecha(otro.id, haceH(80));
+    ver('T5 sin pedidos en las 72 h: lista vacia', igual(mis('cli200'), { ok: true, habilitado: true, horas: 72, pedidos: [] }));
+    reiniciar();
+    conCfg({ clientes_mis_pedidos: '100' });
+    const muchos = Array.from({ length: 52 }, () => pedido(1));
+    muchos.forEach((x, k) => { guardar(x, 'cli'); ponerFecha(x.id, haceH(60 - k)); });
+    r = mis();
+    ver('T5 tope de 50: los mas nuevos', r.pedidos.length === 50 && r.pedidos[0].numero === numDe(muchos[51].id) &&
+      r.pedidos[49].numero === numDe(muchos[2].id), r.pedidos.length);
+  } catch (e) {
+    ver('T5: la seccion se corto con un error de JavaScript: ' + String((e && e.stack) || e).slice(0, 300), false);
+  } finally {
+    ctx.getConfig = configT5;
+    delete tokens.cli200;
+  }
+  console.log(`Casos de la tanda 5: ${ok + fallas - antesT5}`);
 }
 
 console.log(`\n${ok}/${ok + fallas} pruebas bien`);
