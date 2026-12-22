@@ -1622,6 +1622,7 @@ prepararServidor({ lista: '100,200', extra: [['unificar_pedidos', 'si'], ['aviso
     filaDe('j-1')?.classList.contains('pp-grupo') && fila('j-1').dataset.id === 'j-3' && fila('j-1') === fila('j-2') &&
     JSON.stringify(p.QQ('#panel-revision .pp-grupo .pp-cli').map(x => x.dataset.id)) === '["j-3","j-1","j-2"]' &&
     filaDe('j-1').querySelectorAll('.rv-abrir').length === 1);
+  const metaDe0 = id => filaDe(id)?.querySelector('.pp-meta')?.textContent ?? '';
   const cliTexto = id => p.Q(`#panel-revision .pp-cli[data-id="${id}"]`)?.textContent.replace(/\s+/g, ' ').trim() ?? '';
   // "artículos" cuenta renglones (columna H), no unidades: j-3 es un renglon de 3
   ver('2j cada pedido de la fila con su numero, artículos y total',
@@ -1629,8 +1630,40 @@ prepararServidor({ lista: '100,200', extra: [['unificar_pedidos', 'si'], ['aviso
     cliTexto('j-3'));
   ver('2j "hace N días" en el de hace 3 dias (con los dias del servidor), no en los de hoy',
     cliTexto('j-3').endsWith(`hace ${srvDe('j-3').dias} días`) && !/hace/.test(cliTexto('j-1')) && !/hace/.test(cliTexto('j-2')), cliTexto('j-3'));
-  ver('2j la fila dice cuantos se revisan juntos', filaDe('j-1')?.querySelector('.pp-meta')?.textContent === '100 · 3 pedidos, se revisan juntos',
+  // El total de la fila agrupada: la suma de sus pedidos (300 + 100 + 200), con el formato
+  // de moneda de la bandeja
+  ver('2j la fila dice cuantos se revisan juntos y el total de los tres', filaDe('j-1')?.querySelector('.pp-meta')?.textContent === '100 · 3 pedidos, se revisan juntos · $600',
     filaDe('j-1')?.querySelector('.pp-meta')?.textContent);
+  ver('2j el total de la fila en negrita, como el de cada pedido', filaDe('j-1')?.querySelector('.pp-meta .pp-total-grupo')?.tagName === 'B' &&
+    filaDe('j-1')?.querySelector('.pp-meta .pp-total-grupo')?.textContent === '$600');
+  ver('2j las filas de un pedido no llevan total en el subtitulo (el importe va abajo, como siempre)',
+    !/\$/.test(metaDe0('k-1')) && !/\$/.test(metaDe0('j-viejo')) && !/\$/.test(metaDe0('k-ilegible')) &&
+    filaDe('k-1')?.querySelector('.pp-precio')?.textContent === '$100' && !p.Q('#panel-revision .pp-fila:not(.pp-grupo) .pp-total-grupo'),
+    JSON.stringify([metaDe0('k-1'), metaDe0('j-viejo')]));
+  // Con centavos y numeros grandes: se suman todos, no solo el primero ni sin el ultimo
+  p.ctl.cambiarPendientes = r => { r.pedidos.forEach(x => { if (x.id === 'j-3') x.total = 1000000.1; if (x.id === 'j-1') x.total = 500000.2;
+    if (x.id === 'j-2') x.total = 13295; }); };
+  await bandeja();
+  ver('2j total con centavos: 1.000.000,10 + 500.000,20 + 13.295 = $1.513.295,3',
+    metaDe0('j-1') === '100 · 3 pedidos, se revisan juntos · $1.513.295,3', metaDe0('j-1'));
+  p.ctl.cambiarPendientes = r => { r.pedidos.forEach(x => { if (x.id === 'j-3') x.total = 0.1; if (x.id === 'j-1') x.total = 0.2;
+    if (x.id === 'j-2') x.total = 0; }); };
+  await bandeja();
+  ver('2j total 0,1 + 0,2 + 0: "$0,3"', metaDe0('j-1') === '100 · 3 pedidos, se revisan juntos · $0,3', metaDe0('j-1'));
+  // Un pedido de la fila sin total numerico: no se muestra un total mal sumado
+  for (const malo of [undefined, null, '200', NaN]) {
+    p.ctl.cambiarPendientes = r => { r.pedidos.forEach(x => { if (x.id === 'j-2') x.total = malo; }); };
+    await bandeja();
+    ver('2j un pedido de la fila con total ' + String(malo === undefined ? 'ausente' : JSON.stringify(malo)) + ': el subtitulo sin total',
+      metaDe0('j-1') === '100 · 3 pedidos, se revisan juntos' && !p.Q('#panel-revision .pp-total-grupo'), metaDe0('j-1'));
+  }
+  // Sin unificar: uno por fila, ninguna lleva total en el subtitulo
+  p.ctl.cambiarPendientes = r => { r.unificar = false; };
+  await bandeja();
+  ver('2j sin unificar: ningun subtitulo con total', p.QQ('#panel-revision .pp-meta').length === 6 &&
+    p.QQ('#panel-revision .pp-meta').every(x => !/\$/.test(x.textContent)) && !p.Q('#panel-revision .pp-total-grupo'));
+  p.ctl.cambiarPendientes = null;
+  await bandeja();
   ver('2j la 200 con un solo pedido: la fila de siempre', !filaDe('k-1')?.classList.contains('pp-grupo') &&
     filaDe('k-1')?.querySelector('.pp-meta')?.textContent.startsWith(`N° ${num['k-1']} · 200 · `));
   ver('2j abajo: los antiguos, uno por fila, del mas viejo al mas nuevo (la fecha ilegible al final)',
