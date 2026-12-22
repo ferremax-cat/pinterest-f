@@ -123,7 +123,7 @@
     "nombre": "LATINA FERRETERIA",
     "margen": 60,
     "mostrar": "venta",
-    "ultima_actualizacion": "Date(2026,11,3,11,1,54)"
+    "ultima_actualizacion": "Date(2026,11,22,11,35,53)"
   },
   "50809": {
     "nombre": "CORRALON EL GATO",
@@ -321,7 +321,7 @@
     "nombre": "FERRETERIA EL TALA",
     "margen": 40,
     "mostrar": "venta",
-    "ultima_actualizacion": "Date(2025,10,25,12,5,7)"
+    "ultima_actualizacion": "Date(2026,11,22,11,3,58)"
   },
   "50224": {
     "nombre": "JUANCHI CORDERO FERRETERIA",
@@ -349,9 +349,9 @@
   },
   "20241": {
     "nombre": "LOS CHAQUEÑOS FERRETERIA",
-    "margen": 40,
+    "margen": 60,
     "mostrar": "venta",
-    "ultima_actualizacion": "Date(2026,10,5,10,5,10)"
+    "ultima_actualizacion": "Date(2026,11,22,15,13,14)"
   },
   "60216": {
     "nombre": "UNIMOK (MANOLO)",
@@ -363,7 +363,7 @@
     "nombre": "EMMA FERRETERIA",
     "margen": 62,
     "mostrar": "venta",
-    "ultima_actualizacion": "Date(2026,11,7,14,48,12)"
+    "ultima_actualizacion": "Date(2026,11,22,9,24,0)"
   },
   "60242": {
     "nombre": "FERRETERIA DOBLE C",
@@ -529,9 +529,9 @@
   },
   "60287": {
     "nombre": "FERRETERIA PATRICIA",
-    "margen": 0,
+    "margen": 100,
     "mostrar": "venta",
-    "ultima_actualizacion": "Date(2026,11,18,17,52,29)"
+    "ultima_actualizacion": "Date(2026,11,22,12,27,10)"
   },
   "5625": {
     "nombre": "CHRISTIAN SEQUEIRA",
@@ -591,13 +591,13 @@
     "nombre": "ROBERTO FERRIN",
     "margen": 0,
     "mostrar": "venta",
-    "ultima_actualizacion": "Date(2026,11,21,16,38,6)"
+    "ultima_actualizacion": "Date(2026,11,22,13,37,40)"
   },
   "1959": {
     "nombre": "JAIME GONZALEZ",
     "margen": 0,
     "mostrar": "venta",
-    "ultima_actualizacion": "Date(2026,11,21,11,59,21)"
+    "ultima_actualizacion": "Date(2026,11,22,15,47,18)"
   },
   "20291": {
     "nombre": "EL PROGRESO FERRETERIA",
@@ -1054,5 +1054,17 @@
     "margen": 45,
     "mostrar": "venta",
     "ultima_actualizacion": "Date(2026,11,18,10,57,10)"
+  },
+  "20192": {
+    "nombre": "FERRETERIA CLAY",
+    "margen": 50,
+    "mostrar": "venta",
+    "ultima_actualizacion": "Date(2026,11,22,11,53,18)"
+  },
+  "10165": {
+    "nombre": "FRETES FERRETERIA",
+    "margen": 0,
+    "mostrar": "venta",
+    "ultima_actualizacion": "Date(2026,11,22,12,6,2)"
   }
 }

@@ -40,6 +40,10 @@ class FuncionalidadesMenu {
             
             // 5. Configurar eventos
             this.configurarEventos();
+
+            // "Mis pedidos" del cliente: el servidor contesta despues de
+            // armado el menu; al llegar el si, se vuelve a armar
+            document.addEventListener('mis-pedidos:habilitado', () => this.generarMenu());
             
             console.log('✅ Menú de funcionalidades inicializado');
             
@@ -164,9 +168,16 @@ class FuncionalidadesMenu {
         
         // Limpiar contenido previo
         menuContent.innerHTML = '';
+
+        // "Mis pedidos" del cliente (js/mis-pedidos-cliente.js) no sale de
+        // funcionalidades.json (se regenera cada dia desde el Excel): va solo
+        // si el servidor dijo que la cuenta esta habilitada (config:
+        // clientes_mis_pedidos), y nunca por otro camino
+        const items = this.funcionalidadesDisponibles.filter(f => f && f.id !== FuncionalidadesMenu.MIS_PEDIDOS_CLIENTE.id);
+        if (window.MisPedidosCliente?.habilitado === true) items.push(FuncionalidadesMenu.MIS_PEDIDOS_CLIENTE);
         
         // Si no hay funcionalidades, mostrar mensaje
-        if (this.funcionalidadesDisponibles.length === 0) {
+        if (items.length === 0) {
             menuContent.innerHTML = `
                 <div class="menu-item-empty">
                     <p>No hay funcionalidades disponibles</p>
@@ -177,7 +188,7 @@ class FuncionalidadesMenu {
         }
         
         // Generar items del menú
-        this.funcionalidadesDisponibles.forEach(func => {
+        items.forEach(func => {
             const item = document.createElement('div');
             item.className = 'menu-funcionalidad-item';
             item.dataset.funcId = func.id;
@@ -194,7 +205,7 @@ class FuncionalidadesMenu {
         });
 
         this.agregarRenglonVersion(menuContent);
-        console.log('✅ Menú generado con', this.funcionalidadesDisponibles.length, 'items');
+        console.log('✅ Menú generado con', items.length, 'items');
     }
 
     /**
@@ -312,6 +323,11 @@ class FuncionalidadesMenu {
                 // sessionStorage, que no se comparte con una pestaña nueva
                 window.location.href = 'imprimir.html';
                 break;
+            case 'mis_pedidos_recientes':
+                // Lo que el cliente cargo en las ultimas 72 horas (js/mis-pedidos-cliente.js)
+                if (window.MisPedidosCliente) window.MisPedidosCliente.abrir();
+                else alert('Tus pedidos todavía no cargaron. Probá de nuevo en unos segundos.');
+                break;
             case 'mis_pedidos':
                 // Lista de pedidos para cambiarles el cliente (js/cambio-cuenta.js)
                 if (window.CambioCuenta) window.CambioCuenta.abrirLista();
@@ -406,6 +422,16 @@ class FuncionalidadesMenu {
         }
     }
 }
+
+// La opcion del cliente para ver sus pedidos de las ultimas 72 horas: la agrega
+// generarMenu solo con la cuenta habilitada (ver alli)
+FuncionalidadesMenu.MIS_PEDIDOS_CLIENTE = {
+    id: 'mis_pedidos_recientes',
+    nombre: 'Mis pedidos',
+    descripcion: 'Ver lo que pediste en las últimas 72 horas',
+    icono: '📋',
+    activa: true
+};
 
 // Inicializar cuando el DOM esté listo
 document.addEventListener('DOMContentLoaded', async () => {
