@@ -882,7 +882,7 @@ function calcularSemaforo(lineas, cupo, totalNeto) {
 
 // "El servicio Hojas de calculo fallo al acceder al documento" y parecidos:
 // se reintenta dentro del mismo bloqueo, con pausas cortas (3 intentos)
-const VERSION_API = 'v55-bandeja-secciones';
+const VERSION_API = 'v56-mis-pedidos-cliente';
 // Registro de cada guardado (solo se agregan filas). Si la hoja no existe se
 // omite: se crea una vez desde el editor con crearRegistroGuardados()
 const HOJA_REGISTRO = 'registro_guardados';
@@ -921,7 +921,16 @@ const esCuentaAlta = cuenta => cuentasAlta().indexOf(String(cuenta).trim()) >= 0
  * limpiarCacheConfig para que rija en el acto
  */
 function cuentasCarrito() {
-  return String(getConfig().clientes_carrito || '').split(/[,|\s]+/).map(s => s.trim()).filter(Boolean);
+  return cuentasDeFila('clientes_carrito');
+}
+
+/**
+ * Las cuentas de una fila de la hoja config ("7, 20271", "7|20271", "7 20271").
+ * Un solo lector para clientes_carrito y clientes_mis_pedidos: las dos se
+ * escriben igual
+ */
+function cuentasDeFila(clave) {
+  return String(getConfig()[clave] || '').split(/[,|\s]+/).map(s => s.trim()).filter(Boolean);
 }
 // Mientras falta la cuenta, la columna numero de la cabecera guarda el ALTA-n
 // (texto, como los PRU-n): asi queda con la cabecera desde la primera escritura.
@@ -3292,6 +3301,77 @@ function rangoPeriodo(periodo) {
   return [0, dow - 1];                                         // semana: desde este lunes
 }
 
+// ---------- mis pedidos del cliente (tanda 5) ----------
+
+/**
+ * Clientes que ven sus propios pedidos recientes: clave clientes_mis_pedidos de
+ * la hoja config, con el mismo formato y el mismo lector que clientes_carrito.
+ * Sin la fila o vacia: ninguno. Al editarla, limpiarCacheConfig
+ */
+function cuentasMisPedidos() {
+  return cuentasDeFila('clientes_mis_pedidos');
+}
+
+const HORAS_MIS_PEDIDOS_CLIENTE = 72;
+const MAX_MIS_PEDIDOS_CLIENTE = 50;
+
+/**
+ * Lo que el cliente cargo en las ultimas HORAS_MIS_PEDIDOS_CLIENTE horas, para
+ * que controle que pidio. Nada mas que eso:
+ * - solo el rol cliente, y la cuenta sale del token (body.cuenta no se lee);
+ * - solo lo que cargo el (rol_creador cliente_estandar): ni la revision ni lo
+ *   que cargo la casa en su cuenta;
+ * - campo por campo: numero, fecha y lineas (codigo, nombre, cantidad). Sin
+ *   estado, sin precios ni totales y sin nada de la revision.
+ * La columna estado NO se lee: un pedido anulado sale como cualquier otro y
+ * nada del estado puede llegar al cliente.
+ * body.soloHabilitado: solo dice si la cuenta esta habilitada, sin abrir hojas
+ * (la app lo pregunta una vez para mostrar la opcion del menu)
+ */
+function accionMisPedidosRecientes(body) {
+  const p = verificarToken(body.token);
+  if (!p) return responder({ ok: false, error: 'token_invalido' });
+  if (String(p.rol || '').trim() !== 'cliente_estandar') return responder({ ok: false, error: 'rol_sin_permiso' });
+  const cuenta = String(p.usr || '').trim();
+  const habilitado = !!cuenta && cuentasMisPedidos().indexOf(cuenta) >= 0;
+  if (body.soloHabilitado === true) return responder({ ok: true, habilitado });
+  if (!habilitado) return responder({ ok: false, error: 'no_habilitado' });
+
+  const ss = SpreadsheetApp.openById(PLANILLA_ID);
+  const cab = ss.getSheetByName('pedidos_cabecera').getDataRange().getValues();
+  const enc = cab[0].map(x => String(x).trim());
+  const corridas = cabeceraCorrida(enc);
+  if (corridas) {
+    console.warn('mis_pedidos_recientes: columnas corridas en pedidos_cabecera: ' + corridas);
+    return responder({ ok: false, error: 'columnas_corridas' });
+  }
+  const cRol = enc.indexOf('rol_creador');   // cabeceraCorrida ya controlo que esta
+  const desde = Date.now() - HORAS_MIS_PEDIDOS_CLIENTE * 3600 * 1000;
+  const filas = [];
+  for (let i = 1; i < cab.length; i++) {
+    const f = cab[i];
+    const id = String(f[0] || '').trim();
+    if (!id || String(f[2]).trim() !== cuenta) continue;
+    if (String(f[cRol] || '').trim() !== 'cliente_estandar') continue;
+    const t = instanteDe(f[1]);
+    if (!Number.isFinite(t) || t < desde) continue;
+    filas.push({ i, id, t, f });
+  }
+  // Del mas nuevo al mas viejo; a igual instante, la fila de mas abajo primero
+  filas.sort((a, b) => (b.t - a.t) || (b.i - a.i));
+  const lista = filas.slice(0, MAX_MIS_PEDIDOS_CLIENTE);
+  const porId = filasDeIds(ss.getSheetByName('pedidos_lineas'), lista.map(x => x.id), 5);
+  const pedidos = lista.map(x => ({
+    numero: etiquetaGuardada(x.f[COL_NUMERO - 1], x.i),
+    fecha: new Date(x.t).toISOString(),
+    lineas: (porId[x.id] || [])
+      .map(r => ({ orden: Number(r[1][1]), sku: String(r[1][2]).trim(), nombre: String(r[1][3]), cantidad: Number(r[1][4]) }))
+      .sort((a, b) => a.orden - b.orden)
+      .map(l => ({ sku: l.sku, nombre: l.nombre, cantidad: l.cantidad }))
+  }));
+  return responder({ ok: true, habilitado: true, horas: HORAS_MIS_PEDIDOS_CLIENTE, pedidos });
+}
+
 /**
  * Pedidos de un cliente en un periodo (por defecto, esta semana), los haya
  * cargado quien sea, los mas recientes primero. Sin anulados, sin altas sin
@@ -3728,6 +3808,7 @@ function doPost(e) {
     if (accion === 'pedido_para_cambio') return accionPedidoParaCambio(body);
     if (accion === 'cambiar_cuenta') return accionCambiarCuenta(body);
     if (accion === 'pedidos_de_cliente') return accionPedidosDeCliente(body);
+    if (accion === 'mis_pedidos_recientes') return accionMisPedidosRecientes(body);
     if (accion === 'ver_pedido') return accionVerPedido(body);
 
     return responder({ ok: false, error: 'accion_desconocida' });
