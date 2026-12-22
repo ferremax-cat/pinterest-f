@@ -329,6 +329,14 @@ function limpiarCacheConfig() {
   // Tambien la lista de observaciones: se edita en la misma planilla
   CacheService.getScriptCache().removeAll(['config_mapa', 'obs_catalogo']);
   console.log('Cache de configuracion y observaciones limpiada');
+  // Cuantas cuentas se leen en cada fila de cuentas (solo la cantidad, nunca
+  // las cuentas). Una fila que Sheets convirtio en numero deja ademas su aviso
+  // (cuentasDeFila, trampa 9)
+  // clientes_mis_pedidos con "carrito": la cantidad real que queda leyendo
+  // (las de clientes_carrito), no la palabra
+  const cantidad = n => n + (n === 1 ? ' cuenta' : ' cuentas');
+  console.log('clientes_carrito: ' + cantidad(cuentasCarrito().length) + ' · clientes_mis_pedidos: ' +
+    cantidad(cuentasMisPedidos().length) + (misPedidosComoCarrito() ? ' (las de clientes_carrito)' : ''));
 }
 
 // ---------- observaciones del pedido ----------
@@ -882,7 +890,7 @@ function calcularSemaforo(lineas, cupo, totalNeto) {
 
 // "El servicio Hojas de calculo fallo al acceder al documento" y parecidos:
 // se reintenta dentro del mismo bloqueo, con pausas cortas (3 intentos)
-const VERSION_API = 'v56-mis-pedidos-cliente';
+const VERSION_API = 'v57-lector-config';
 // Registro de cada guardado (solo se agregan filas). Si la hoja no existe se
 // omite: se crea una vez desde el editor con crearRegistroGuardados()
 const HOJA_REGISTRO = 'registro_guardados';
@@ -927,10 +935,25 @@ function cuentasCarrito() {
 /**
  * Las cuentas de una fila de la hoja config ("7, 20271", "7|20271", "7 20271").
  * Un solo lector para clientes_carrito y clientes_mis_pedidos: las dos se
- * escriben igual
+ * escriben igual.
+ * Trampa 9: con UNA sola coma entre digitos ("7,104") Sheets guarda el numero
+ * 7,104 (en formato argentino la coma es decimal) y la fila llega como "7.104".
+ * No se parte por el punto: la conversion pierde datos ("7,100" llega como
+ * "7.1" y daria la cuenta 1, que nadie eligio). Falla cerrado (nadie
+ * habilitado, como pasaba igual) y deja el aviso en el registro
  */
+const FILA_CONVERTIDA_EN_NUMERO = /^\d+\.\d+$/;
+function avisoFilaNumero(clave, texto) {
+  return 'config ' + clave + ' = ' + texto + ' parece un número: Sheets convirtió la coma en decimal. ' +
+    'Escribí las cuentas con | (7|104).';
+}
 function cuentasDeFila(clave) {
-  return String(getConfig()[clave] || '').split(/[,|\s]+/).map(s => s.trim()).filter(Boolean);
+  const texto = String(getConfig()[clave] || '').trim();
+  if (FILA_CONVERTIDA_EN_NUMERO.test(texto)) {
+    console.warn(avisoFilaNumero(clave, texto));
+    return [];
+  }
+  return texto.split(/[,|\s]+/).map(s => s.trim()).filter(Boolean);
 }
 // Mientras falta la cuenta, la columna numero de la cabecera guarda el ALTA-n
 // (texto, como los PRU-n): asi queda con la cabecera desde la primera escritura.
@@ -3306,10 +3329,16 @@ function rangoPeriodo(periodo) {
 /**
  * Clientes que ven sus propios pedidos recientes: clave clientes_mis_pedidos de
  * la hoja config, con el mismo formato y el mismo lector que clientes_carrito.
- * Sin la fila o vacia: ninguno. Al editarla, limpiarCacheConfig
+ * La palabra "carrito" (sin importar mayusculas ni espacios) significa "las
+ * mismas cuentas que clientes_carrito": asi un carrito nuevo tiene tambien Mis
+ * pedidos sin anotarlo dos veces. Una lista propia sigue valiendo, por si algun
+ * dia son distintas. Sin la fila o vacia: ninguno. Al editarla, limpiarCacheConfig
  */
+const MIS_PEDIDOS_IGUAL_CARRITO = 'carrito';
+const misPedidosComoCarrito = () =>
+  String(getConfig().clientes_mis_pedidos || '').trim().toLowerCase() === MIS_PEDIDOS_IGUAL_CARRITO;
 function cuentasMisPedidos() {
-  return cuentasDeFila('clientes_mis_pedidos');
+  return misPedidosComoCarrito() ? cuentasCarrito() : cuentasDeFila('clientes_mis_pedidos');
 }
 
 const HORAS_MIS_PEDIDOS_CLIENTE = 72;
