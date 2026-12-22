@@ -8,6 +8,12 @@
 
 let pendientes = [];
 let reintentoPendientes = false;
+// Tanda 3b-2: lo que manda pedidos_pendientes ademas de la lista (servidor v55).
+// unificar: la bandeja agrupa por cliente solo si el servidor dice que Revisar
+// abre todos sus pedidos juntos. diasGrupo: el titulo de la seccion de los
+// antiguos. Sin los campos (servidor viejo): un pedido por fila y titulo sin numero
+let unificar = false;
+let diasGrupo = null;
 
 const SVG_BANDEJA = `<svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor">
   <path d="M19 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V5a2 2 0 00-2-2zm0 12h-4a3 3 0 01-6 0H5V5h14z"/>
@@ -53,7 +59,12 @@ async function consultar() {
       token: sessionStorage.getItem('authToken')
     });
     // Si el servidor no responde bien, queda la lista que ya habia (el panel lo avisa)
-    if (d.ok) { pendientes = d.pedidos || []; ok = true; }
+    if (d.ok) {
+      pendientes = d.pedidos || [];
+      unificar = d.unificar === true;
+      diasGrupo = Number.isInteger(d.diasGrupo) && d.diasGrupo > 0 ? d.diasGrupo : null;
+      ok = true;
+    }
     reintentoPendientes = false;
   } catch (e) {
     // Si fallo, un solo intento mas en medio minuto: sin esto la lista no se
@@ -94,8 +105,10 @@ function pintarIcono() {
   }
 
   const n = pendientes.length;
+  const viejos = pendientes.filter(esAntiguo).length;
   btn.dataset.estado = n ? 'hay' : 'vacio';
-  btn.title = n ? `${n} pedido${n !== 1 ? 's' : ''} de clientes para revisar`
+  btn.title = n ? `${n} pedido${n !== 1 ? 's' : ''} de clientes para revisar` +
+      (viejos ? ` (${viejos} ${diasGrupo ? `de más de ${diasGrupo} días` : `más viejo${viejos !== 1 ? 's' : ''}`})` : '')
     : 'Sin pedidos de clientes para revisar (tocá para buscar)';
   btn.style.cssText = 'position:relative;width:32px;height:32px;border-radius:50%;' +
     (n ? 'background:#2563eb;color:#fff;' : 'background:#e5e7eb;color:#9ca3af;') +
@@ -121,6 +134,110 @@ async function tocarIcono() {
   if (document.getElementById('panel-revision')) abrirPanel({ error: !ok });
 }
 
+// ---------- la bandeja en dos secciones (tanda 3b-2) ----------
+
+/** De mas de diasGrupo dias (lo decide el servidor: antiguo). Una fecha ilegible tambien */
+function esAntiguo(p) { return p.antiguo === true; }
+
+function tituloViejos() {
+  return diasGrupo ? `Pendientes de más de ${diasGrupo} días` : 'Pendientes más viejos';
+}
+
+const EST_SECCION = 'margin:12px 0 2px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;';
+
+function fechaFila(p) {
+  const t = Date.parse(p.fecha);
+  if (isNaN(t)) return 'fecha ilegible';
+  return new Date(t).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+}
+
+/**
+ * "hace N días": en un antiguo, siempre (en negrita); en los demas, desde los 2
+ * dias, para que un pedido que espera se distinga sin cambiar el orden
+ */
+function textoHace(p, viejo) {
+  if (!Number.isInteger(p.dias) || (!viejo && p.dias < 2)) return '';
+  const t = p.dias === 1 ? 'hace 1 día' : `hace ${p.dias} días`;
+  return ` · <span class="pp-hace" style="color:#b45309${viejo ? ';font-weight:700' : ''}">${t}</span>`;
+}
+
+const textoArticulos = p => `${p.lineas} artículo${p.lineas !== 1 ? 's' : ''}`;
+const htmlNumero = p => p.numero ? `<b class="pp-numero">N° ${escTexto(p.numero)}</b> · ` : '';
+
+/**
+ * Las filas de "Para revisar": con unificar, una por cliente con todos sus
+ * pedidos (del mas viejo al mas nuevo adentro), en el lugar de su pedido mas
+ * nuevo; sin unificar (apagado o servidor viejo), una por pedido, como antes
+ * de la 3b. La lista llega del mas nuevo al mas viejo
+ */
+function filasDeRecientes(lista) {
+  if (!unificar) return lista.map(p => [p]);
+  const por = new Map();
+  lista.forEach(p => {
+    const k = String(p.cliente);
+    if (!por.has(k)) por.set(k, []);
+    por.get(k).push(p);
+  });
+  // Adentro, del mas viejo al mas nuevo por fecha (como los abre el servidor); a
+  // igual fecha, o sin fecha legible, se respeta el orden en que llegaron, al reves
+  const t = p => { const x = Date.parse(p.fecha); return isNaN(x) ? Infinity : x; };
+  return [...por.values()].map(ps => ps.slice().reverse().sort((a, b) => (t(a) - t(b)) || 0));
+}
+
+/**
+ * Debajo de la fila, si alguno de sus pedidos ya esta abierto en el carrito de
+ * esa cuenta (con algo cargado): cuales, y cuales llegaron despues. Se ve antes
+ * de tocar Revisar. Mismo criterio que la guarda (estadoCarritoDe)
+ */
+function htmlAbierto(cuenta, ids) {
+  const estado = estadoCarritoDe(cuenta, ids);
+  if (estado !== 'mismo' && estado !== 'llegoOtro') return '';
+  const abiertos = idsDe(window.Carrito.getOrigen(cuenta));
+  const aca = ids.filter(x => abiertos.indexOf(x) >= 0);
+  const nuevos = ids.filter(x => abiertos.indexOf(x) < 0);
+  const nA = numerosDe(aca), nN = numerosDe(nuevos);
+  let t = nA ? `Abierto en tu carrito: ${unirConY(nA)}` : 'Abierto en tu carrito';
+  if (nuevos.length) {
+    t += nN ? ` · ${unirConY(nN)} ${nuevos.length > 1 ? 'llegaron' : 'llegó'} después` : ' · llegó otro pedido después';
+  }
+  return `<p class="pp-abierto" style="margin:3px 0 0;font-size:12px;color:#1d4ed8">${escTexto(t)}</p>`;
+}
+
+/** Una fila: un pedido (como siempre) o los de un cliente juntos, con un solo Revisar */
+function htmlFila(ps, opc = {}) {
+  const p0 = ps[0];
+  const ids = ps.map(p => String(p.id));
+  const cuenta = String(p0.cliente);
+  const prueba = ps.some(p => p.prueba) ? ' <b style="color:#b45309">· PRUEBA</b>' : '';
+  // data-id: el mas viejo (el servidor arma el mismo grupo desde cualquiera);
+  // data-ids: todos, para la guarda
+  const boton = `<button class="rv-abrir" data-id="${escTexto(p0.id)}" data-ids="${escTexto(ids.join(','))}">Revisar</button>`;
+  const abierto = htmlAbierto(cuenta, ids);
+  if (ps.length === 1) {
+    return `
+      <div class="pp-fila${opc.viejo ? ' pp-viejo' : ''}">
+        <div class="pp-desc">
+          <p class="pp-nombre">${escTexto(p0.nombre)}${prueba}</p>
+          <p class="pp-meta">${htmlNumero(p0)}${escTexto(cuenta)} · ${fechaFila(p0)} · ${textoArticulos(p0)}${textoHace(p0, opc.viejo)}</p>
+          <p class="pp-precio" style="color:#111"><b>${fmt(p0.total)}</b></p>${abierto}
+        </div>
+        ${boton}
+      </div>`;
+  }
+  const lineas = ps.map(p => `
+            <li class="pp-cli" data-id="${escTexto(p.id)}" style="margin:2px 0;font-size:12px;color:#4b5563">${htmlNumero(p)}${fechaFila(p)} · ${textoArticulos(p)} · <b style="color:#111">${fmt(p.total)}</b>${textoHace(p, false)}</li>`).join('');
+  return `
+      <div class="pp-fila pp-grupo">
+        <div class="pp-desc">
+          <p class="pp-nombre">${escTexto(p0.nombre)}${prueba}</p>
+          <p class="pp-meta">${escTexto(cuenta)} · ${ps.length} pedidos, se revisan juntos</p>
+          <ul class="pp-cli-lista" style="margin:3px 0 0;padding:0;list-style:none">${lineas}
+          </ul>${abierto}
+        </div>
+        ${boton}
+      </div>`;
+}
+
 /** opc.buscando: la consulta esta en curso; opc.error: no se pudo consultar (se ve la lista de antes) */
 function abrirPanel(opc = {}) {
   document.getElementById('panel-revision')?.remove();
@@ -140,19 +257,19 @@ function abrirPanel(opc = {}) {
   cont.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);' +
     'z-index:9700;display:flex;align-items:center;justify-content:center;padding:16px;';
 
-  const filas = pendientes.map(p => {
-    const fecha = new Date(p.fecha).toLocaleString('es-AR',
-      { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    return `
-      <div class="pp-fila">
-        <div class="pp-desc">
-          <p class="pp-nombre">${p.nombre}${p.prueba ? ' <b style="color:#b45309">· PRUEBA</b>' : ''}</p>
-          <p class="pp-meta">${p.numero ? `<b class="pp-numero">N° ${escTexto(p.numero)}</b> · ` : ''}${p.cliente} · ${fecha} · ${p.lineas} artículo${p.lineas !== 1 ? 's' : ''}</p>
-          <p class="pp-precio" style="color:#111"><b>${fmt(p.total)}</b></p>
-        </div>
-        <button class="rv-abrir" data-id="${p.id}">Revisar</button>
-      </div>`;
-  }).join('');
+  // Tanda 3b-2: dos secciones. Arriba los que se pueden revisar juntos (por
+  // cliente, si el servidor unifica), en el orden de siempre (del mas nuevo al
+  // mas viejo: el vendedor busca al cliente, no recorre la lista). Abajo, aparte,
+  // los de mas de diasGrupo dias, uno por fila y del mas viejo al mas nuevo, para
+  // que no queden mezclados y dormidos. Sin antiguos, no hay titulos: como antes
+  const recientes = pendientes.filter(p => !esAntiguo(p));
+  const viejos = pendientes.filter(esAntiguo)
+    .sort((a, b) => (Number.isInteger(b.dias) ? b.dias : -1) - (Number.isInteger(a.dias) ? a.dias : -1));
+  const filasRecientes = filasDeRecientes(recientes).map(ps => htmlFila(ps)).join('');
+  const filasViejos = viejos.map(p => htmlFila([p], { viejo: true })).join('');
+  const filas = !viejos.length ? `<div class="pp-sec pp-sec-recientes">${filasRecientes}</div>`
+    : (recientes.length ? `<div class="pp-sec pp-sec-recientes"><p class="pp-seccion" style="${EST_SECCION}color:#374151">Para revisar</p>${filasRecientes}</div>` : '') +
+      `<div class="pp-sec pp-sec-viejos"><p class="pp-seccion" style="${EST_SECCION}color:#b45309">${escTexto(tituloViejos())}</p>${filasViejos}</div>`;
 
   cont.innerHTML = `
     <div class="pp-caja">
@@ -188,11 +305,16 @@ function abrirPanel(opc = {}) {
  *    revisar" (el Vaciar del carrito con una revision abierta);
  *  - 'mismo': ese mismo pedido ya esta abierto con articulos: se abre el
  *    carrito sin volver a cargar las lineas (pisaria lo que cambio el vendedor);
+ *  - 'llegoOtro' (3b-2): la fila trae pedidos ya abiertos y otros que llegaron
+ *    despues de abrirlos, con articulos cargados. No se abre el carrito en
+ *    silencio (el nuevo quedaria afuera sin que nadie lo vea) ni se recarga
+ *    (pisaria lo que cambio el vendedor): se avisa;
  *  - '': se puede cargar. Un origen con el carrito vacio se toma como
  *    abandonado: quitar las lineas con la X no borra el origen y la caja vacia
  *    no tiene Vaciar, asi que bloquear ahi dejaria al vendedor sin salida
+ * ids: los pedidos de la fila (uno, o los de un cliente juntos), lista o 'a,b'
  */
-function estadoCarritoDe(cuenta, id) {
+function estadoCarritoDe(cuenta, ids) {
   const C = window.Carrito;
   if (C.getPendiente(cuenta)) return 'pendiente';
   const actual = C.getOrigen(cuenta);
@@ -202,7 +324,11 @@ function estadoCarritoDe(cuenta, id) {
   const conArticulos = C.leer(cuenta).length > 0 || C.porDecidir(cuenta).length > 0;
   // El origen puede ser una lista (pedidos abiertos juntos): tocar Revisar en
   // cualquiera de ellos solo abre el carrito
-  if (idsDe(actual).indexOf(id) >= 0) return conArticulos ? 'mismo' : '';
+  const abiertos = idsDe(actual);
+  const fila = Array.isArray(ids) ? ids.map(String) : idsDe(ids);
+  const yaAbiertos = fila.filter(x => abiertos.indexOf(x) >= 0).length;
+  if (fila.length && yaAbiertos === fila.length) return conArticulos ? 'mismo' : '';
+  if (yaAbiertos) return conArticulos ? 'llegoOtro' : '';
   const conObs = (C.getAjustePedido(cuenta).observaciones || []).length > 0;
   return conArticulos || conObs ? 'otro' : '';
 }
@@ -219,7 +345,7 @@ async function irAlCarrito(cuenta) {
  * carrito, donde se confirma o se vacia. Texto con textContent (el numero
  * viene del servidor)
  */
-function avisarBloqueo(motivo, cuenta, boton) {
+function avisarBloqueo(motivo, cuenta, boton, ids = []) {
   document.querySelectorAll('#panel-revision .rv-bloqueo').forEach(x => x.remove());
   const actual = window.Carrito.getOrigen(cuenta);
   const abierto = pendientes.find(p => p.id === actual);   // el pedido abierto, si esta en la bandeja (puede venir sin numero)
@@ -234,6 +360,7 @@ function avisarBloqueo(motivo, cuenta, boton) {
   aviso.innerHTML = '<p style="margin:0 0 6px"></p><button type="button" class="rv-ir-carrito">Ir al carrito</button>';
   aviso.querySelector('p').textContent = motivo === 'pendiente'
     ? 'Este cliente tiene un pedido esperando confirmación. Resolvelo en el carrito antes de revisar otro.'
+    : motivo === 'llegoOtro' ? textoLlegoOtro(abiertos, ids)
     : nums ? `Ya estás revisando los pedidos N° ${unirConY(nums)} de este cliente. Confirmalos o dejalos sin revisar antes de abrir otro.`
     : abiertos.length === 1 && abierto?.numero ? `Ya estás revisando el pedido N° ${abierto.numero} de este cliente. Confirmalo o dejalo sin revisar antes de abrir otro.`
     // Texto neutro en dos casos: el pedido abierto no esta en la bandeja (la lista
@@ -248,10 +375,28 @@ function avisarBloqueo(motivo, cuenta, boton) {
   else document.querySelector('#panel-revision .pp-lista')?.prepend(aviso);
 }
 
+/**
+ * 3b-2: un pedido del cliente llego despues de abrir los demas. Los numeros
+ * salen de la bandeja (numerosDe); si falta alguno, texto sin numeros
+ */
+function textoLlegoOtro(abiertos, ids) {
+  const nuevos = idsDe(ids).filter(x => abiertos.indexOf(x) < 0);
+  const nN = numerosDe(nuevos), nA = numerosDe(abiertos);
+  const salida = 'o dejala sin revisar y volvé a abrir para revisarlos todos juntos.';
+  if (!nN || !nA) {
+    return 'Llegó otro pedido de este cliente después de que abriste la revisión. Confirmá la revisión abierta ' +
+      'y el nuevo queda en la bandeja para revisarlo después, ' + salida;
+  }
+  const varios = nuevos.length > 1;
+  return `${varios ? `Los pedidos N° ${unirConY(nN)} llegaron` : `El pedido N° ${nN[0]} llegó`} después de que abriste ` +
+    `${unirConY(nA)}. Confirmá la revisión abierta y ${unirConY(nN)} ${varios ? 'quedan' : 'queda'} en la bandeja para ` +
+    `${varios ? 'revisarlos' : 'revisarlo'} después, ${salida}`;
+}
+
 /** Aplica la guarda: true si ya se resolvio (aviso o carrito abierto) y no hay que cargar */
-async function resueltoPorGuarda(cuenta, id, boton) {
-  const estado = estadoCarritoDe(cuenta, id);
-  if (estado === 'pendiente' || estado === 'otro') { avisarBloqueo(estado, cuenta, boton); return true; }
+async function resueltoPorGuarda(cuenta, ids, boton) {
+  const estado = estadoCarritoDe(cuenta, ids);
+  if (estado === 'pendiente' || estado === 'otro' || estado === 'llegoOtro') { avisarBloqueo(estado, cuenta, boton, ids); return true; }
   if (estado === 'mismo') { await irAlCarrito(cuenta); return true; }
   return false;
 }
@@ -357,7 +502,9 @@ function cargarGrupo(d, grupo) {
 async function revisar(id, boton) {
   // La cuenta sale de la fila de la bandeja: la guarda se decide sin consultar
   const enLista = pendientes.find(p => p.id === id);
-  if (enLista && await resueltoPorGuarda(String(enLista.cliente), id, boton)) return;
+  // 3b-2: todos los pedidos de la fila (los de un cliente juntos), para la guarda
+  const ids = idsDe(boton?.dataset?.ids || id);
+  if (enLista && await resueltoPorGuarda(String(enLista.cliente), ids, boton)) return;
 
   boton.disabled = true;
   boton.textContent = 'Cargando...';
@@ -377,7 +524,7 @@ async function revisar(id, boton) {
 
     // La fila ya no esta en la lista (se actualizo con el panel abierto): la
     // guarda con la cuenta del pedido, antes de tocar el carrito
-    if (!enLista && await resueltoPorGuarda(String(d.cliente), id, boton)) {
+    if (!enLista && await resueltoPorGuarda(String(d.cliente), ids, boton)) {
       boton.disabled = false;
       boton.textContent = 'Revisar';
       return;

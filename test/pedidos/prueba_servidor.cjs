@@ -1154,7 +1154,7 @@ if (!SOLO_CASO_REAL) {
   ver('P6 semaforo: la promocion queda fuera del descuento sobre el total (655 en verde)', fc[C('verde')] === 655 &&
     fc[C('total_neto')] === 655, `${fc[C('verde')]} ${fc[C('total_neto')]}`);
   const regPP = hojas.registro_guardados.slice(1).find(f => f[1] === pp.id);
-  ver('P7 version del servidor: v54-avisos-pedidos', regPP?.[8] === 'v54-avisos-pedidos', regPP?.[8]);
+  ver('P7 version del servidor: v55-bandeja-secciones', regPP?.[8] === 'v55-bandeja-secciones', regPP?.[8]);
 
   const bp = ctx.accionPedidosParaImprimir({ token: 'ofi', modo: 'pendientes' });
   const lp = (bp.pedidos.find(x => x.id === pp.id) || {}).lineas || [];
@@ -1776,7 +1776,7 @@ if (!SOLO_CASO_REAL) {
     cb[CB('nombre_nueva')] === 'Cliente 200' && cb[CB('lista_anterior')] === 'D' && cb[CB('lista_nueva')] === 'E' &&
     cb[CB('quien')] === 'V1' && cb[CB('rol')] === 'vendedor_estandar' && cb[CB('estaba_impreso')] === 'NO' &&
     cb[CB('total_anterior')] === 800 && cb[CB('total_nuevo')] === 1010 && cb[CB('lineas_cambiadas')] === 2 &&
-    cb[CB('version')] === 'v54-avisos-pedidos' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
+    cb[CB('version')] === 'v55-bandeja-secciones' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
   let det = [];
   try { det = JSON.parse(cb[CB('detalle_lineas')]); } catch (e) {}
   ver('C4 cambios_cuenta: detalle de las lineas que cambiaron (antes -> despues)', det.length === 2 &&
@@ -2435,7 +2435,7 @@ if (!SOLO_CASO_REAL) {
   ver('CC4 y no duplica nada', cabDe(pd.id).length === 1 && lin(pd.id).length === 2);
 
   // CC5. Version
-  ver('CC5 version del servidor: v54-avisos-pedidos', get({ accion: 'version' }).version === 'v54-avisos-pedidos');
+  ver('CC5 version del servidor: v55-bandeja-secciones', get({ accion: 'version' }).version === 'v55-bandeja-secciones');
   } catch (e) {
     ver('carrito por cliente: la seccion se corto con un error de JavaScript: ' + String((e && e.message) || e).slice(0, 160), false);
   } finally {
@@ -2991,6 +2991,40 @@ if (!SOLO_CASO_REAL) {
     conCfg({ unificar_pedidos: 'SI' });
     ver('T2 interruptor "SI" en mayusculas: encendido', 'pedidos' in det(a1.id, 'vend', { grupo: true }));
     conCfg({ unificar_pedidos: 'si' });
+
+    // Tanda 3b-2: la bandeja recibe unificar y diasGrupo (agregados al final:
+    // ok y pedidos siguen igual para la app vieja)
+    {
+      const bandeja = () => ctx.accionPedidosPendientes({ token: 'vend' });
+      let b = bandeja();
+      ver('3b-2 bandeja: ok, pedidos, unificar y diasGrupo, en ese orden', igual(Object.keys(b), ['ok', 'pedidos', 'unificar', 'diasGrupo']),
+        JSON.stringify(Object.keys(b)));
+      ver('3b-2 bandeja: con unificar_pedidos si, unificar true (booleano)', b.unificar === true, JSON.stringify(b.unificar));
+      ver('3b-2 bandeja: sin dias_grupo, diasGrupo 7 (numero)', b.diasGrupo === 7, JSON.stringify(b.diasGrupo));
+      ver('3b-2 bandeja: los pedidos no cambian (los mismos ids y campos)',
+        igual(b.pedidos.map(x => x.id), pendDe().map(x => x.id)) &&
+        igual(Object.keys(b.pedidos[0]), ['id', 'numero', 'prueba', 'fecha', 'cliente', 'nombre', 'lineas', 'total', 'antiguo', 'dias']));
+      conCfg({ unificar_pedidos: 'SI' });
+      ver('3b-2 bandeja: "SI" en mayusculas, unificar true', bandeja().unificar === true);
+      for (const apagado of [undefined, 'no', '', 'sí', 'si no']) {
+        conCfg(apagado === undefined ? {} : { unificar_pedidos: apagado });
+        b = bandeja();
+        ver('3b-2 bandeja: interruptor ' + JSON.stringify(apagado) + ', unificar false', b.unificar === false && b.ok && b.pedidos.length === 5,
+          JSON.stringify(b.unificar));
+      }
+      conCfg({ unificar_pedidos: 'si', dias_grupo: '10' });
+      ver('3b-2 bandeja: dias_grupo 10, diasGrupo 10', bandeja().diasGrupo === 10);
+      conCfg({ unificar_pedidos: 'si', dias_grupo: ' 3 ' });
+      b = bandeja();
+      ver('3b-2 bandeja: dias_grupo 3, diasGrupo 3 y el de hace 6 dias antiguo', b.diasGrupo === 3 && b.pedidos.find(x => x.id === a3.id).antiguo === true);
+      for (const malo of ['', 'abc', '0', '400', '2.5']) {
+        conCfg({ unificar_pedidos: 'si', dias_grupo: malo });
+        ver('3b-2 bandeja: dias_grupo invalido (' + JSON.stringify(malo) + '), diasGrupo 7', bandeja().diasGrupo === 7, String(bandeja().diasGrupo));
+      }
+      conCfg({ unificar_pedidos: 'si' });
+      ver('3b-2 bandeja: el cliente sigue sin acceso (sin los campos nuevos)',
+        igual(ctx.accionPedidosPendientes({ token: 'cli' }), { ok: false, error: 'no_autorizado' }));
+    }
     // Sin grupo: como antes, sin pedidos y sin leer la hoja de lineas entera
     lecturas.length = 0;
     const rs = det(a1.id);
