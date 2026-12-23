@@ -552,7 +552,67 @@ function estiloAvisoTarjeta(color) {
     `font-size:11px;line-height:1.3;font-weight:600;color:${color}`;
 }
 
-function abrirCampoCantidad(btn, sku) {
+// ---------- el campo de cantidad y el teclado en pantalla (tanda 8) ----------
+// Desplazar la pagina solo sirve si aparece un teclado en pantalla que tapa el
+// campo; en la computadora mueve la pagina sola y se pierde de vista donde estaba.
+// Dos reglas juntas:
+// - como se toco el icono: el pointerType de ese clic, no el puntero principal del
+//   equipo (una notebook tactil informa "fine" aunque la toquen con el dedo). Con
+//   el mouse, o con Enter desde el teclado (llega vacio), nunca. Un navegador que
+//   no lo informa (undefined) queda solo con la regla siguiente;
+// - si de verdad hay teclado: el alto visible (visualViewport, corregido por el
+//   zoom) queda al menos 100 px por debajo de innerHeight, y el campo queda fuera
+//   de lo visible (si el telefono ya lo acomodo, no se mueve otra vez).
+// Se revisa a los 300 ms (el teclado ya abierto) y mientras sube, hasta 1,5 s.
+const ALTO_TECLADO_PX = 100;
+const ESPERA_TECLADO_MS = 1500;
+
+/** Hay un teclado en pantalla: el alto visible, sin el zoom, se achico */
+function hayTeclado() {
+  const vv = window.visualViewport;
+  if (!vv) return false;
+  return vv.height * (vv.scale || 1) <= window.innerHeight - ALTO_TECLADO_PX;
+}
+
+/** El elemento queda fuera de lo visible (en coordenadas de la pagina) */
+function fueraDeLoVisible(el) {
+  const vv = window.visualViewport;
+  const r = el.getBoundingClientRect();
+  return r.bottom > vv.offsetTop + vv.height || r.top < vv.offsetTop;
+}
+
+/** puntero: el pointerType del clic que abrio el campo ('' o undefined si no lo hay) */
+function subirSobreTeclado(pop, puntero) {
+  if (puntero === 'mouse' || puntero === '') return;
+  const llevar = () => pop.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const vv = window.visualViewport;
+  if (!vv) {
+    // Navegador sin visualViewport: como antes, solo en pantalla angosta (el
+    // mismo corte que esAncha de hoja.js)
+    if (window.matchMedia?.('(min-width: 768px)')?.matches) return;
+    setTimeout(() => { if (pop.isConnected) llevar(); }, 300);
+    return;
+  }
+  let hecho = false, t300 = null, tFin = null;
+  const terminar = () => {
+    vv.removeEventListener('resize', revisar);
+    clearTimeout(t300);
+    clearTimeout(tFin);
+  };
+  function revisar() {
+    if (hecho || !pop.isConnected) return;
+    if (hayTeclado() && fueraDeLoVisible(pop)) {
+      hecho = true;
+      terminar();
+      llevar();
+    }
+  }
+  vv.addEventListener('resize', revisar);
+  t300 = setTimeout(revisar, 300);
+  tFin = setTimeout(terminar, ESPERA_TECLADO_MS);
+}
+
+function abrirCampoCantidad(btn, sku, puntero) {
   document.querySelectorAll('.popover-cantidad').forEach(p => p.remove());
 
   const actual = cantidadDe(sku);
@@ -576,8 +636,9 @@ function abrirCampoCantidad(btn, sku) {
   // El z-index del CSS queda pisado por otras reglas del contenedor
   pop.style.setProperty('z-index', '9000', 'important');
 
-  // El teclado del celular tapa la mitad inferior: traer el campo a la vista
-  setTimeout(() => pop.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300);
+  // El teclado del celular tapa la mitad inferior: traer el campo a la vista,
+  // solo si de verdad aparecio un teclado y lo tapa (tanda 8)
+  subirSobreTeclado(pop, puntero);
 
   const input = pop.querySelector('.input-cantidad');
 
@@ -836,7 +897,8 @@ document.addEventListener('click', (e) => {
   if (!btn) return;
   e.preventDefault();
   e.stopPropagation();
-  abrirCampoCantidad(btn, btn.dataset.sku);
+  // Con que se toco (mouse, dedo, lapiz): decide si hace falta subir el campo
+  abrirCampoCantidad(btn, btn.dataset.sku, e.pointerType);
 });
 
 
@@ -1615,4 +1677,6 @@ window.Carrito = {
   getOrigenDetalle, porDecidir, faltanDecidir, decidir, deshacer, cantidadesPosibles, rangoPorDecidir, fechaCorta: fechaOtro,
   setOtrosPedidos, getOtrosPedidos, htmlMarcasOtros, htmlDetalleOtros, textoResumenOtros,
   getPendiente, setPendiente, borrarPendiente, getAlta, setAlta,
+  // Para las pruebas (tanda 8)
+  _subirSobreTeclado: subirSobreTeclado, _hayTeclado: hayTeclado,
 };
