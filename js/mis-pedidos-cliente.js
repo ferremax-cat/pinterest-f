@@ -19,6 +19,17 @@
  * sumando todos los pedidos. Busca en todos a la vez, por codigo y por nombre,
  * sin acentos; oculta las lineas que no coinciden y los pedidos sin ninguna, y
  * dice cuantas coinciden y en que pedidos (solo con el numero de cada uno).
+ *
+ * "Ya lo pediste" (tanda 6): al cargar un articulo, el cliente ve si ya lo
+ * pidio el mismo en las ultimas 72 horas (en el campo de cantidad de la tarjeta
+ * y en la linea del carrito). Sale de la misma accion (mis_pedidos_recientes),
+ * traida en segundo plano y guardada en la sesion: nunca hay espera al cargar.
+ * Se guarda SOLO numero, fecha y, por codigo, la cantidad que cargo el cliente:
+ * nada de la revision (ni cantidades cambiadas, ni estado, ni impreso, ni
+ * anulado), aunque el servidor mandara de mas. Lo ven las mismas cuentas que
+ * "Mis pedidos". Se vuelve a traer al abrir "Mis pedidos", despues de cada
+ * pedido guardado y si lo guardado tiene mas de 30 minutos. Si falla, no hay
+ * aviso (nunca un error).
  */
 
 import { abrirHoja } from './hoja.js';
@@ -38,6 +49,10 @@ const ZONA = 'America/Argentina/Buenos_Aires';
 export const MIN_LINEAS_BUSCADOR = 6;   // el mismo umbral que "Ver pedido": con menos, estorba
 export const TEXTO_NINGUNA = 'Ninguna línea coincide.';
 const unirConY = xs => (xs.length < 2 ? (xs[0] || '') : xs.slice(0, -1).join(', ') + ' y ' + xs[xs.length - 1]);
+export const CLAVE_RECIENTES = 'misPedidosRecientes';
+export const VIGENCIA_MS = 30 * 60 * 1000;   // lo guardado se vuelve a traer pasada media hora
+export const HORAS_AVISO = 72;               // la ventana del servidor; se vuelve a filtrar al leer
+export const COLOR_YA_PEDISTE = '#1d4ed8';   // azul informativo (el naranja es del aviso del vendedor)
 
 const llamar = payload => window.Api.llamar({ ...payload, token: sessionStorage.getItem('authToken') }, REINTENTOS, MARGEN_MS);
 
@@ -165,6 +180,8 @@ export async function abrir() {
     h.cuerpo.innerHTML = `<p class="mpc-nota mpc-error">${esc(TEXTOS.error)}</p>`;
     return;
   }
+  // La misma respuesta sirve para el aviso "Ya lo pediste" (tanda 6)
+  guardarRecientes(d.pedidos);
   if (!d.pedidos.length) {
     h.cuerpo.innerHTML = `<p class="mpc-nota mpc-vacio">${esc(TEXTOS.vacio)}</p>`;
     return;
@@ -179,12 +196,135 @@ export async function abrir() {
   inp?.addEventListener('input', () => filtrarPedidos(h.cuerpo, inp.value));
 }
 
-const api = { habilitado: false, abrir, consultarHabilitado };
+// ---------- "Ya lo pediste" (tanda 6) ----------
+
+const normSku = s => String(s ?? '').trim().toUpperCase();
+
+/**
+ * Lo unico que se guarda de cada pedido: numero, fecha y, por codigo (en
+ * mayusculas, sin espacios), la cantidad que cargo el cliente. Lista blanca:
+ * cualquier otro campo del servidor se descarta aca
+ */
+export function resumirPedidos(pedidos) {
+  return (Array.isArray(pedidos) ? pedidos : []).map(p => {
+    const skus = {};
+    (Array.isArray(p?.lineas) ? p.lineas : []).forEach(l => {
+      const k = normSku(l?.sku);
+      const c = Number(l?.cantidad);
+      if (!k || !Number.isFinite(c)) return;
+      skus[k] = (skus[k] || 0) + c;
+    });
+    return { numero: String(p?.numero ?? ''), fecha: String(p?.fecha ?? ''), skus };
+  });
+}
+
+function guardarRecientes(pedidos) {
+  const cuenta = cuentaPropia();
+  if (!cuenta) return;
+  try {
+    sessionStorage.setItem(CLAVE_RECIENTES, JSON.stringify({ cuenta, traido: Date.now(), pedidos: resumirPedidos(pedidos) }));
+  } catch (e) { return; }
+  document.dispatchEvent(new CustomEvent('mis-pedidos:recientes'));
+}
+
+function leerRecientes() {
+  try {
+    const g = JSON.parse(sessionStorage.getItem(CLAVE_RECIENTES) || 'null');
+    if (!g || g.cuenta !== cuentaPropia() || !Array.isArray(g.pedidos)) return null;
+    return g;
+  } catch (e) {
+    return null;
+  }
+}
+
+const puedeAvisar = () => api.habilitado && esCliente() && !!sessionStorage.getItem('authToken');
+
+let trayendo = null, otraVez = false, ultimoIntento = 0;
+
+/**
+ * Trae los pedidos recientes y los guarda (en segundo plano). Si ya se estaba
+ * trayendo, se trae otra vez al terminar: lo de antes de un pedido guardado no sirve
+ */
+export function traerRecientes() {
+  if (!puedeAvisar()) return Promise.resolve(false);
+  if (trayendo) { otraVez = true; return trayendo; }
+  trayendo = (async () => {
+    let bien = false;
+    do {
+      otraVez = false;
+      ultimoIntento = Date.now();
+      let d = null;
+      try { d = await llamar({ accion: ACCION }); } catch (e) { d = null; }
+      bien = !!(d && d.ok === true && Array.isArray(d.pedidos));
+      if (bien) guardarRecientes(d.pedidos);
+    } while (otraVez);
+    return bien;
+  })().finally(() => { trayendo = null; });
+  return trayendo;
+}
+
+// Sin datos o con mas de media hora: se traen de nuevo (un intento por media hora)
+function refrescarSiHaceFalta(g = leerRecientes()) {
+  if (!puedeAvisar() || trayendo) return;
+  const viejo = !g || !(Date.now() - Number(g.traido) < VIGENCIA_MS);
+  if (viejo && Date.now() - ultimoIntento >= VIGENCIA_MS) traerRecientes();
+}
+
+/**
+ * Si el cliente ya pidio este articulo en las ultimas 72 horas: el pedido mas
+ * reciente que lo tiene ({ numero, fecha, cantidad }) y cuantos mas hay (mas).
+ * null si no, para cualquier otro rol o sin datos de esta cuenta
+ */
+export function yaPediste(sku) {
+  if (!api.habilitado || !esCliente()) return null;
+  const g = leerRecientes();
+  refrescarSiHaceFalta(g);
+  const k = normSku(sku);
+  if (!g || !k) return null;
+  const desde = Date.now() - HORAS_AVISO * 3600 * 1000;
+  const con = g.pedidos
+    .map(p => ({ p, t: Date.parse(p?.fecha) }))
+    .filter(x => Number.isFinite(x.t) && x.t >= desde && x.p?.skus && Object.prototype.hasOwnProperty.call(x.p.skus, k))
+    .sort((a, b) => b.t - a.t);
+  if (!con.length) return null;
+  const u = con[0].p;
+  return { numero: String(u.numero ?? '').trim(), fecha: u.fecha, cantidad: Number(u.skus[k]), mas: con.length - 1 };
+}
+
+// "lun 21/12": la fecha de fechaCorta, sin la hora
+const diaCorto = iso => fechaCorta(iso).replace(/ \d{2}:\d{2}$/, '');
+const masVeces = n => (n > 0 ? ` (y ${n} ${n === 1 ? 'vez' : 'veces'} más)` : '');
+
+/**
+ * El aviso del campo de cantidad de la tarjeta, en una linea: "Ya lo pediste el
+ * lun 21/12: 3 u." (y "(y 1 vez más)"). Texto plano, va con textContent. Con
+ * conNumero, el numero del pedido al final (para el title). Vacio si no hay
+ */
+export function textoYaPediste(sku, { conNumero = false } = {}) {
+  const y = yaPediste(sku);
+  if (!y) return '';
+  return `Ya lo pediste el ${diaCorto(y.fecha)}: ${cantidadTexto(y.cantidad)} u.${masVeces(y.mas)}` +
+    (conNumero && y.numero ? ` (${y.numero})` : '');
+}
+
+/** La marca de la linea del carrito: ' · ya lo pediste el lun 21/12 (3 u., CLI-15)'. Vacio si no hay */
+export function htmlYaPediste(sku) {
+  const y = yaPediste(sku);
+  if (!y) return '';
+  const det = `${cantidadTexto(y.cantidad)} u.` + (y.numero ? `, ${y.numero}` : '');
+  const tx = `ya lo pediste el ${diaCorto(y.fecha)} (${det})` + (y.mas > 0 ? ` y ${y.mas} ${y.mas === 1 ? 'vez' : 'veces'} más` : '');
+  return ` · <span class="cp-ya-pediste" style="color:${COLOR_YA_PEDISTE};font-weight:700">${esc(tx)}</span>`;
+}
+
+const api = { habilitado: false, abrir, consultarHabilitado, yaPediste, textoYaPediste, htmlYaPediste, traerRecientes,
+  COLOR: COLOR_YA_PEDISTE };
 
 function marcarHabilitado() {
   if (api.habilitado) return;
   api.habilitado = true;
   document.dispatchEvent(new CustomEvent('mis-pedidos:habilitado'));
+  // Los pedidos recientes, para el aviso: en segundo plano (si no estan ya en la sesion)
+  refrescarSiHaceFalta();
 }
 
 let consultado = false;
@@ -214,4 +354,6 @@ export async function consultarHabilitado() {
 
 window.MisPedidosCliente = api;
 document.addEventListener('auth:token-listo', () => { consultarHabilitado(); });
+// Un pedido recien guardado tiene que dar aviso enseguida: se vuelve a traer
+document.addEventListener('pedido:guardado', () => { traerRecientes(); });
 consultarHabilitado();

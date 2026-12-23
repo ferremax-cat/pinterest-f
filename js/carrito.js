@@ -541,6 +541,17 @@ function volverAlBuscador() {
   buscador.focus({ preventScroll: true });
 }
 
+// El estilo de un aviso de una linea dentro del campo de cantidad (tanda 3a):
+// display, relleno y margen propios contra '.container-img div' de
+// estilos-copia.css, y dos renglones como mucho
+function estiloAvisoTarjeta(color) {
+  return 'display:block;flex:0 0 100%;width:100%;max-width:100%;min-width:0;' +
+    'box-sizing:border-box;padding:0;margin:0;' +
+    'white-space:normal;overflow:hidden;max-height:2.6em;' +
+    'display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;' +
+    `font-size:11px;line-height:1.3;font-weight:600;color:${color}`;
+}
+
 function abrirCampoCantidad(btn, sku) {
   document.querySelectorAll('.popover-cantidad').forEach(p => p.remove());
 
@@ -556,6 +567,7 @@ function abrirCampoCantidad(btn, sku) {
     <button type="button" class="btn-ok-cantidad">OK</button>
     <div class="aviso-promo"></div>
     <div class="aviso-otros"></div>
+    <div class="aviso-ya-pediste"></div>
     ${p?.bulto ? `<div class="nota-bulto">Bulto: ${p.bulto}</div>` : ''}
   `;
 
@@ -615,13 +627,22 @@ function abrirCampoCantidad(btn, sku) {
   if (resumenOtros) {
     avisoOtros.textContent = resumenOtros;
     avisoOtros.title = resumenOtros;
-    avisoOtros.style.cssText = 'display:block;flex:0 0 100%;width:100%;max-width:100%;min-width:0;' +
-      'box-sizing:border-box;padding:0;margin:0;' +
-      'white-space:normal;overflow:hidden;max-height:2.6em;' +
-      'display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;' +
-      `font-size:11px;line-height:1.3;font-weight:600;color:${COLOR_OTROS}`;
+    avisoOtros.style.cssText = estiloAvisoTarjeta(COLOR_OTROS);
   } else {
     avisoOtros.style.display = 'none';
+  }
+
+  // Tanda 6: el cliente ya pidio este articulo en las ultimas 72 horas (solo lo
+  // que cargo el mismo y cuando: js/mis-pedidos-cliente.js). Mismo lugar y mismo
+  // estilo propio que el aviso de arriba, por la misma regla '.container-img div'
+  const avisoYa = pop.querySelector('.aviso-ya-pediste');
+  const textoYa = window.MisPedidosCliente?.textoYaPediste?.(sku) || '';
+  if (textoYa) {
+    avisoYa.textContent = textoYa;
+    avisoYa.title = window.MisPedidosCliente.textoYaPediste(sku, { conNumero: true }) || textoYa;
+    avisoYa.style.cssText = estiloAvisoTarjeta(window.MisPedidosCliente.COLOR);
+  } else {
+    avisoYa.style.display = 'none';
   }
 
   input.focus();
