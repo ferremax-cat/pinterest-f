@@ -1882,7 +1882,7 @@ prepararServidor({ lista: '100', extra: [['clientes_mis_pedidos', 'carrito']] })
     !!st && /^0(px)?$/.test(st.padding) && /^0(px)?$/.test(st.margin) && st.maxWidth === '100%' && st.boxSizing === 'border-box' &&
     st.overflow === 'hidden' && st.maxHeight === '2.6em' && st.whiteSpace !== 'nowrap' && st.display === '-webkit-box',
     avisoYa()?.getAttribute('style'));
-  ver('6 campo: azul informativo, solo texto, y el campo y el OK siguen visibles', /rgb\(29,\s*78,\s*216\)|#1d4ed8/i.test(st?.color || '') &&
+  ver('6 campo: rojo de los avisos de compra (#b91c1c), solo texto, y el campo y el OK siguen visibles', /rgb\(185,\s*28,\s*28\)|#b91c1c/i.test(st?.color || '') &&
     avisoYa()?.childElementCount === 0 && visible(p.Q('.popover-cantidad > .input-cantidad')) && visible(p.Q('.popover-cantidad > .btn-ok-cantidad')), st?.color);
   ver('6 campo: nada de la revision', !/anul|impres|revis|estado|va en|factur|5 u\./i.test(popover().textContent + popover().innerHTML), popover().textContent);
   const campo = p.Q('.popover-cantidad .input-cantidad');
@@ -1903,6 +1903,8 @@ prepararServidor({ lista: '100', extra: [['clientes_mis_pedidos', 'carrito']] })
   ver('6 carrito: la marca "ya lo pediste el lun 21/12 (2 u., CLI-1)" en la linea de P001',
     new RegExp(`^ya lo pediste el ${FECHA} \\(2 u\\., CLI-1\\)$`).test(marca('P001')?.textContent || '') && !marca('P003'),
     p.Q('#carrito-panel .cp-fila-cli[data-sku="P001"] .cp-meta')?.textContent);
+  ver('6 carrito: la marca en el mismo rojo que el campo (#b91c1c)', /rgb\(185,\s*28,\s*28\)|#b91c1c/i.test(marca('P001')?.style.color || ''),
+    marca('P001')?.style.color);
   ver('6 carrito: nada de la revision', !/anul|impres|revis|va en|5 u\./i.test(p.Q('#carrito-panel .cp-lista')?.textContent || ''));
 
   // Confirmar: pedido:guardado, se vuelven a traer y lo recien pedido da aviso
