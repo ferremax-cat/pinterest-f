@@ -412,10 +412,10 @@ const guardadoRec = () => JSON.parse(sessionStorage.getItem('misPedidosRecientes
   ver('ya pediste: con el numero (para el title)', m.textoYaPediste('ROT123', { conNumero: true }) === `Ya lo pediste el ${d2}: 3 u. (y 1 vez más) (CLI-15)`);
   ver('ya pediste: lo que devuelve', JSON.stringify(m.yaPediste('rot123')) === JSON.stringify({ numero: 'CLI-15', fecha: ps[0].fecha, cantidad: 3, mas: 1 }), JSON.stringify(m.yaPediste('rot123')));
   ver('ya pediste: la marca del carrito, con el numero', m.htmlYaPediste('ROT123') ===
-    ` · <span class="cp-ya-pediste" style="color:#1d4ed8;font-weight:700">ya lo pediste el ${d2} (3 u., CLI-15) y 1 vez más</span>`, m.htmlYaPediste('ROT123'));
+    ` · <span class="cp-ya-pediste" style="color:#b91c1c;font-weight:700">ya lo pediste el ${d2} (3 u., CLI-15) y 1 vez más</span>`, m.htmlYaPediste('ROT123'));
   ver('ya pediste: la marca de un solo pedido', m.htmlYaPediste('BM6911').endsWith(`>ya lo pediste el ${d2} (1,5 u., CLI-15)</span>`), m.htmlYaPediste('BM6911'));
   ver('ya pediste: en la ventana global, igual que en el modulo', e.w.MisPedidosCliente.textoYaPediste === m.textoYaPediste &&
-    e.w.MisPedidosCliente.htmlYaPediste === m.htmlYaPediste && e.w.MisPedidosCliente.COLOR === '#1d4ed8');
+    e.w.MisPedidosCliente.htmlYaPediste === m.htmlYaPediste && e.w.MisPedidosCliente.COLOR === '#b91c1c');
   ver('ya pediste: leer no vuelve a llamar al servidor (lo guardado es nuevo)', e.pedidasLista().length === 1);
 }
 {

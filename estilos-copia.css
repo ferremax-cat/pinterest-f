@@ -294,7 +294,8 @@ nav .iconos img{
 
 /* Historial del cliente elegido (js/historial-cliente.js): "Comprado 28/10 · 2 u."
    debajo del nombre, en la franja blanca, fuera de la foto. Más específico que
-   ".top-row span", que pinta de blanco */
+   ".top-row span", que pinta de blanco. Rojo #b91c1c: el mismo de "Ya lo pediste"
+   (COLOR_YA_PEDISTE en js/mis-pedidos-cliente.js) */
 .container-img .top-row.con-compra{
      flex-direction: column;
      gap: 2px;
@@ -303,7 +304,7 @@ nav .iconos img{
 .container-img .top-row .compra-cliente{
      align-self: stretch;
      padding: 0;
-     color: #2f5f86;
+     color: #b91c1c;
      font-size: 11.5px;
      font-weight: 600;
      line-height: 1.3;
@@ -1088,7 +1089,7 @@ nav .iconos img{
     box-shadow: 0 2px 8px rgba(220, 38, 38, 0.5);
 }
 
-/* "Ver primero lo que compró" (search-engine.js, alLlegarHistorial), junto a
+/* "Ver primero lo que compró" (search-engine.js, ofrecerComprados), junto a
    Limpiar. Siempre en un renglón: si la barra crece, tapa las primeras tarjetas
    (la galería baja 80 px fijos, body.barra-visible) */
 .barra-info-content .aviso-comprados {
