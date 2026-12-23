@@ -648,7 +648,7 @@ function vistaCliente() {
     <div class="cp-img" data-sku="${l.sku}"${l.img ? ` style="background-image:url(${l.img})"` : ''}></div>
       <div class="cp-desc-cli">
         <p class="cp-nombre-cli">${l.nombre || l.sku}</p>
-        <p class="cp-meta">${l.sku}${l.bulto ? ' · bulto ' + l.bulto : ''}${l.enPromo ? ' · <span class="cp-promo">' + textoPromo(l) + '</span>' : ''}</p>
+        <p class="cp-meta">${l.sku}${l.bulto ? ' · bulto ' + l.bulto : ''}${l.enPromo ? ' · <span class="cp-promo">' + textoPromo(l) + '</span>' : ''}${window.MisPedidosCliente?.htmlYaPediste?.(l.sku) || ''}</p>
         <div class="cp-linea-cli">
           <input type="number" min="1" class="cp-cant" value="${l.cantidad}" data-sku="${l.sku}">
           <span class="cp-unit">${l.precio !== null ? fmt(l.precio) : '--'} c/u</span>
@@ -1734,6 +1734,8 @@ async function confirmarPedido() {
 
     motivoPendiente = '';
     window.Carrito.vaciar();
+    // Tanda 6: el pedido recien guardado ya cuenta para el aviso "Ya lo pediste"
+    document.dispatchEvent(new CustomEvent('pedido:guardado'));
     // El pedido revisado deja de figurar como pendiente
     window.Revision?.consultarPendientes();
     window.Carrito.setAjustePedido({ descuento: 0, motivo: '', obsLibre: '', observaciones: [] });
@@ -1821,6 +1823,11 @@ function ajustarAltura() {
 // detail: { desde: 'pendientes' } cuando se abre desde el icono de pendientes
 document.addEventListener('carrito:abrir', e => abrir(e.detail || {}));
 document.addEventListener('carrito:cambio', dibujar);
+// Tanda 6: llegaron los pedidos recientes del cliente con su carrito abierto:
+// se redibuja para poner las marcas "ya lo pediste" (no la pantalla de exito)
+document.addEventListener('mis-pedidos:recientes', () => {
+  if (document.querySelector('#carrito-panel .cp-fila-cli')) dibujar();
+});
 
 // Llegaron los habituales con el panel abierto: se agrega solo el bloque, sin
 // redibujar (no se pierde lo que se esta escribiendo ni la pantalla de exito)

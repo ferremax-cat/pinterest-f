@@ -22,6 +22,10 @@
 //   en el pedido;
 // - "Vaciar" con una revision abierta (2h): dice "Dejar sin revisar", la confirmacion
 //   nombra los pedidos que vuelven a la bandeja (o queda neutra) y la accion es la de hoy.
+// - "Ya lo pediste" (tanda 6, con mis-pedidos-cliente.js): el aviso en el campo de cantidad
+//   y la marca en el carrito muestran solo lo que cargo el cliente (no la revision, y un
+//   anulado como cualquiera), el campo con su estilo propio, y despues de guardar se
+//   vuelven a traer; con un rechazo, no. El vendedor no ve nada.
 // Uso, desde la raiz del proyecto: node test/pedidos/prueba_carrito_cliente.mjs
 import { createRequire } from 'module';
 import { join } from 'path';
@@ -36,7 +40,8 @@ process.on('uncaughtException', e => { console.log('FALLA: la prueba se corto co
 process.on('unhandledRejection', e => { console.log('FALLA: promesa rechazada sin atender:', e?.stack || e); console.log(`${ok}/${ok + fallas + 1} pruebas bien`); process.exit(1); });
 
 const MODULOS = ['api.js', 'registro-fallos.js', 'sesion.js', 'config.js', 'carrito.js', 'datos-catalogo.js', 'carrito-panel.js',
-  'observaciones.js', 'hoja.js', 'habituales.js', 'historial-cliente.js', 'alta-cliente.js', 'revision.js', 'promo-panel.js'];
+  'observaciones.js', 'hoja.js', 'habituales.js', 'historial-cliente.js', 'alta-cliente.js', 'revision.js', 'promo-panel.js',
+  'mis-pedidos-cliente.js', 'ver-pedido.js'];
 const tick = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => setImmediate(r)); };
 const dormir = ms => new Promise(r => setTimeout(r, ms));
 // Espera hasta que cond() sea verdadera, con un tope; devuelve si se cumplio
@@ -65,7 +70,8 @@ const catalogo = Object.fromEntries(codigos.map(c => [c, { name: 'Articulo ' + c
 
 // ---------- una pagina nueva (modulos nuevos, ventana nueva) ----------
 // quien: 'cliente' (cuenta) o 'vendedor'. opc.servidorViejo: el doGet responde como la v47.
-// opc.loginFalla: el login no responde. opc.demoraLoginMs: el login tarda
+// opc.loginFalla: el login no responde. opc.demoraLoginMs: el login tarda.
+// opc.misPedidos: tambien carga mis-pedidos-cliente.js (tanda 6)
 async function pagina(quien, cuenta, opc = {}) {
   const importar = prepararModulos(MODULOS);
   const dom = new JSDOM(`<!doctype html><html><body>
@@ -154,6 +160,7 @@ async function pagina(quien, cuenta, opc = {}) {
   w.busquedaClientes = { seleccionarCliente: async c => { cuentaVista = String(c); document.dispatchEvent(new CustomEvent('cliente:cambio')); } };
 
   for (const m of ['api.js', 'registro-fallos.js', 'sesion.js', 'carrito.js', 'carrito-panel.js', 'revision.js', 'promo-panel.js']) await importar(m);
+  if (opc.misPedidos) await importar('mis-pedidos-cliente.js');
   await tick();
   const $ = s => document.querySelector(s);
   const iconoEnTarjeta = () => { const t = $('.tarjeta .precio'); w.Carrito.ponerIcono(t, 'P001'); return !!$('.tarjeta .btn-carrito'); };
@@ -1827,6 +1834,113 @@ p = await pagina('cliente', '100', { loginFalla: true });
 ver('4b sin respuesta del login: registrado como sin_servicio', await esperar(() => p.registros.some(x => x.motivo === 'carrito_cliente_sin_token' &&
   x.detalle === 'cuenta 100 · sin_servicio'), 8000), JSON.stringify(p.registros));
 ver('4b sin respuesta: sin carrito', !p.w.Carrito.carritoHabilitado() && !p.$('#fab-carrito'));
+
+// 6. "Ya lo pediste" (tanda 6), de punta a punta con el Codigo.gs real: el cliente cargo
+// el CLI-1 (P001 x 2) y el CLI-2 (P002 x 1); el vendedor reviso el CLI-1 con 5 y el
+// CLI-2 quedo anulado. El cliente ve, en el campo de cantidad y en el carrito, solo lo
+// que cargo el y cuando (2 u., no 5; el anulado como cualquiera). El aviso del campo va
+// en un div propio con el estilo de la 3a (sin el relleno de '.container-img div').
+// Despues de guardar un pedido, el aviso de lo recien pedido sale; con un rechazo, no
+prepararServidor({ lista: '100', extra: [['clientes_mis_pedidos', 'carrito']] });
+{
+  const ped6 = (id, lineas, extra = {}) => ({ id, cliente: '100', lista: 'D', canal: 'app',
+    totalBruto: 100 * lineas.length, totalNeto: 100 * lineas.length,
+    lineas: lineas.map(([sku, cantidad]) => ({ sku, nombre: 'x', cantidad, listaAplicada: 'D',
+      mecanismo: 'lista_cliente', precioBase: 100, precio: 100, subtotal: 100 * cantidad })), ...extra });
+  const t100 = srv.post({ accion: 'login', clave: '100' }).token;
+  const tV = srv.post({ accion: 'login', clave: 'V1' }).token;
+  const g1 = srv.post({ accion: 'guardar_pedido', token: t100, pedido: ped6('y-1', [['P001', 2]]) });
+  const g2 = srv.post({ accion: 'guardar_pedido', token: t100, pedido: ped6('y-2', [['P002', 1]]) });
+  const rv = srv.post({ accion: 'guardar_pedido', token: tV, pedido: ped6('rev-y1', [['P001', 5]], { idOrigen: 'y-1', revision: 1 }) });
+  srv.estado.hojas.pedidos_cabecera.find(f => f[0] === 'y-2')[ENC.indexOf('estado')] = 'anulado';
+  ver('6 (premisa) CLI-1 revisado con 5 y CLI-2 anulado', g1.numero === 'CLI-1' && g2.numero === 'CLI-2' && rv.ok &&
+    col(cab().find(f => f[0] === 'y-2'), 'estado') === 'anulado', JSON.stringify([g1, g2, rv]));
+
+  p = await pagina('cliente', '100', { misPedidos: true });
+  for (const k of ['Element', 'HTMLElement']) if (!p.w[k].prototype.scrollIntoView) p.w[k].prototype.scrollIntoView = function () {};
+  const M = () => p.w.MisPedidosCliente;
+  ver('6 llegan el token y los pedidos recientes, en segundo plano', await esperar(() => !!sessionStorage.getItem('misPedidosRecientes'), 8000) &&
+    p.llamadas.filter(a => a === 'mis_pedidos_recientes').length === 2, JSON.stringify(p.llamadas));
+  const C = p.w.Carrito;
+  const tarjeta = p.Q('.tarjeta .precio');
+  const popover = () => p.Q('.popover-cantidad');
+  const avisoYa = () => p.Q('.popover-cantidad .aviso-ya-pediste');
+  const abrirCampo = async sku => { popover()?.remove(); C.ponerIcono(tarjeta, sku); p.Q('.tarjeta .btn-carrito')?.click(); await tick(2); return !!popover(); };
+  const FECHA = '[a-zé]{3} \\d{2}/\\d{2}';
+  const visible = el => !!el && el.style.display !== 'none' && !el.hidden;
+
+  ver('6 (premisa) se abre el campo de cantidad de P001', await abrirCampo('P001'));
+  const h = [...popover().children].map(x => x.className);
+  ver('6 campo: el campo y el OK primero, despues los avisos de promo, de otros pedidos y el de "ya lo pediste"',
+    h[0] === 'input-cantidad' && h[1] === 'btn-ok-cantidad' && /^aviso-promo/.test(h[2] || '') && h[3] === 'aviso-otros' && h[4] === 'aviso-ya-pediste' &&
+    p.QQ('.popover-cantidad .aviso-ya-pediste').length === 1, JSON.stringify(h));
+  ver('6 campo de P001: "Ya lo pediste el lun 21/12: 2 u." (lo que cargo el cliente, no el 5 de la revision)',
+    new RegExp(`^Ya lo pediste el ${FECHA}: 2 u\\.$`).test(avisoYa()?.textContent || '') && visible(avisoYa()), avisoYa()?.textContent);
+  ver('6 campo de P001: el numero va en el title', new RegExp(`^Ya lo pediste el ${FECHA}: 2 u\\. \\(CLI-1\\)$`).test(avisoYa()?.title || ''), avisoYa()?.title);
+  const st = avisoYa()?.style;
+  ver('6 campo: estilo propio contra ".container-img div" (sin relleno ni margen, ancho completo, dos renglones como mucho)',
+    !!st && /^0(px)?$/.test(st.padding) && /^0(px)?$/.test(st.margin) && st.maxWidth === '100%' && st.boxSizing === 'border-box' &&
+    st.overflow === 'hidden' && st.maxHeight === '2.6em' && st.whiteSpace !== 'nowrap' && st.display === '-webkit-box',
+    avisoYa()?.getAttribute('style'));
+  ver('6 campo: azul informativo, solo texto, y el campo y el OK siguen visibles', /rgb\(29,\s*78,\s*216\)|#1d4ed8/i.test(st?.color || '') &&
+    avisoYa()?.childElementCount === 0 && visible(p.Q('.popover-cantidad > .input-cantidad')) && visible(p.Q('.popover-cantidad > .btn-ok-cantidad')), st?.color);
+  ver('6 campo: nada de la revision', !/anul|impres|revis|estado|va en|factur|5 u\./i.test(popover().textContent + popover().innerHTML), popover().textContent);
+  const campo = p.Q('.popover-cantidad .input-cantidad');
+  campo.value = '1'; p.Q('.popover-cantidad .btn-ok-cantidad').click();
+  ver('6 campo: OK con el aviso puesto carga el articulo', C.cantidadDe('P001') === 1 && !popover());
+
+  await abrirCampo('P002');
+  ver('6 campo de P002: el pedido anulado da el aviso como cualquiera', new RegExp(`^Ya lo pediste el ${FECHA}: 1 u\\.$`).test(avisoYa()?.textContent || ''),
+    avisoYa()?.textContent);
+  await abrirCampo('P003');
+  ver('6 campo de P003 (no lo pidio): el aviso oculto y vacio', avisoYa()?.style.display === 'none' && avisoYa()?.textContent === '', avisoYa()?.outerHTML);
+  p.Q('.popover-cantidad .input-cantidad').value = '1'; p.Q('.popover-cantidad .btn-ok-cantidad').click();
+
+  // El carrito: la marca en la linea de P001, nada en P003
+  p.w.CarritoPanel.abrir();
+  await tick(10);
+  const marca = sku => p.Q(`#carrito-panel .cp-fila-cli[data-sku="${sku}"] .cp-ya-pediste`);
+  ver('6 carrito: la marca "ya lo pediste el lun 21/12 (2 u., CLI-1)" en la linea de P001',
+    new RegExp(`^ya lo pediste el ${FECHA} \\(2 u\\., CLI-1\\)$`).test(marca('P001')?.textContent || '') && !marca('P003'),
+    p.Q('#carrito-panel .cp-fila-cli[data-sku="P001"] .cp-meta')?.textContent);
+  ver('6 carrito: nada de la revision', !/anul|impres|revis|va en|5 u\./i.test(p.Q('#carrito-panel .cp-lista')?.textContent || ''));
+
+  // Confirmar: pedido:guardado, se vuelven a traer y lo recien pedido da aviso
+  let guardados = 0;
+  document.addEventListener('pedido:guardado', () => guardados++);
+  const recientesAntes = p.llamadas.filter(a => a === 'mis_pedidos_recientes').length;
+  p.Q('#carrito-panel .cp-confirmar').click();
+  ver('6 confirma: pantalla de exito, CLI-3', await esperar(() => !!p.Q('#carrito-panel .cp-exito')) &&
+    p.Q('#carrito-panel .cp-exito-num')?.textContent.includes('CLI-3'), p.Q('#carrito-panel')?.textContent.slice(0, 200));
+  ver('6 confirmar avisa pedido:guardado una vez', guardados === 1);
+  ver('6 y se vuelven a traer: P003 da aviso enseguida', await esperar(() => /: 1 u\.$/.test(M().textoYaPediste('P003'))) &&
+    p.llamadas.filter(a => a === 'mis_pedidos_recientes').length === recientesAntes + 1, M().textoYaPediste('P003'));
+  ver('6 los pedidos nuevos no tapan la pantalla de exito', !!p.Q('#carrito-panel .cp-exito'));
+  ver('6 P001: el mas reciente es el CLI-3 y "(y 1 vez más)"', new RegExp(`^Ya lo pediste el ${FECHA}: 1 u\\. \\(y 1 vez más\\)$`).test(M().textoYaPediste('P001')),
+    M().textoYaPediste('P001'));
+  p.Q('#carrito-panel .cp-cerrar-exito')?.click();
+
+  // Un rechazo del servidor: no hay pedido:guardado
+  p.ctl.respuestaGuardar = () => ({ ok: false, error: 'cantidad_invalida' });
+  C.agregar('P002', 1);
+  p.w.CarritoPanel.abrir();
+  await esperar(() => !!p.Q('#carrito-panel .cp-confirmar'));
+  p.Q('#carrito-panel .cp-confirmar').click();
+  await esperar(() => p.ctl.cuerpos.filter(b => b.accion === 'guardar_pedido').length >= 2);
+  await dormir(300);
+  ver('6 con un rechazo, sin pedido:guardado ni pantalla de exito', guardados === 1 && !p.Q('#carrito-panel .cp-exito'));
+  p.ctl.respuestaGuardar = null;
+}
+await terminar(p);
+{
+  // El vendedor, con el modulo cargado: ni aviso ni consulta
+  p = await pagina('vendedor', null, { tokenYa: true, misPedidos: true });
+  document.dispatchEvent(new CustomEvent('auth:token-listo'));
+  await dormir(600);
+  ver('6 vendedor: no ve "ya lo pediste" ni consulta los pedidos del cliente', p.w.MisPedidosCliente.textoYaPediste('P001') === '' &&
+    p.w.MisPedidosCliente.htmlYaPediste('P001') === '' && !p.llamadas.includes('mis_pedidos_recientes'), JSON.stringify(p.llamadas));
+}
+await terminar(p);
 
 console.log(`${ok}/${ok + fallas} pruebas bien`);
 process.exit(fallas ? 1 : 0);

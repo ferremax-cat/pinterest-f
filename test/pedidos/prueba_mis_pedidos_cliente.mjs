@@ -12,6 +12,10 @@
 // pedidos, busca en todos a la vez por codigo y nombre sin acentos, oculta los
 // pedidos sin coincidencias, dice cuantas coinciden y en cuales, y "Ninguna línea
 // coincide." si no hay; la lista blanca sigue valiendo con el buscador.
+// "Ya lo pediste" (tanda 6): los textos del campo y de la marca del carrito, el mas
+// reciente y "(y N veces más)", la ventana de 72 h al leer, quien no lo ve, cuando
+// se trae (al habilitar, al abrir "Mis pedidos", con pedido:guardado y pasada media
+// hora) y la REGLA 1: con campos de la revision en la respuesta, todo da igual.
 // Uso, desde la raiz del proyecto:
 //   node test/pedidos/prueba_mis_pedidos_cliente.mjs
 import { JSDOM, RAIZ } from './preparar.mjs';
@@ -119,7 +123,8 @@ async function escenario({ rol = 'cliente_estandar', cuenta = '100', token = tru
     JSON.stringify(e.consultas()[0].b) === '{"accion":"mis_pedidos_recientes","soloHabilitado":true,"token":"tok"}' &&
     e.consultas()[0].reintentos === 1 && e.consultas()[0].margen === 12000, JSON.stringify(e.llamadas));
   ver('menu: la respuesta queda en la sesion, con la cuenta', sessionStorage.getItem('misPedidosHabilitado') === '{"cuenta":"100","habilitado":true}');
-  ver('menu: no se pidio la lista todavia', e.pedidasLista().length === 0);
+  // Tanda 6: al quedar habilitada, la lista se trae una vez en segundo plano (para "Ya lo pediste")
+  ver('menu: la lista, una sola vez en segundo plano', e.pedidasLista().length === 1, JSON.stringify(e.llamadas));
   e.w.dispatchEvent(new e.w.Event('x'));
   document.dispatchEvent(new CustomEvent('auth:token-listo'));
   await tick();
@@ -128,7 +133,7 @@ async function escenario({ rol = 'cliente_estandar', cuenta = '100', token = tru
   e.item().click();
   await tick();
   ver('menu: tocar "Mis pedidos" abre la hoja y pide la lista', !!e.hoja() && texto(e.hoja().querySelector('.hj-titulo')) === 'Mis pedidos de las últimas 72 horas' &&
-    e.pedidasLista().length === 1);
+    e.pedidasLista().length === 2);
 }
 {
   // La respuesta llega despues de armado el menu: el aviso lo vuelve a armar
@@ -184,7 +189,8 @@ for (const rol of ['vendedor_estandar', 'admin', 'oficina', '']) {
 {
   // Una consulta por sesion: otra pagina de la misma sesion usa lo guardado
   const e = await escenario({ guardado: { misPedidosHabilitado: '{"cuenta":"100","habilitado":true}' } });
-  ver('menu: guardado si en la sesion, aparece sin consultar', !!e.item() && e.llamadas.length === 0, JSON.stringify(e.llamadas));
+  ver('menu: guardado si en la sesion, aparece sin consultar (solo la lista en segundo plano)', !!e.item() && e.consultas().length === 0 &&
+    e.pedidasLista().length === 1, JSON.stringify(e.llamadas));
   const e2 = await escenario({ guardado: { misPedidosHabilitado: '{"cuenta":"100","habilitado":false}' } });
   ver('menu: guardado no en la sesion, no aparece y no consulta', !e2.item() && e2.llamadas.length === 0);
   const e3 = await escenario({ guardado: { misPedidosHabilitado: '{"cuenta":"200","habilitado":true}' } });
@@ -216,8 +222,9 @@ const DOS = [
   ver('hoja: sin precios ni totales en la pantalla', !/\$/.test(h.textContent));
   ver('hoja: un boton Cerrar que la cierra', [...h.querySelectorAll('.hj-pie button')].map(b => b.textContent).join() === 'Cerrar' &&
     (h.querySelector('.mpc-cerrar').click(), !e.hoja()));
+  const antes = e.pedidasLista().length;
   await e.mod.abrir(); await tick();
-  ver('hoja: cada apertura vuelve a pedir la lista', e.pedidasLista().length === 2);
+  ver('hoja: cada apertura vuelve a pedir la lista', e.pedidasLista().length === antes + 1);
 }
 {
   // fechaCorta: zona de Argentina, cero adelante, medianoche como 00
@@ -365,6 +372,168 @@ const escribir = (el, v) => { el.value = v; el.dispatchEvent(new window.Event('i
   escribir(h.querySelector('.mpc-buscar'), 'cinta');
   ver('escape: el resumen muestra los numeros como texto', texto(h.querySelector('.mpc-resumen')) === '2 líneas coinciden, en 2 pedidos: N° CLI-<i>1</i> (1) y CLI-2 & "x" (1).' &&
     !h.querySelector('.mpc-resumen i'), texto(h.querySelector('.mpc-resumen')));
+}
+
+// ============ "Ya lo pediste" (tanda 6) ============
+// Al cargar un articulo, el cliente ve si ya lo pidio el mismo en las ultimas 72 h.
+// Sale de la misma accion, traida en segundo plano y guardada en la sesion. Se guarda
+// solo numero, fecha y por codigo la cantidad que cargo el cliente (REGLA 1: nada de la
+// revision, aunque el servidor mandara de mas)
+const haceH = h => new Date(Date.now() - h * 3600 * 1000).toISOString();
+const dia = (mod, iso) => mod.fechaCorta(iso).slice(0, -6);
+const RECIENTES = () => [
+  { numero: 'CLI-15', fecha: haceH(2), lineas: [L('ROT123', 'TORNILLO', 3), L('BM6911', 'LLAVE TERMICA', 1.5), L('CA20', 'CINTA', 2), L('CA20', 'CINTA', 1)] },
+  { numero: 'CLI-14', fecha: haceH(30), lineas: [L('ROT123', 'TORNILLO', 5), L('PVC12', 'CAÑO', 6)] },
+  { numero: 'CLI-12', fecha: haceH(60), lineas: [L('PVC12', 'CAÑO', 2)] },
+  { numero: 'CLI-9', fecha: haceH(80), lineas: [L('ROT10', 'ARANDELA', 50)] }   // el servidor no lo manda; si llegara, igual no cuenta
+];
+const listaCon = ps => () => ({ ok: true, habilitado: true, horas: 72, pedidos: ps });
+const guardadoRec = () => JSON.parse(sessionStorage.getItem('misPedidosRecientes') || 'null');
+{
+  const ps = RECIENTES();
+  const e = await escenario({ lista: listaCon(ps) });
+  const m = e.mod;
+  ver('ya pediste: al habilitar, la lista se trae una vez en segundo plano', e.pedidasLista().length === 1 &&
+    JSON.stringify(e.pedidasLista()[0].b) === '{"accion":"mis_pedidos_recientes","token":"tok"}', JSON.stringify(e.llamadas));
+  const g = guardadoRec();
+  ver('ya pediste: lo guardado es de esta cuenta, con la hora en que se trajo', g?.cuenta === '100' && Math.abs(Date.now() - g.traido) < 5000);
+  ver('ya pediste: de cada pedido solo numero, fecha y codigos con su cantidad', g.pedidos.every(p => JSON.stringify(Object.keys(p)) === '["numero","fecha","skus"]') &&
+    JSON.stringify(g.pedidos[0].skus) === '{"ROT123":3,"BM6911":1.5,"CA20":3}', JSON.stringify(g.pedidos[0]));
+  ver('ya pediste: sin nombres guardados', !/TORNILLO|CINTA|LLAVE/.test(sessionStorage.getItem('misPedidosRecientes')));
+  const d2 = dia(m, ps[0].fecha), d30 = dia(m, ps[1].fecha);
+  ver('ya pediste: el texto del campo, con el mas reciente y "(y 1 vez más)"', m.textoYaPediste('ROT123') === `Ya lo pediste el ${d2}: 3 u. (y 1 vez más)`, m.textoYaPediste('ROT123'));
+  ver('ya pediste: la fecha es "lun 21/12" (dia y fecha, sin hora)', /^Ya lo pediste el [a-zé]{3} \d{2}\/\d{2}: \d/.test(m.textoYaPediste('ROT123')), m.textoYaPediste('ROT123'));
+  ver('ya pediste: un solo pedido, sin "vez más"; la cantidad con coma', m.textoYaPediste('BM6911') === `Ya lo pediste el ${d2}: 1,5 u.`, m.textoYaPediste('BM6911'));
+  ver('ya pediste: el mismo codigo dos veces en un pedido, sumado', m.textoYaPediste('CA20') === `Ya lo pediste el ${d2}: 3 u.`, m.textoYaPediste('CA20'));
+  ver('ya pediste: en minusculas o con espacios, igual', m.textoYaPediste(' rot123 ') === m.textoYaPediste('ROT123') && m.textoYaPediste('bm6911') !== '');
+  ver('ya pediste: va el mas reciente que lo tiene (CLI-14), aunque no sea el ultimo pedido', m.textoYaPediste('PVC12') === `Ya lo pediste el ${d30}: 6 u. (y 1 vez más)`, m.textoYaPediste('PVC12'));
+  ver('ya pediste: un pedido de mas de 72 h no cuenta', m.textoYaPediste('ROT10') === '' && m.yaPediste('ROT10') === null);
+  ver('ya pediste: un codigo que no pidio, nada', m.textoYaPediste('ZZZ') === '' && m.htmlYaPediste('ZZZ') === '' && m.textoYaPediste('') === '');
+  ver('ya pediste: con el numero (para el title)', m.textoYaPediste('ROT123', { conNumero: true }) === `Ya lo pediste el ${d2}: 3 u. (y 1 vez más) (CLI-15)`);
+  ver('ya pediste: lo que devuelve', JSON.stringify(m.yaPediste('rot123')) === JSON.stringify({ numero: 'CLI-15', fecha: ps[0].fecha, cantidad: 3, mas: 1 }), JSON.stringify(m.yaPediste('rot123')));
+  ver('ya pediste: la marca del carrito, con el numero', m.htmlYaPediste('ROT123') ===
+    ` · <span class="cp-ya-pediste" style="color:#1d4ed8;font-weight:700">ya lo pediste el ${d2} (3 u., CLI-15) y 1 vez más</span>`, m.htmlYaPediste('ROT123'));
+  ver('ya pediste: la marca de un solo pedido', m.htmlYaPediste('BM6911').endsWith(`>ya lo pediste el ${d2} (1,5 u., CLI-15)</span>`), m.htmlYaPediste('BM6911'));
+  ver('ya pediste: en la ventana global, igual que en el modulo', e.w.MisPedidosCliente.textoYaPediste === m.textoYaPediste &&
+    e.w.MisPedidosCliente.htmlYaPediste === m.htmlYaPediste && e.w.MisPedidosCliente.COLOR === '#1d4ed8');
+  ver('ya pediste: leer no vuelve a llamar al servidor (lo guardado es nuevo)', e.pedidasLista().length === 1);
+}
+{
+  // Tres pedidos con el mismo articulo: "(y 2 veces más)"; sin numero
+  const ps = [0, 1, 2].map(i => ({ numero: 'CLI-' + (20 - i), fecha: haceH(1 + i * 10), lineas: [L('X1', 'COSA', i + 1)] }));
+  const e = await escenario({ lista: listaCon(ps) });
+  ver('ya pediste: tres pedidos, "(y 2 veces más)"', e.mod.textoYaPediste('X1') === `Ya lo pediste el ${dia(e.mod, ps[0].fecha)}: 1 u. (y 2 veces más)` &&
+    e.mod.htmlYaPediste('X1').includes('(1 u., CLI-20) y 2 veces más'), e.mod.textoYaPediste('X1'));
+  const s = await escenario({ lista: listaCon([{ numero: '', fecha: haceH(1), lineas: [L('X1', 'COSA', 2)] }]) });
+  ver('ya pediste: sin numero, la marca solo con la cantidad', s.mod.htmlYaPediste('X1').includes('(2 u.)</span>') &&
+    s.mod.textoYaPediste('X1', { conNumero: true }) === s.mod.textoYaPediste('X1'), s.mod.htmlYaPediste('X1'));
+  const x = await escenario({ lista: listaCon([{ numero: 'CLI-<i>1</i>', fecha: haceH(1), lineas: [L('X1', 'COSA', 2)] }]) });
+  ver('ya pediste: el numero con HTML, escapado en la marca', x.mod.htmlYaPediste('X1').includes('CLI-&lt;i&gt;1&lt;/i&gt;') && !x.mod.htmlYaPediste('X1').includes('<i>'),
+    x.mod.htmlYaPediste('X1'));
+}
+{
+  // REGLA 1: dos respuestas iguales salvo por campos de la revision dan exactamente lo mismo
+  const SKUS = ['ROT123', 'BM6911', 'CA20', 'PVC12', 'ROT10'];
+  const limpio = RECIENTES();
+  const sucio = limpio.map((p, k) => ({ ...p, estado: k ? 'anulado' : 'ANULADO por oficina', anulado: true, impreso: 'si', revision: 'APP-99',
+    revisadoEn: 'APP-99', total: 987654, pendiente: true, precio: 12345,
+    lineas: p.lineas.map(l => ({ ...l, cantidadRevisada: 99, cantidad_revisada: 98, cantVendedor: 97, precio: 12345, subtotal: 24690, estado: 'anulado' })) }));
+  const textos = m => SKUS.map(s => [m.textoYaPediste(s), m.textoYaPediste(s, { conNumero: true }), m.htmlYaPediste(s)]);
+  const a = await escenario({ lista: listaCon(limpio) });
+  const ga = sessionStorage.getItem('misPedidosRecientes'), ta = textos(a.mod);
+  const b = await escenario({ lista: () => ({ ok: true, habilitado: true, horas: 72, pedidos: sucio, estado: 'anulado', revision: true }) });
+  const gb = sessionStorage.getItem('misPedidosRecientes'), tb = textos(b.mod);
+  ver('regla 1: con campos de la revision, el mismo texto y la misma marca que sin ellos', JSON.stringify(ta) === JSON.stringify(tb), JSON.stringify([ta[0], tb[0]]));
+  ver('regla 1: lo guardado es igual (salvo la hora en que se trajo)', JSON.stringify({ ...JSON.parse(ga), traido: 0 }) === JSON.stringify({ ...JSON.parse(gb), traido: 0 }), gb.slice(0, 300));
+  ver('regla 1: un pedido anulado da el aviso como cualquiera', b.mod.textoYaPediste('ROT123').startsWith('Ya lo pediste el ') && b.mod.textoYaPediste('PVC12') !== '');
+  ver('regla 1: la cantidad es la que cargo el cliente, nunca la revisada', b.mod.yaPediste('ROT123').cantidad === 3 &&
+    JSON.parse(gb).pedidos.every(p => Object.values(p.skus).every(c => c < 90)) && !/\b9[789] u\./.test(JSON.stringify(tb)), gb.slice(0, 300));
+  const todo = JSON.stringify(tb) + gb;
+  ver('regla 1: nunca "anul", "impres", "revis", "estado", "pendiente", "va en", "factur" ni "$"', !/anul|impres|revis|estado|pendiente|va en|factur|\$/i.test(todo), todo.slice(0, 300));
+  ver('regla 1: ni precios ni totales guardados', !/12345|987654|24690/.test(gb));
+}
+{
+  // Quien no lo ve: otro rol, sin habilitar, lo guardado de otra cuenta o ilegible
+  const rec = JSON.stringify({ cuenta: '100', traido: Date.now(), pedidos: [{ numero: 'CLI-1', fecha: haceH(1), skus: { X1: 2 } }] });
+  const v = await escenario({ rol: 'vendedor_estandar', guardado: { misPedidosRecientes: rec, misPedidosHabilitado: '{"cuenta":"100","habilitado":true}' } });
+  ver('quien: el vendedor no ve el aviso ni consulta, aunque haya algo guardado', v.mod.yaPediste('X1') === null && v.mod.textoYaPediste('X1') === '' &&
+    v.mod.htmlYaPediste('X1') === '' && v.llamadas.length === 0);
+  const n = await escenario({ habilitado: () => ({ ok: true, habilitado: false }), guardado: { misPedidosRecientes: rec } });
+  ver('quien: cuenta no habilitada, sin aviso y sin pedir la lista (aunque haya algo guardado)', n.mod.yaPediste('X1') === null && n.pedidasLista().length === 0);
+  const o = await escenario({ guardado: { misPedidosRecientes: rec.replace('"100"', '"200"') } });
+  ver('quien: lo guardado de otra cuenta no vale (y se trae lo de esta)', o.mod.yaPediste('X1') === null && o.pedidasLista().length === 1 &&
+    guardadoRec()?.cuenta === '100');
+  const r = await escenario({ guardado: { misPedidosRecientes: 'roto{' } });
+  ver('quien: lo guardado ilegible, sin aviso y sin error', r.mod.yaPediste('X1') === null);
+}
+{
+  // Cuando se trae: lo guardado y nuevo no se vuelve a pedir; con mas de media hora, si
+  const rec = t => JSON.stringify({ cuenta: '100', traido: t, pedidos: [{ numero: 'CLI-1', fecha: haceH(1), skus: { X1: 2 } }] });
+  const hab = '{"cuenta":"100","habilitado":true}';
+  const e = await escenario({ guardado: { misPedidosRecientes: rec(Date.now() - 60000), misPedidosHabilitado: hab } });
+  ver('cuando: otra pagina de la sesion, con lo guardado nuevo: ninguna llamada, y el aviso sale', e.llamadas.length === 0 &&
+    e.mod.textoYaPediste('X1').endsWith(': 2 u.'), JSON.stringify(e.llamadas));
+  const e2 = await escenario({ guardado: { misPedidosRecientes: rec(Date.now() - 31 * 60000), misPedidosHabilitado: hab },
+    lista: listaCon([{ numero: 'CLI-2', fecha: haceH(0.5), lineas: [L('X1', 'COSA', 7)] }]) });
+  ver('cuando: con mas de 30 minutos, se vuelve a traer al abrir la pagina', e2.pedidasLista().length === 1 && e2.mod.textoYaPediste('X1').endsWith(': 7 u.'),
+    e2.mod.textoYaPediste('X1'));
+}
+{
+  // pedido:guardado vuelve a traer; abrir "Mis pedidos" reusa su respuesta
+  let ps = [{ numero: 'CLI-1', fecha: haceH(5), lineas: [L('X1', 'COSA', 2)] }];
+  const e = await escenario({ lista: () => ({ ok: true, pedidos: ps }) });
+  let avisos = 0;
+  document.addEventListener('mis-pedidos:recientes', () => avisos++);
+  ver('cuando: antes del pedido nuevo, X2 sin aviso', e.mod.textoYaPediste('X2') === '' && e.pedidasLista().length === 1);
+  ps = [{ numero: 'CLI-2', fecha: haceH(0), lineas: [L('X2', 'OTRA', 4)] }, ...ps];
+  document.dispatchEvent(new CustomEvent('pedido:guardado')); await tick();
+  ver('cuando: pedido:guardado vuelve a traer y el aviso sale enseguida (con su evento)', e.pedidasLista().length === 2 &&
+    e.mod.textoYaPediste('X2').endsWith(': 4 u.') && avisos === 1, JSON.stringify([e.pedidasLista().length, avisos]));
+  ps = [{ numero: 'CLI-3', fecha: haceH(0), lineas: [L('X3', 'TERCERA', 1)] }, ...ps];
+  await e.mod.abrir(); await tick();
+  ver('cuando: abrir "Mis pedidos" actualiza lo guardado con su misma respuesta (una sola llamada)', e.pedidasLista().length === 3 &&
+    e.mod.textoYaPediste('X3').endsWith(': 1 u.') && avisos === 2, JSON.stringify([e.pedidasLista().length, avisos]));
+  e.hoja().querySelector('.mpc-cerrar').click();
+  // Un pedido guardado mientras se trae: se trae otra vez al terminar
+  let soltar = null;
+  const llamarAntes = e.w.Api.llamar;
+  e.w.Api.llamar = async (b, r, mg) => { if (!soltar) await new Promise(res => { soltar = res; }); return llamarAntes(b, r, mg); };
+  const p1 = e.mod.traerRecientes(); await tick();
+  ps = [{ numero: 'CLI-4', fecha: haceH(0), lineas: [L('X4', 'CUARTA', 9)] }, ...ps];
+  document.dispatchEvent(new CustomEvent('pedido:guardado')); await tick();
+  soltar(); await p1; await tick();
+  ver('cuando: pedido:guardado mientras se trae, se vuelve a traer al terminar', e.mod.textoYaPediste('X4').endsWith(': 9 u.') && e.pedidasLista().length === 5,
+    JSON.stringify(e.pedidasLista().length));
+  e.w.Api.llamar = llamarAntes;
+}
+{
+  // Media hora despues, abrir un campo (leer) trae en segundo plano; y el filtro de 72 h al leer
+  const ahoraReal = Date.now;
+  try {
+    const ps = [{ numero: 'CLI-1', fecha: haceH(71), lineas: [L('X1', 'COSA', 2)] }];
+    const e = await escenario({ lista: listaCon(ps) });
+    ver('cuando: recien traido, X1 con aviso', e.mod.textoYaPediste('X1').endsWith(': 2 u.') && e.pedidasLista().length === 1);
+    const base = ahoraReal();
+    Date.now = () => base + 31 * 60000;
+    e.mod.textoYaPediste('X1'); await tick();
+    ver('cuando: con mas de 30 minutos, leer lo trae de nuevo en segundo plano', e.pedidasLista().length === 2, String(e.pedidasLista().length));
+    e.mod.textoYaPediste('X1'); e.mod.textoYaPediste('X1'); await tick();
+    ver('cuando: y no otra vez enseguida', e.pedidasLista().length === 2, String(e.pedidasLista().length));
+    Date.now = () => base + 2 * 3600 * 1000;
+    ver('72 h: el pedido de hace 71 h, dos horas despues ya no da aviso (aunque siga guardado)', e.mod.textoYaPediste('X1') === '' &&
+      guardadoRec().pedidos.length === 1);
+    await tick();
+  } finally { Date.now = ahoraReal; }
+}
+for (const [caso, f] of [['sin conexion', () => { throw new Error('x'); }], ['ok:false', () => ({ ok: false, error: 'no_habilitado' })],
+  ['sin la lista', () => ({ ok: true })]]) {
+  // Si falla, no hay aviso ni error, y no se reintenta enseguida
+  const e = await escenario({ lista: f });
+  let r = 'x';
+  try { r = e.mod.textoYaPediste('X1') + e.mod.htmlYaPediste('X1'); } catch (err) { r = 'error ' + err.message; }
+  await tick();
+  ver('falla (' + caso + '): sin aviso, sin error, nada guardado y sin reintentar enseguida', r === '' && guardadoRec() === null && e.pedidasLista().length === 1,
+    JSON.stringify([r, e.pedidasLista().length]));
 }
 
 console.log(`\n${ok}/${ok + fallas} pruebas bien`);
