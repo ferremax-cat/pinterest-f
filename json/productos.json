@@ -474,9 +474,9 @@
     "category": "7.REMOVEDOR",
     "bulk": 6.0,
     "prices": {
-      "D": 4984.76,
-      "E": 5368.2,
-      "F": 4601.31
+      "D": 5333.94,
+      "E": 5744.24,
+      "F": 4923.64
     }
   },
   "ALFA-22": {
@@ -484,9 +484,9 @@
     "category": "7.REMOVEDOR",
     "bulk": 6.0,
     "prices": {
-      "D": 8208.79,
-      "E": 8840.24,
-      "F": 7577.35
+      "D": 8634.92,
+      "E": 9299.14,
+      "F": 7970.69
     }
   },
   "ALFA-24": {
@@ -494,9 +494,9 @@
     "category": "7.REMOVEDOR",
     "bulk": 6.0,
     "prices": {
-      "D": 7574.05,
-      "E": 8156.67,
-      "F": 6991.43
+      "D": 7961.7,
+      "E": 8574.14,
+      "F": 7349.26
     }
   },
   "ALFA-25": {
@@ -514,9 +514,9 @@
     "category": "8.PROD.QUIM.ASFAL.EA",
     "bulk": 1.0,
     "prices": {
-      "D": 16466.47,
-      "E": 17733.12,
-      "F": 15199.82
+      "D": 16568.03,
+      "E": 17842.49,
+      "F": 15293.57
     }
   },
   "ALFA-27": {
@@ -524,9 +524,9 @@
     "category": "8.PROD.QUIM.ASFAL.EA",
     "bulk": 1.0,
     "prices": {
-      "D": 39394.28,
-      "E": 42424.61,
-      "F": 36363.95
+      "D": 40659.15,
+      "E": 43786.78,
+      "F": 37531.53
     }
   },
   "ALFA-28": {
@@ -534,9 +534,9 @@
     "category": "8.PROD.QUIM.ASFAL.EA",
     "bulk": 1.0,
     "prices": {
-      "D": 62685.23,
-      "E": 67507.17,
-      "F": 57863.29
+      "D": 64139.38,
+      "E": 69073.18,
+      "F": 59205.58
     }
   },
   "ALFA-42": {
@@ -544,9 +544,9 @@
     "category": "7.ALCOHOL DE QUEMAR",
     "bulk": 12.0,
     "prices": {
-      "D": 4088.12,
-      "E": 4402.59,
-      "F": 3773.65
+      "D": 4665.16,
+      "E": 5024.02,
+      "F": 4306.3
     }
   },
   "ALI152": {
@@ -16222,11 +16222,21 @@
   "BMBMA06012": {
     "name": "BULON GRADO METRIC 6x1.00x12mm BREMEN",
     "category": "6.BUL.GRADO METRIC.06MA",
-    "bulk": 500.0,
+    "bulk": 100.0,
     "prices": {
-      "D": 46.03,
-      "E": 49.57,
-      "F": 42.49
+      "D": 41.83,
+      "E": 45.04,
+      "F": 38.61
+    }
+  },
+  "BMBMA08030": {
+    "name": "BULON GRADO METRIC 8x1.25x30mm BREMEN",
+    "category": "6.BUL.GRADO METRIC.06MA",
+    "bulk": 100.0,
+    "prices": {
+      "D": 113.69,
+      "E": 122.44,
+      "F": 104.94
     }
   },
   "BON0009340": {
@@ -18514,9 +18524,9 @@
     "category": "8.VARILLA P/SOLDAR y ACCE",
     "bulk": 54.0,
     "prices": {
-      "D": 2159.32,
-      "E": 2325.42,
-      "F": 1993.22
+      "D": 2172.44,
+      "E": 2339.55,
+      "F": 2005.33
     }
   },
   "CL00016000001": {
@@ -18804,9 +18814,9 @@
     "category": "8.KIT.ENGRASE y ACCESOR.",
     "bulk": 100.0,
     "prices": {
-      "D": 217.95,
-      "E": 236.11,
-      "F": 217.95
+      "D": 231.01,
+      "E": 250.26,
+      "F": 231.01
     }
   },
   "CL0002900A105": {
@@ -18814,9 +18824,9 @@
     "category": "8.KIT.ENGRASE y ACCESOR.",
     "bulk": 100.0,
     "prices": {
-      "D": 205.61,
-      "E": 222.74,
-      "F": 205.61
+      "D": 217.93,
+      "E": 236.09,
+      "F": 217.93
     }
   },
   "CL0002900A108": {
@@ -18824,9 +18834,9 @@
     "category": "8.KIT.ENGRASE y ACCESOR.",
     "bulk": 100.0,
     "prices": {
-      "D": 270.46,
-      "E": 293.0,
-      "F": 270.46
+      "D": 286.7,
+      "E": 310.59,
+      "F": 286.7
     }
   },
   "CL0002900C265": {
@@ -18834,9 +18844,9 @@
     "category": "8.KIT.COMPRESOR AIRE/ACCE",
     "bulk": 10.0,
     "prices": {
-      "D": 1681.92,
-      "E": 1811.3,
-      "F": 1552.54
+      "D": 1782.83,
+      "E": 1919.97,
+      "F": 1645.69
     }
   },
   "CL0002900C305": {
@@ -18844,9 +18854,9 @@
     "category": "8.KIT.COMPRESOR AIRE/ACCE",
     "bulk": 10.0,
     "prices": {
-      "D": 2207.31,
-      "E": 2377.1,
-      "F": 2037.51
+      "D": 2310.04,
+      "E": 2487.74,
+      "F": 2132.35
     }
   },
   "CL0002900D406": {
@@ -18854,9 +18864,9 @@
     "category": "8.KIT.COMPRESOR AIRE/ACCE",
     "bulk": 10.0,
     "prices": {
-      "D": 2432.82,
-      "E": 2619.96,
-      "F": 2245.68
+      "D": 1951.38,
+      "E": 2101.49,
+      "F": 1801.27
     }
   },
   "CL0002900D410": {
@@ -18864,9 +18874,9 @@
     "category": "8.KIT.COMPRESOR AIRE/ACCE",
     "bulk": 10.0,
     "prices": {
-      "D": 1945.59,
-      "E": 2095.25,
-      "F": 1795.93
+      "D": 2062.34,
+      "E": 2220.98,
+      "F": 1903.7
     }
   },
   "CL0002900D411": {
@@ -18874,9 +18884,9 @@
     "category": "8.KIT.COMPRESOR AIRE/ACCE",
     "bulk": 10.0,
     "prices": {
-      "D": 2388.25,
-      "E": 2571.96,
-      "F": 2204.54
+      "D": 2531.54,
+      "E": 2726.27,
+      "F": 2336.8
     }
   },
   "CL0002900D414": {
@@ -18884,9 +18894,9 @@
     "category": "8.KIT.COMPRESOR AIRE/ACCE",
     "bulk": 10.0,
     "prices": {
-      "D": 6819.23,
-      "E": 7343.79,
-      "F": 6294.68
+      "D": 7228.38,
+      "E": 7784.41,
+      "F": 6672.35
     }
   },
   "CL0002900D441": {
@@ -18894,9 +18904,9 @@
     "category": "8.KIT.COMPRESOR AIRE/ACCE",
     "bulk": 10.0,
     "prices": {
-      "D": 27404.42,
-      "E": 28500.6,
-      "F": 26308.25
+      "D": 29048.68,
+      "E": 30210.63,
+      "F": 27886.74
     }
   },
   "CL000290DL421": {
@@ -18904,9 +18914,9 @@
     "category": "8.KIT.COMPRESOR AIRE/ACCE",
     "bulk": 10.0,
     "prices": {
-      "D": 15728.93,
-      "E": 16358.09,
-      "F": 15099.77
+      "D": 16672.67,
+      "E": 17339.58,
+      "F": 16005.77
     }
   },
   "CL00036001320": {
@@ -19104,9 +19114,9 @@
     "category": "8.VARILLA P/SOLDAR y ACCE",
     "bulk": 26.0,
     "prices": {
-      "D": 3091.65,
-      "E": 3329.47,
-      "F": 2853.83
+      "D": 3110.44,
+      "E": 3349.71,
+      "F": 2871.18
     }
   },
   "CL00074BRO3.0": {
@@ -19114,9 +19124,9 @@
     "category": "8.VARILLA P/SOLDAR y ACCE",
     "bulk": 17.0,
     "prices": {
-      "D": 4695.48,
-      "E": 5056.67,
-      "F": 4334.29
+      "D": 4724.02,
+      "E": 5087.41,
+      "F": 4360.64
     }
   },
   "CL00086000002": {
@@ -19264,9 +19274,9 @@
     "category": "8.BORAX P/SOLDAR",
     "bulk": 6.0,
     "prices": {
-      "D": 17137.32,
-      "E": 18455.57,
-      "F": 15819.06
+      "D": 17241.49,
+      "E": 18567.76,
+      "F": 15915.23
     }
   },
   "CL00095000003T": {
@@ -23650,7 +23660,7 @@
     }
   },
   "DINI10000001": {
-    "name": "SOLUCION PARCHE CAMARA BLISx5u DINI",
+    "name": "SOLUCION PARCHE CAMARA DINI",
     "category": "8.PARCHE y ACCES.",
     "bulk": 5.0,
     "prices": {
@@ -37637,6 +37647,16 @@
       "D": 11701.26,
       "E": 12601.35,
       "F": 10801.16
+    }
+  },
+  "EVOL6852": {
+    "name": "ALAMBRE GALVANIZADO N18 x2kg. ROTTWEILER",
+    "category": "8.ALAMBRE GALVANIZADO",
+    "bulk": 1.0,
+    "prices": {
+      "D": 11899.6,
+      "E": 12814.95,
+      "F": 10984.25
     }
   },
   "EVOL7520": {
@@ -66272,7 +66292,7 @@
   "MIG121": {
     "name": "FICHA MACHO 3 per 10 am MIG",
     "category": "9.FICHA/TOMA DE SEGUR.MIG",
-    "bulk": 0.0,
+    "bulk": 1.0,
     "prices": {
       "D": 2256.32,
       "E": 2429.89,
@@ -66322,7 +66342,7 @@
   "MIG227": {
     "name": "FICHA HEMBRA 3 per 10 am MIG",
     "category": "9.FICHA/TOMA DE SEGUR.MIG",
-    "bulk": 0.0,
+    "bulk": 1.0,
     "prices": {
       "D": 2427.3,
       "E": 2614.02,
@@ -68610,7 +68630,7 @@
     }
   },
   "OR270": {
-    "name": "REJA AC Hermet Dble Cierr 15x15cm OR",
+    "name": "TAPA AC Hermet Dble Cierr 15x15cm OR",
     "category": "1.REJA DE ACERO P/PISO",
     "bulk": 10.0,
     "prices": {
@@ -68620,7 +68640,7 @@
     }
   },
   "OR271": {
-    "name": "REJA AC Hermet Dble Cierr 20x20cm OR",
+    "name": "TAPA AC Hermet Dble Cierr 20x20cm OR",
     "category": "1.REJA DE ACERO P/PISO",
     "bulk": 10.0,
     "prices": {
@@ -71042,7 +71062,7 @@
   "PRS101300": {
     "name": "LUBRICANTE CADENA MOTO 150G MOTONIC",
     "category": "8.LUBRICANTES",
-    "bulk": 0.0,
+    "bulk": 1.0,
     "prices": {
       "D": 3972.51,
       "E": 4278.08,
@@ -81224,9 +81244,9 @@
     "category": "8.BOLSAS PARA RESIDUO",
     "bulk": 1.0,
     "prices": {
-      "D": 624.54,
-      "E": 672.58,
-      "F": 624.54
+      "D": 643.27,
+      "E": 692.76,
+      "F": 643.27
     }
   },
   "RP5070E": {
@@ -81234,9 +81254,9 @@
     "category": "8.BOLSAS PARA RESIDUO",
     "bulk": 20.0,
     "prices": {
-      "D": 3074.97,
-      "E": 3294.61,
-      "F": 2855.33
+      "D": 3167.21,
+      "E": 3393.44,
+      "F": 2940.98
     }
   },
   "RP90120R": {
@@ -81244,9 +81264,9 @@
     "category": "8.BOLSAS PARA RESIDUO",
     "bulk": 20.0,
     "prices": {
-      "D": 4859.46,
-      "E": 5233.26,
-      "F": 4859.46
+      "D": 5005.24,
+      "E": 5390.26,
+      "F": 5005.24
     }
   },
   "RPFC1108": {
@@ -81254,9 +81274,9 @@
     "category": "8.NYLON CRISTAL RP",
     "bulk": 1.0,
     "prices": {
-      "D": 163483.64,
-      "E": 176059.31,
-      "F": 150907.98
+      "D": 168388.15,
+      "E": 181341.09,
+      "F": 155435.22
     }
   },
   "RPFC1109": {
@@ -81264,9 +81284,9 @@
     "category": "8.NYLON CRISTAL RP",
     "bulk": 1.0,
     "prices": {
-      "D": 245185.65,
-      "E": 264046.09,
-      "F": 226325.22
+      "D": 252541.22,
+      "E": 271967.47,
+      "F": 233114.97
     }
   },
   "RPFC1110": {
@@ -81274,9 +81294,9 @@
     "category": "8.NYLON CRISTAL RP",
     "bulk": 1.0,
     "prices": {
-      "D": 326959.5,
-      "E": 352110.23,
-      "F": 301808.77
+      "D": 336768.28,
+      "E": 362673.53,
+      "F": 310863.03
     }
   },
   "RPFN1102": {
@@ -81284,9 +81304,9 @@
     "category": "8.NYLON NEGRO RP",
     "bulk": 1.0,
     "prices": {
-      "D": 46810.55,
-      "E": 50411.36,
-      "F": 43209.74
+      "D": 48214.87,
+      "E": 51923.7,
+      "F": 44506.03
     }
   },
   "RPFN1103": {
@@ -81294,9 +81314,9 @@
     "category": "8.NYLON COBERTOR POLYAGRO",
     "bulk": 1.0,
     "prices": {
-      "D": 69393.3,
-      "E": 74731.24,
-      "F": 64055.35
+      "D": 71475.1,
+      "E": 76973.19,
+      "F": 65977.02
     }
   },
   "RPFN1104": {
@@ -81304,9 +81324,9 @@
     "category": "8.NYLON COBERTOR POLYAGRO",
     "bulk": 1.0,
     "prices": {
-      "D": 92764.04,
-      "E": 99899.74,
-      "F": 85628.34
+      "D": 95546.97,
+      "E": 102896.74,
+      "F": 88197.2
     }
   },
   "RPFN1105": {
@@ -81314,9 +81334,9 @@
     "category": "8.NYLON COBERTOR POLYAGRO",
     "bulk": 1.0,
     "prices": {
-      "D": 46810.69,
-      "E": 50411.51,
-      "F": 43209.87
+      "D": 48214.87,
+      "E": 51923.7,
+      "F": 44506.03
     }
   },
   "RPFN1106": {
@@ -81324,9 +81344,9 @@
     "category": "8.NYLON COBERTOR POLYAGRO",
     "bulk": 1.0,
     "prices": {
-      "D": 69393.3,
-      "E": 74731.24,
-      "F": 64055.35
+      "D": 71475.1,
+      "E": 76973.19,
+      "F": 65977.02
     }
   },
   "RPFN1107": {
@@ -81334,9 +81354,9 @@
     "category": "8.NYLON COBERTOR POLYAGRO",
     "bulk": 1.0,
     "prices": {
-      "D": 92764.04,
-      "E": 99899.74,
-      "F": 85628.34
+      "D": 95546.97,
+      "E": 102896.74,
+      "F": 88197.2
     }
   },
   "RUCAB100": {
@@ -84014,9 +84034,9 @@
     "category": "1.CANILLAS y AC.PVC",
     "bulk": 100.0,
     "prices": {
-      "D": 1000.21,
-      "E": 1077.14,
-      "F": 923.27
+      "D": 1115.62,
+      "E": 1201.43,
+      "F": 1029.8
     }
   },
   "SILC34": {
@@ -84717,6 +84737,46 @@
       "D": 2061.26,
       "E": 2219.82,
       "F": 1902.7
+    }
+  },
+  "SPDAFL22120": {
+    "name": "DISCO FLAP ZIRCO.gno 120x180 SIN PAR",
+    "category": "8.DISCO FLAP SIN PAR",
+    "bulk": 1.0,
+    "prices": {
+      "D": 5091.02,
+      "E": 5482.64,
+      "F": 4699.4
+    }
+  },
+  "SPDAFL2240": {
+    "name": "DISCO FLAP ZIRCO.gno 40x180 SIN PAR",
+    "category": "8.DISCO FLAP SIN PAR",
+    "bulk": 1.0,
+    "prices": {
+      "D": 5303.16,
+      "E": 5711.09,
+      "F": 4895.22
+    }
+  },
+  "SPDAFL2260": {
+    "name": "DISCO FLAP ZIRCO.gno 60x180 SIN PAR",
+    "category": "8.DISCO FLAP SIN PAR",
+    "bulk": 1.0,
+    "prices": {
+      "D": 5303.16,
+      "E": 5711.09,
+      "F": 4895.22
+    }
+  },
+  "SPDAFL2280": {
+    "name": "DISCO FLAP ZIRCO.gno 80x180 SIN PAR",
+    "category": "8.DISCO FLAP SIN PAR",
+    "bulk": 1.0,
+    "prices": {
+      "D": 5091.02,
+      "E": 5482.64,
+      "F": 4699.4
     }
   },
   "SPDARC115120222": {
@@ -89499,26 +89559,6 @@
       "F": 2125.29
     }
   },
-  "TITAC-4757": {
-    "name": "GRAMPA SUJ.CABLE COAX.N9  Cj50u.TACSA",
-    "category": "9.GRAMPA SUJET.CABL.TACSA",
-    "bulk": 1.0,
-    "prices": {
-      "D": 2614.44,
-      "E": 2815.55,
-      "F": 2413.33
-    }
-  },
-  "TITAC-4758": {
-    "name": "GRAMPA SUJ.CABLE COAX.N12 Cj20u.TACSA",
-    "category": "9.GRAMPA SUJET.CABL.TACSA",
-    "bulk": 1.0,
-    "prices": {
-      "D": 1973.48,
-      "E": 2125.29,
-      "F": 1821.68
-    }
-  },
   "TITER-6300": {
     "name": "TERMINAL PALA HEMBRA BCE 6.3mmx200un",
     "category": "9.TERMINALES DE BRONCE",
@@ -90852,7 +90892,7 @@
   "TUBF 1110": {
     "name": "CODO REF   110mm a 87\u00ba MH TUBOFORTE",
     "category": "2.ACC.DESAGUE TUBOFORTE",
-    "bulk": 0.0,
+    "bulk": 1.0,
     "prices": {
       "D": 3197.72,
       "E": 3443.69,
