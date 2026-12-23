@@ -52,7 +52,10 @@ const unirConY = xs => (xs.length < 2 ? (xs[0] || '') : xs.slice(0, -1).join(', 
 export const CLAVE_RECIENTES = 'misPedidosRecientes';
 export const VIGENCIA_MS = 30 * 60 * 1000;   // lo guardado se vuelve a traer pasada media hora
 export const HORAS_AVISO = 72;               // la ventana del servidor; se vuelve a filtrar al leer
-export const COLOR_YA_PEDISTE = '#1d4ed8';   // azul informativo (el naranja es del aviso del vendedor)
+// Rojo oscuro: llama la atencion sin confundirse con un error (#dc2626) y se lee
+// en 11 px (6,5:1 sobre blanco). El mismo de "Comprado" (.compra-cliente en
+// estilos-copia.css): los avisos de compra van todos en este color
+export const COLOR_YA_PEDISTE = '#b91c1c';
 
 const llamar = payload => window.Api.llamar({ ...payload, token: sessionStorage.getItem('authToken') }, REINTENTOS, MARGEN_MS);
 

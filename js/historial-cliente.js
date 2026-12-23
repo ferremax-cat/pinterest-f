@@ -8,9 +8,10 @@
  * descarta; al cerrar sesion o recargar, se pierde con la pagina.
  *
  * Lo usan:
- *  - search-engine.js: el buscador v2 pone primero, dentro de cada grupo de
- *    resultados, lo que el cliente ya compro (comprados). Si llega con una
- *    busqueda en pantalla, la rehace o muestra un aviso (historial:listo);
+ *  - search-engine.js: el catalogo queda siempre en su orden natural. Si poner
+ *    primero lo que el cliente ya compro (comprados) cambiaria el orden, ofrece
+ *    el boton "Ver primero lo que compro", y solo con ese boton se reordena
+ *    (tambien al llegar con una busqueda en pantalla: historial:listo);
  *  - la tarjeta de resultados: "Comprado 28/10 · 2 u." debajo del nombre (pintar);
  *  - js/habituales.js: el icono Habituales de la barra y la sugerencia del
  *    carrito, con las listas que arma la rutina (listas()).
@@ -72,8 +73,8 @@ async function pedir() {
     };
     console.log(`[Historial] ${actual.articulos.size} artículos comprados (actualizado ${d.actualizado || '-'})`);
     pintarTarjetas();
-    // search-engine.js: si hay una búsqueda en pantalla hecha sin historial, la
-    // rehace o muestra el aviso "Ver primero lo que compró" (alLlegarHistorial)
+    // search-engine.js: si hay una búsqueda en pantalla, ofrece el botón "Ver
+    // primero lo que compró" (ofrecerComprados). Nunca la reordena solo
     document.dispatchEvent(new CustomEvent('historial:listo'));
   } catch (err) {
     // cedido: no hubo un hueco sin otras llamadas; descartado: cambio el cliente.
