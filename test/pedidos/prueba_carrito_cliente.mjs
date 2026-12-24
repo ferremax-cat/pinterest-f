@@ -1630,7 +1630,10 @@ prepararServidor({ lista: '100,200', extra: [['unificar_pedidos', 'si'], ['aviso
     JSON.stringify(p.QQ('#panel-revision .pp-grupo .pp-cli').map(x => x.dataset.id)) === '["j-3","j-1","j-2"]' &&
     filaDe('j-1').querySelectorAll('.rv-abrir').length === 1);
   const metaDe0 = id => filaDe(id)?.querySelector('.pp-meta')?.textContent ?? '';
-  const cliTexto = id => p.Q(`#panel-revision .pp-cli[data-id="${id}"]`)?.textContent.replace(/\s+/g, ' ').trim() ?? '';
+  // El texto del renglon, sin el boton Descartar de la tanda 10 (va al final del renglon)
+  const cliTexto = id => { const li = p.Q(`#panel-revision .pp-cli[data-id="${id}"]`)?.cloneNode(true);
+    li?.querySelectorAll('.rv-descartar, .rv-descartar-no').forEach(x => x.remove());
+    return li?.textContent.replace(/\s+/g, ' ').trim() ?? ''; };
   // "artículos" cuenta renglones (columna H), no unidades: j-3 es un renglon de 3
   ver('2j cada pedido de la fila con su numero, artículos y total',
     cliTexto('j-3').startsWith(`N° ${num['j-3']} · `) && /1 artículo · \$300/.test(cliTexto('j-3')) && /1 artículo · \$100/.test(cliTexto('j-1')),
