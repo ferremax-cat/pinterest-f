@@ -14,6 +14,9 @@ let reintentoPendientes = false;
 // antiguos. Sin los campos (servidor viejo): un pedido por fila y titulo sin numero
 let unificar = false;
 let diasGrupo = null;
+// Tanda 10 (servidor v58): pedidos_pendientes manda descartar = true si sabe
+// descartar y quien pregunta puede (admin o vendedor). Sin el campo, no hay boton
+let descartar = false;
 
 const SVG_BANDEJA = `<svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor">
   <path d="M19 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V5a2 2 0 00-2-2zm0 12h-4a3 3 0 01-6 0H5V5h14z"/>
@@ -63,6 +66,7 @@ async function consultar() {
       pendientes = d.pedidos || [];
       unificar = d.unificar === true;
       diasGrupo = Number.isInteger(d.diasGrupo) && d.diasGrupo > 0 ? d.diasGrupo : null;
+      descartar = d.descartar === true;
       ok = true;
     }
     reintentoPendientes = false;
@@ -219,7 +223,7 @@ function htmlFila(ps, opc = {}) {
         <div class="pp-desc">
           <p class="pp-nombre">${escTexto(p0.nombre)}${prueba}</p>
           <p class="pp-meta">${htmlNumero(p0)}${escTexto(cuenta)} · ${fechaFila(p0)} · ${textoArticulos(p0)}${textoHace(p0, opc.viejo)}</p>
-          <p class="pp-precio" style="color:#111"><b>${fmt(p0.total)}</b></p>${abierto}
+          <p class="pp-precio" style="color:#111"><b>${fmt(p0.total)}</b></p>${abierto}${htmlDescartar(p0, cuenta)}
         </div>
         ${boton}
       </div>`;
@@ -230,7 +234,7 @@ function htmlFila(ps, opc = {}) {
   const total = totales.every(Number.isFinite)
     ? ` · <b class="pp-total-grupo" style="color:#111">${fmt(Math.round(totales.reduce((s, x) => s + x, 0) * 100) / 100)}</b>` : '';
   const lineas = ps.map(p => `
-            <li class="pp-cli" data-id="${escTexto(p.id)}" style="margin:2px 0;font-size:12px;color:#4b5563">${htmlNumero(p)}${fechaFila(p)} · ${textoArticulos(p)} · <b style="color:#111">${fmt(p.total)}</b>${textoHace(p, false)}</li>`).join('');
+            <li class="pp-cli" data-id="${escTexto(p.id)}" style="margin:2px 0;font-size:12px;color:#4b5563">${htmlNumero(p)}${fechaFila(p)} · ${textoArticulos(p)} · <b style="color:#111">${fmt(p.total)}</b>${textoHace(p, false)}${htmlDescartar(p, cuenta, true)}</li>`).join('');
   return `
       <div class="pp-fila pp-grupo">
         <div class="pp-desc">
@@ -243,7 +247,141 @@ function htmlFila(ps, opc = {}) {
       </div>`;
 }
 
-/** opc.buscando: la consulta esta en curso; opc.error: no se pudo consultar (se ve la lista de antes) */
+// ---------- descartar un pedido del cliente (tanda 10) ----------
+
+/** Admin y vendedor, con un servidor que sabe descartar. La oficina y el cliente nunca */
+function puedeDescartar() {
+  const rol = sessionStorage.getItem('authRol') || window.menuFuncionalidades?.usuarioActual?.rol || '';
+  return descartar && (rol === 'admin' || rol === 'vendedor_estandar');
+}
+
+/** Ese pedido esta abierto en el carrito de su cuenta con algo cargado (el criterio de la guarda) */
+function abiertoConAlgo(cuenta, id) {
+  const C = window.Carrito;
+  if (idsDe(C.getOrigen(cuenta)).indexOf(String(id)) < 0) return false;
+  return C.leer(cuenta).length > 0 || C.porDecidir(cuenta).length > 0 ||
+    (C.getAjustePedido(cuenta).observaciones || []).length > 0;
+}
+
+const EST_DESCARTAR = 'display:inline-block;margin-top:6px;padding:3px 10px;font-size:12px;line-height:1.3;' +
+  'border-radius:6px;border:1px solid #9ca3af;background:#fff;color:#4b5563;cursor:pointer';
+const EST_DESCARTAR_LINEA = 'margin-left:8px;padding:1px 8px;font-size:11px;line-height:1.3;' +
+  'border-radius:6px;border:1px solid #9ca3af;background:#fff;color:#4b5563;cursor:pointer';
+export const TEXTO_ABIERTO_DESCARTAR = 'Para descartarlo, primero dejalo sin revisar en tu carrito';
+
+/**
+ * El boton Descartar de un pedido de la fila (enLinea: en el renglon de un
+ * grupo). Abierto en el carrito con algo cargado: en su lugar, como hacerlo.
+ * '' si quien mira no puede descartar
+ */
+function htmlDescartar(p, cuenta, enLinea = false) {
+  if (!puedeDescartar()) return '';
+  if (abiertoConAlgo(cuenta, p.id)) {
+    return `<span class="rv-descartar-no" style="display:block;margin-top:4px;font-size:11px;color:#6b7280">${TEXTO_ABIERTO_DESCARTAR}</span>`;
+  }
+  return `<button type="button" class="rv-descartar" data-id="${escTexto(p.id)}" style="${enLinea ? EST_DESCARTAR_LINEA : EST_DESCARTAR}">Descartar</button>`;
+}
+
+/** Los errores del descarte, en palabras. d: la respuesta (o { error: 'sin_conexion' }) */
+export function textoErrorDescarte(d) {
+  const e = d?.error;
+  if (e === 'ya_revisado') {
+    const n = d.revision ? ` en el N° ${d.revision}` : '';
+    return `Ya se revisó${n}: descartar el pedido del cliente no frena esa revisión. Si no se va a preparar, consultá con la oficina.`;
+  }
+  if (e === 'no_autorizado' || e === 'rol_sin_permiso') return 'No podés descartar este pedido.';
+  if (e === 'no_es_del_cliente') return 'Solo se descartan pedidos que mandó el cliente.';
+  if (e === 'estado_ocupado') return 'Este pedido tiene otra marca en la planilla y no se puede descartar desde la app. Consultá con la oficina.';
+  if (e === 'no_encontrado') return 'Ese pedido ya no está en la planilla.';
+  if (e === 'token_invalido') return 'Tu sesión venció. Volvé a iniciar sesión y probá de nuevo.';
+  return 'No se pudo confirmar el descarte. Probá de nuevo en un rato: si ya se había descartado, no pasa nada.';
+}
+
+/**
+ * Un carrito vacio que quedo con ese pedido como origen (abandonado: la caja
+ * vacia no tiene Vaciar): se le saca el origen, para que nada lo confirme
+ * despues como revision de un pedido descartado. Con algo cargado no se llega
+ * aca: el boton no esta (abiertoConAlgo)
+ */
+function soltarOrigenVacio(cuenta, id) {
+  const C = window.Carrito;
+  if (idsDe(C.getOrigen(cuenta)).indexOf(String(id)) < 0 || abiertoConAlgo(cuenta, id)) return;
+  C.setOrigen('', null, cuenta);
+}
+
+/**
+ * La confirmacion: definitiva y sin motivo. Cancelar tiene el foco; Escape o
+ * tocar afuera tambien cancelan. Textos con textContent (vienen del servidor)
+ */
+function confirmarDescarte(id) {
+  const p = pendientes.find(x => String(x.id) === String(id));
+  if (!p) return;
+  document.getElementById('rv-confirma-descartar')?.remove();
+  const capa = document.createElement('div');
+  capa.id = 'rv-confirma-descartar';
+  capa.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9800;' +
+    'display:flex;align-items:center;justify-content:center;padding:16px;';
+  capa.innerHTML = `
+    <div class="rv-conf-caja" role="dialog" aria-modal="true" style="background:#fff;border-radius:10px;max-width:400px;width:100%;padding:18px;box-shadow:0 8px 30px rgba(0,0,0,.3);box-sizing:border-box">
+      <p class="rv-conf-titulo" style="margin:0 0 6px;font-size:16px;font-weight:700;color:#111"></p>
+      <p class="rv-conf-detalle" style="margin:0 0 10px;font-size:13px;color:#4b5563"></p>
+      <p class="rv-conf-texto" style="margin:0 0 16px;font-size:14px;line-height:1.45;color:#111">El pedido sale de la bandeja y <b>no se va a preparar</b>. <b>Es definitivo: no se puede deshacer desde la app.</b> El cliente no recibe ningún aviso.</p>
+      <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+        <button type="button" class="rv-conf-cancelar" style="padding:8px 14px;border-radius:6px;border:1px solid #9ca3af;background:#fff;color:#111;font-size:14px;cursor:pointer">Cancelar</button>
+        <button type="button" class="rv-conf-descartar" style="padding:8px 14px;border-radius:6px;border:none;background:#dc2626;color:#fff;font-size:14px;font-weight:700;cursor:pointer">Descartar definitivamente</button>
+      </div>
+    </div>`;
+  capa.querySelector('.rv-conf-titulo').textContent = p.numero ? `¿Descartar el pedido N° ${p.numero}?` : '¿Descartar este pedido del cliente?';
+  capa.querySelector('.rv-conf-detalle').textContent =
+    `${p.nombre || ''} · cuenta ${p.cliente} · ${textoArticulos(p)} · ${fmt(p.total)}`;
+  document.body.appendChild(capa);
+
+  const alTeclado = e => { if (e.key === 'Escape') { e.stopPropagation(); cerrar(); } };
+  function cerrar() { capa.remove(); document.removeEventListener('keydown', alTeclado, true); }
+  document.addEventListener('keydown', alTeclado, true);
+  capa.addEventListener('click', e => { if (e.target === capa) cerrar(); });
+  const cancelar = capa.querySelector('.rv-conf-cancelar');
+  cancelar.addEventListener('click', cerrar);
+  const si = capa.querySelector('.rv-conf-descartar');
+  si.addEventListener('click', () => ejecutarDescarte(p, cerrar, si, cancelar));
+  cancelar.focus();
+}
+
+/** Descarta en el servidor, cierra la confirmacion y vuelve a pintar la bandeja con el resultado */
+async function ejecutarDescarte(p, cerrar, si, cancelar) {
+  si.disabled = cancelar.disabled = true;
+  si.textContent = 'Descartando…';
+  let d;
+  try {
+    d = await window.Api.llamar({ accion: 'descartar_pedido', token: sessionStorage.getItem('authToken'), id: p.id });
+  } catch (e) {
+    d = { ok: false, error: 'sin_conexion' };
+  }
+  cerrar();
+  let aviso;
+  if (d?.ok) {
+    soltarOrigenVacio(String(p.cliente), p.id);
+    const n = d.numero || p.numero;
+    aviso = { texto: n ? `Pedido N° ${n} descartado` : 'Pedido descartado', tipo: 'ok' };
+  } else {
+    console.warn('[Revision] No se pudo descartar:', d?.error);
+    aviso = { texto: textoErrorDescarte(d), tipo: 'error' };
+  }
+  const ok = await consultarPendientes();
+  if (document.getElementById('panel-revision')) abrirPanel({ error: !ok, aviso });
+}
+
+/** Arriba de la lista: el resultado de un descarte (o de abrir uno ya descartado) */
+function htmlAvisoDescarte(aviso) {
+  if (!aviso) return '';
+  const color = aviso.tipo === 'ok' ? 'background:#ecfdf5;color:#065f46' : 'background:#fef2f2;color:#991b1b';
+  return `<p class="rv-aviso-descarte" data-tipo="${aviso.tipo}" style="margin:0 0 8px;padding:8px 10px;border-radius:6px;font-size:13px;${color}"></p>`;
+}
+
+/**
+ * opc.buscando: la consulta esta en curso; opc.error: no se pudo consultar (se ve la lista de antes).
+ * opc.aviso (tanda 10): { texto, tipo: 'ok' | 'error' } del ultimo descarte
+ */
 function abrirPanel(opc = {}) {
   document.getElementById('panel-revision')?.remove();
 
@@ -285,7 +423,7 @@ function abrirPanel(opc = {}) {
         </div>
         <button class="pp-cerrar">&times;</button>
       </div>
-      ${aviso}${vacio}<div class="pp-lista">${filas}</div>
+      ${htmlAvisoDescarte(opc.aviso)}${aviso}${vacio}<div class="pp-lista">${filas}</div>
     </div>`;
 
   cont.dataset.estado = opc.buscando ? 'buscando' : opc.error ? 'error' : 'listo';
@@ -295,6 +433,11 @@ function abrirPanel(opc = {}) {
   cont.querySelector('.pp-cerrar').addEventListener('click', () => cont.remove());
   cont.querySelectorAll('.rv-abrir').forEach(b => {
     b.addEventListener('click', () => revisar(b.dataset.id, b));
+  });
+  const avisoDesc = cont.querySelector('.rv-aviso-descarte');
+  if (avisoDesc) avisoDesc.textContent = opc.aviso.texto;
+  cont.querySelectorAll('.rv-descartar').forEach(b => {
+    b.addEventListener('click', () => confirmarDescarte(b.dataset.id));
   });
 }
 
@@ -525,6 +668,16 @@ async function revisar(id, boton) {
       // pedidos en la respuesta (servidor viejo o unificar_pedidos apagado), uno solo
       grupo: true
     });
+    // Tanda 10: lo descartaron mientras la bandeja estaba abierta
+    if (!d.ok && d.error === 'descartado') {
+      boton.disabled = false;
+      boton.textContent = 'Revisar';
+      const ok = await consultarPendientes();
+      if (document.getElementById('panel-revision')) {
+        abrirPanel({ error: !ok, aviso: { texto: 'Este pedido ya se descartó: salió de la bandeja.', tipo: 'error' } });
+      }
+      return;
+    }
     if (!d.ok) throw new Error(d.error);
 
     // La fila ya no esta en la lista (se actualizo con el panel abierto): la

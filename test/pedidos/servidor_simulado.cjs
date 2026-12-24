@@ -128,6 +128,12 @@ function crearServidor(opc = {}) {
           const m = /([+-])(\d{2}):(\d{2})/.exec(nom);
           return m ? m[1] + m[2] + m[3] : '+0000';
         }
+        // dd/MM/yyyy HH:mm (el texto del descarte, tanda 10)
+        if (formato === 'dd/MM/yyyy HH:mm') {
+          const pz = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: zona, day: '2-digit', month: '2-digit',
+            year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value]));
+          return `${pz.day}/${pz.month}/${pz.year} ${pz.hour}:${pz.minute}`;
+        }
         throw new Error('formato no simulado: ' + formato);
       },
       // Lo del token (crearToken, firmar, verificarToken), como en Apps Script

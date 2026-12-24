@@ -1072,6 +1072,21 @@ function textoOrigenRevisado(numero, varios) {
   return `Este pedido del cliente ya fue revisado en el N° ${escaparTexto(n)} y esta revisión no se guardó. Consultá con la oficina antes de continuar.`;
 }
 
+/**
+ * Motivo de origen_descartado (tanda 10): el pedido del cliente se descarto
+ * mientras se revisaba. La salida es la misma que con origen_ya_revisado
+ * (volverAlCarrito y despues Dejar sin revisar): el carrito puede tener trabajo
+ * del vendedor, no se borra nada solo
+ */
+function textoOrigenDescartado(numero, varios) {
+  const n = numeroServidor(numero);
+  const cual = n ? `el pedido del cliente N° ${escaparTexto(n)}` : 'el pedido del cliente';
+  return (varios ? `Uno de estos pedidos del cliente (${n ? 'N° ' + escaparTexto(n) : 'sin número'}) se descartó`
+    : `${cual.charAt(0).toUpperCase() + cual.slice(1)} se descartó`) +
+    ' mientras lo revisabas y esta revisión no se guardó. Tocá «Volver al carrito» y después «Dejar sin revisar». ' +
+    'Si igual hay que prepararlo, consultá con la oficina.';
+}
+
 /** Motivo de id_con_otro_contenido, con el mismo criterio para el N° */
 function textoOtroContenido(numero) {
   const n = numeroServidor(numero);
@@ -1264,7 +1279,7 @@ function dibujarPendiente(pend) {
         <p class="cp-exito-det">${texto}</p>
         <p class="cp-exito-det">Pedido ${idCorto} · ${hora}</p>
         <button class="cp-reintentar cp-cerrar-exito">Reintentar confirmación</button>
-        ${motivoPendiente && errorPendiente === 'origen_ya_revisado'
+        ${motivoPendiente && (errorPendiente === 'origen_ya_revisado' || errorPendiente === 'origen_descartado')
           ? '<button class="cp-volver-carrito" style="display:block;margin:10px auto 0">Volver al carrito</button>' : ''}
         <button class="cp-pend-cerrar" style="display:block;margin:10px auto 0;background:none;border:none;text-decoration:underline;cursor:pointer">Cerrar</button>
       </div>
@@ -1276,7 +1291,8 @@ function dibujarPendiente(pend) {
 }
 
 /**
- * "Volver al carrito", solo con origen_ya_revisado: el servidor lo rechazo antes
+ * "Volver al carrito", solo con origen_ya_revisado y origen_descartado (tanda 10,
+ * el mismo caso: rechazado antes de escribir): el servidor lo rechazo antes
  * de escribir y un reintento nunca va a andar (el estado del servidor no cambia
  * solo). Ese error ademas prueba que este pedido NO esta guardado: si lo
  * estuviera, el servidor responde como duplicado antes de controlar el origen.
@@ -1706,6 +1722,9 @@ async function confirmarPedido() {
       errorPendiente = resp.error;
       motivoPendiente = resp.error === 'origen_ya_revisado'
         ? textoOrigenRevisado(resp.numero, String(pedido.idOrigen || '').includes(','))
+        // Tanda 10: el pedido del cliente se descarto mientras se revisaba
+        : resp.error === 'origen_descartado'
+        ? textoOrigenDescartado(resp.numero, String(pedido.idOrigen || '').includes(','))
         : resp.error === 'token_invalido'
         ? 'Tu sesión venció. Volvé a iniciar sesión y tocá Reintentar.'
         : resp.error === 'id_con_otro_contenido'

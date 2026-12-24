@@ -180,6 +180,12 @@ const ctx = {
         const m = /([+-])(\d{2}):(\d{2})/.exec(nom);
         return m ? m[1] + m[2] + m[3] : '+0000';
       }
+      // dd/MM/yyyy HH:mm (el texto del descarte, tanda 10)
+      if (formato === 'dd/MM/yyyy HH:mm') {
+        const pz = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: zona, day: '2-digit', month: '2-digit',
+          year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value]));
+        return `${pz.day}/${pz.month}/${pz.year} ${pz.hour}:${pz.minute}`;
+      }
       throw new Error('formato no simulado: ' + formato);
     }
   },
@@ -1154,7 +1160,7 @@ if (!SOLO_CASO_REAL) {
   ver('P6 semaforo: la promocion queda fuera del descuento sobre el total (655 en verde)', fc[C('verde')] === 655 &&
     fc[C('total_neto')] === 655, `${fc[C('verde')]} ${fc[C('total_neto')]}`);
   const regPP = hojas.registro_guardados.slice(1).find(f => f[1] === pp.id);
-  ver('P7 version del servidor: v57-lector-config', regPP?.[8] === 'v57-lector-config', regPP?.[8]);
+  ver('P7 version del servidor: v58-descartar', regPP?.[8] === 'v58-descartar', regPP?.[8]);
 
   const bp = ctx.accionPedidosParaImprimir({ token: 'ofi', modo: 'pendientes' });
   const lp = (bp.pedidos.find(x => x.id === pp.id) || {}).lineas || [];
@@ -1776,7 +1782,7 @@ if (!SOLO_CASO_REAL) {
     cb[CB('nombre_nueva')] === 'Cliente 200' && cb[CB('lista_anterior')] === 'D' && cb[CB('lista_nueva')] === 'E' &&
     cb[CB('quien')] === 'V1' && cb[CB('rol')] === 'vendedor_estandar' && cb[CB('estaba_impreso')] === 'NO' &&
     cb[CB('total_anterior')] === 800 && cb[CB('total_nuevo')] === 1010 && cb[CB('lineas_cambiadas')] === 2 &&
-    cb[CB('version')] === 'v57-lector-config' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
+    cb[CB('version')] === 'v58-descartar' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
   let det = [];
   try { det = JSON.parse(cb[CB('detalle_lineas')]); } catch (e) {}
   ver('C4 cambios_cuenta: detalle de las lineas que cambiaron (antes -> despues)', det.length === 2 &&
@@ -2435,7 +2441,7 @@ if (!SOLO_CASO_REAL) {
   ver('CC4 y no duplica nada', cabDe(pd.id).length === 1 && lin(pd.id).length === 2);
 
   // CC5. Version
-  ver('CC5 version del servidor: v57-lector-config', get({ accion: 'version' }).version === 'v57-lector-config');
+  ver('CC5 version del servidor: v58-descartar', get({ accion: 'version' }).version === 'v58-descartar');
   } catch (e) {
     ver('carrito por cliente: la seccion se corto con un error de JavaScript: ' + String((e && e.message) || e).slice(0, 160), false);
   } finally {
@@ -2997,7 +3003,7 @@ if (!SOLO_CASO_REAL) {
     {
       const bandeja = () => ctx.accionPedidosPendientes({ token: 'vend' });
       let b = bandeja();
-      ver('3b-2 bandeja: ok, pedidos, unificar y diasGrupo, en ese orden', igual(Object.keys(b), ['ok', 'pedidos', 'unificar', 'diasGrupo']),
+      ver('3b-2 bandeja: ok, pedidos, unificar, diasGrupo y descartar (tanda 10), en ese orden', igual(Object.keys(b), ['ok', 'pedidos', 'unificar', 'diasGrupo', 'descartar']),
         JSON.stringify(Object.keys(b)));
       ver('3b-2 bandeja: con unificar_pedidos si, unificar true (booleano)', b.unificar === true, JSON.stringify(b.unificar));
       ver('3b-2 bandeja: sin dias_grupo, diasGrupo 7 (numero)', b.diasGrupo === 7, JSON.stringify(b.diasGrupo));
@@ -3822,6 +3828,323 @@ if (!SOLO_CASO_REAL) {
     ctx.console.log = logReal; ctx.console.warn = warnReal;
   }
   console.log(`Casos de la tanda 5b: ${ok + fallas - antesT5b}`);
+}
+
+// ===================== Tanda 10: descartar un pedido del cliente (v58) =====================
+// descartar_pedido: solo admin y vendedor (de un cliente suyo), solo un pedido que
+// cargo el cliente, sin revision vigente y con la columna O en 'recibido' o vacia;
+// escribe "Anulado: descartado desde la app por <cod> el dd/mm/aaaa hh:mm" (la
+// gramatica de esAnulado) dentro del bloqueo, y el pedido sale de todo. El cliente
+// no ve nada. guardar_pedido: una revision con un origen anulado se rechaza
+// (origen_descartado) antes de escribir. Y lo mas importante: un pedido normal,
+// sin origenes o con origenes no descartados, se guarda EXACTAMENTE igual que sin
+// el control nuevo (se comparan respuestas, hojas, contador y lecturas con el
+// mismo Codigo.gs sin ese bloque)
+{
+  const antesT10 = ok + fallas;
+  const configT10 = ctx.getConfig;
+  const base10 = configT10();
+  const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const conCfg = extra => { ctx.getConfig = () => ({ ...base10, ...extra }); };
+  try {
+    const filaCab = id => hojas.pedidos_cabecera.find(r => r[0] === id);
+    const desc = (id, token = 'vend') => ctx.accionDescartarPedido({ token, id });
+    const pendIds = (token = 'vend') => ctx.accionPedidosPendientes({ token }).pedidos.map(x => x.id);
+    const copia = () => JSON.stringify([hojas.pedidos_cabecera, hojas.pedidos_lineas, hojas.pedidos_observaciones]);
+    const estado = id => filaCab(id)[C('estado')];
+    const TEXTO = /^Anulado: descartado desde la app por V1 el \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/;
+
+    // ---------- el descarte ----------
+    reiniciar();
+    conCfg({ clientes_carrito: '100', clientes_mis_pedidos: '100', unificar_pedidos: 'si', avisos_pedidos: 'si' });
+    const c1 = pedido(2), c2 = pedido(1), c3 = pedido(3);
+    [c1, c2, c3].forEach(x => guardar(x, 'cli'));
+    ver('T10 (premisa) los tres pedidos del cliente estan en la bandeja, en "recibido"',
+      [c1, c2, c3].every(x => pendIds().includes(x.id) && estado(x.id) === 'recibido'), JSON.stringify(pendIds()));
+    const misAntes = ctx.accionMisPedidosRecientes({ token: 'cli' });
+    ver('T10 (premisa) el cliente ve sus tres pedidos', misAntes.ok && misAntes.pedidos.length === 3, JSON.stringify(misAntes).slice(0, 200));
+
+    // Permisos: nada se escribe
+    let antes = copia();
+    ver('T10 sin token: token_invalido', igual(desc(c1.id, 'nadie'), { ok: false, error: 'token_invalido' }));
+    ver('T10 la oficina: rol_sin_permiso', igual(desc(c1.id, 'ofi'), { ok: false, error: 'rol_sin_permiso' }));
+    ver('T10 el cliente: rol_sin_permiso', igual(desc(c1.id, 'cli'), { ok: false, error: 'rol_sin_permiso' }));
+    ver('T10 sin id: sin_ids', igual(desc('', 'vend'), { ok: false, error: 'sin_ids' }));
+    ver('T10 un id que no esta: no_encontrado', igual(desc('no-existe', 'vend'), { ok: false, error: 'no_encontrado' }));
+    ver('T10 vendedor de otro cliente (V2 con el 100): no_autorizado', igual(desc(c1.id, 'vend2'), { ok: false, error: 'no_autorizado' }));
+    ver('T10 ... ninguno escribio nada', copia() === antes);
+
+    // El descarte
+    lecturas.length = 0;
+    const filasAntes = JSON.parse(copia());
+    const nReg = hojas.registro_guardados.length;
+    let r = desc(c1.id);
+    ver('T10 el vendedor descarta un pedido de su cliente: ok con su numero', igual(r, { ok: true, id: c1.id, numero: 'CLI-1' }), JSON.stringify(r));
+    ver('T10 ... la columna O dice "Anulado: descartado desde la app por V1 el dd/mm/aaaa hh:mm"', TEXTO.test(estado(c1.id)), estado(c1.id));
+    ver('T10 ... esAnulado lo reconoce', ctx.esAnulado(estado(c1.id)) === true);
+    const filasDespues = JSON.parse(copia());
+    const iC1 = hojas.pedidos_cabecera.indexOf(filaCab(c1.id));
+    filasDespues[0][iC1][C('estado')] = filasAntes[0][iC1][C('estado')];
+    ver('T10 ... no cambio ninguna otra celda (cabecera, lineas, observaciones)', igual(filasDespues, filasAntes));
+    const rg = hojas.registro_guardados[hojas.registro_guardados.length - 1];
+    ver('T10 ... queda en registro_guardados, con la version v58', hojas.registro_guardados.length === nReg + 1 &&
+      rg[1] === c1.id && rg[2] === 'CLI-1' && rg[7] === 'descartado desde la app por V1' && rg[8] === 'v58-descartar', JSON.stringify(rg));
+    const iLock = lecturas.findIndex(x => x[0] === '*' && x[1] === 'waitLock');
+    const iLee = lecturas.findIndex(x => x[0] === 'pedidos_cabecera' && x[1] === 'getDataRange');
+    const iSuelta = lecturas.findIndex(x => x[0] === '*' && x[1] === 'releaseLock');
+    ver('T10 ... lee la cabecera dentro del bloqueo (el de guardar_pedido)', iLock >= 0 && iLee > iLock && iSuelta > iLee, JSON.stringify(lecturas));
+
+    // Sale de todo
+    ver('T10 sale de la bandeja; los otros siguen', !pendIds().includes(c1.id) && pendIds().includes(c2.id) && pendIds().includes(c3.id));
+    const det = ctx.accionPedidoDetalle({ token: 'vend', id: c2.id, grupo: true, avisos: true });
+    const idsGrupo = (det.pedidos || []).map(x => x.id);
+    const idsOtros = (det.avisos?.otrosPendientes || det.otrosPendientes || []).map(x => x.id);
+    ver('T10 sale del grupo', det.ok && idsGrupo.includes(c2.id) && !idsGrupo.includes(c1.id), JSON.stringify(idsGrupo));
+    ver('T10 sale de los avisos (otros pendientes)', !idsOtros.includes(c1.id), JSON.stringify(idsOtros));
+    ver('T10 pedido_detalle del descartado: descartado', igual(ctx.accionPedidoDetalle({ token: 'vend', id: c1.id }), { ok: false, error: 'descartado' }));
+    ver('T10 ... tambien con un anulado a mano', (() => { filaCab(c3.id)[C('estado')] = 'ANULADO por la oficina';
+      const x = ctx.accionPedidoDetalle({ token: 'vend', id: c3.id }); filaCab(c3.id)[C('estado')] = 'recibido'; return igual(x, { ok: false, error: 'descartado' }); })());
+    const imp = ctx.accionPedidosParaImprimir({ token: 'admin' });
+    ver('T10 no esta en la impresion', imp.ok && !JSON.stringify(imp).includes(c1.id), JSON.stringify(imp).slice(0, 200));
+    ver('T10 ver_pedido: anulado (como uno anulado a mano)', ctx.accionVerPedido({ token: 'vend', id: c1.id }).error === 'anulado');
+    const pc = ctx.accionPedidosDeCliente({ token: 'vend', cuenta: '100', periodo: '3meses' });
+    ver('T10 no esta en los pedidos del cliente', pc.ok && !(pc.pedidos || []).some(x => x.id === c1.id), JSON.stringify(pc).slice(0, 200));
+
+    // El cliente no se entera de nada
+    const misDespues = ctx.accionMisPedidosRecientes({ token: 'cli' });
+    ver('T10 el cliente: Mis pedidos identico antes y despues del descarte', igual(misDespues, misAntes), JSON.stringify(misDespues).slice(0, 300));
+    ver('T10 ... y nada dice anulado ni descartado', !/anul|descart/i.test(JSON.stringify(misDespues)));
+    ver('T10 ... el cliente tampoco puede pedir la bandeja ni el detalle',
+      ctx.accionPedidosPendientes({ token: 'cli' }).ok === false && ctx.accionPedidoDetalle({ token: 'cli', id: c1.id }).ok === false);
+
+    // Reintento
+    antes = copia();
+    const nReg2 = hojas.registro_guardados.length;
+    r = desc(c1.id);
+    ver('T10 descartar otra vez (reintento): ok con yaEstaba, sin escribir', igual(r, { ok: true, id: c1.id, numero: 'CLI-1', yaEstaba: true }) &&
+      copia() === antes && hojas.registro_guardados.length === nReg2, JSON.stringify(r));
+    filaCab(c2.id)[C('estado')] = 'anulado';
+    ver('T10 uno anulado a mano: tambien yaEstaba, y no se pisa lo escrito', desc(c2.id).yaEstaba === true && estado(c2.id) === 'anulado');
+    filaCab(c2.id)[C('estado')] = 'recibido';
+
+    // Columna O con otro texto: no se pisa
+    for (const v of ['falta_cuenta', 'en preparacion', 'Revisar con Juan']) {
+      filaCab(c2.id)[C('estado')] = v;
+      antes = copia();
+      r = desc(c2.id);
+      ver(`T10 O con "${v}": estado_ocupado, sin escribir`, igual(r, { ok: false, error: 'estado_ocupado', numero: 'CLI-2' }) && copia() === antes, JSON.stringify(r));
+    }
+    filaCab(c2.id)[C('estado')] = '';
+    ver('T10 O vacia: se descarta', desc(c2.id).ok === true && TEXTO.test(estado(c2.id)), estado(c2.id));
+
+    // Un pedido que cargo un vendedor: no es del cliente
+    const casa = pedido(1); guardar(casa, 'vend');
+    antes = copia();
+    ver('T10 un pedido cargado por el vendedor: no_es_del_cliente, sin escribir',
+      igual(desc(casa.id), { ok: false, error: 'no_es_del_cliente', numero: 'APP-1' }) && copia() === antes, JSON.stringify(desc(casa.id)));
+
+    // Ya revisado: se rechaza y dice en que revision quedo
+    const rev3 = pedido(2, { idOrigen: c3.id, revision: 1 });
+    ver('T10 (premisa) se revisa c3', guardar(rev3).ok);
+    antes = copia();
+    r = desc(c3.id);
+    ver('T10 ya revisado: ya_revisado con el numero de la revision, sin escribir',
+      igual(r, { ok: false, error: 'ya_revisado', numero: 'CLI-3', revision: 'APP-2' }) && copia() === antes, JSON.stringify(r));
+    filaCab(rev3.id)[C('estado')] = 'anulado';
+    ver('T10 con la revision anulada (vuelve a la bandeja): se puede descartar', pendIds().includes(c3.id) && desc(c3.id).ok === true &&
+      !pendIds().includes(c3.id));
+
+    // Admin, y el pedido de la cuenta de prueba
+    const c4 = pedido(1), c5 = pedido(1); [c4, c5].forEach(x => guardar(x, 'cli'));
+    filaCab(c5.id)[C('cliente')] = '999'; filaCab(c5.id)[C('usuario')] = '999';
+    antes = copia();
+    ver('T10 el pedido de la cuenta de prueba: el vendedor no (no_autorizado)', igual(desc(c5.id), { ok: false, error: 'no_autorizado' }) && copia() === antes);
+    ver('T10 ... un admin si', desc(c5.id, 'admin').ok === true && /^Anulado: descartado desde la app por ADM el /.test(estado(c5.id)), estado(c5.id));
+    ver('T10 un admin descarta un pedido de cualquier cliente', desc(c4.id, 'admin').ok === true);
+
+    // Verificacion: la escritura no queda (fantasma dos veces)
+    const c6 = pedido(1); guardar(c6, 'cli');
+    falla('pedidos_cabecera', 'setValue', { fantasma: true, veces: 2 });
+    r = desc(c6.id);
+    ver('T10 la escritura no queda (dos veces): verificacion_fallida, y queda registrado',
+      igual(r, { ok: false, error: 'verificacion_fallida', numero: r.numero }) && estado(c6.id) === 'recibido' &&
+      hojas.registro_guardados[hojas.registro_guardados.length - 1][7] === 'error: descarte no verificado', JSON.stringify(r));
+    falla('pedidos_cabecera', 'setValue', { fantasma: true, veces: 1 });
+    ver('T10 una vez fantasma: la segunda pasada la escribe', desc(c6.id).ok === true && TEXTO.test(estado(c6.id)));
+
+    // La respuesta de la bandeja: descartar solo para admin y vendedor
+    ver('T10 bandeja: descartar true para vendedor y admin',
+      ctx.accionPedidosPendientes({ token: 'vend' }).descartar === true && ctx.accionPedidosPendientes({ token: 'admin' }).descartar === true);
+    ver('T10 bandeja: descartar false para la oficina', ctx.accionPedidosPendientes({ token: 'ofi' }).descartar === false);
+
+    // ---------- guardar_pedido: origen descartado ----------
+    reiniciar();
+    conCfg({ clientes_carrito: '100' });
+    const d1 = pedido(2), d2 = pedido(1), d3 = pedido(1);
+    [d1, d2, d3].forEach(x => guardar(x, 'cli'));
+    ver('T10 (premisa) se descarta d1', desc(d1.id).ok === true);
+    const nCab = hojas.pedidos_cabecera.length, nLin = hojas.pedidos_lineas.length, nObs = hojas.pedidos_observaciones.length;
+    antes = copia();
+    const nReg3 = hojas.registro_guardados.length;
+    const revD1 = pedido(2, { idOrigen: d1.id, revision: 1, observaciones: [{ clave: '113', items: [{ sku: 'SKU1', cantidad: 1 }] }] });
+    r = guardar(revD1);
+    ver('T10 guardar una revision de un pedido descartado: origen_descartado con su numero',
+      igual(r, { ok: false, error: 'origen_descartado', numero: 'CLI-1', id: revD1.id }), JSON.stringify(r));
+    ver('T10 ... no escribio nada (ni cabecera, ni lineas, ni observaciones)', copia() === antes &&
+      hojas.pedidos_cabecera.length === nCab && hojas.pedidos_lineas.length === nLin && hojas.pedidos_observaciones.length === nObs);
+    const rg3 = hojas.registro_guardados[hojas.registro_guardados.length - 1];
+    ver('T10 ... queda en registro_guardados', hojas.registro_guardados.length === nReg3 + 1 && rg3[7] === 'origen_descartado CLI-1', JSON.stringify(rg3));
+    ver('T10 ... el contador no avanzo', props.ultimo_numero_pedido === undefined || !hojas.pedidos_cabecera.some(x => x[0] === revD1.id));
+    const revGrupo = pedido(2, { idOrigen: d2.id + ',' + d1.id, revision: 1 });
+    r = guardar(revGrupo);
+    ver('T10 una revision de varios con uno descartado: origen_descartado con el descartado', r.ok === false &&
+      r.error === 'origen_descartado' && r.numero === 'CLI-1' && !hojas.pedidos_cabecera.some(x => x[0] === revGrupo.id), JSON.stringify(r));
+    filaCab(d3.id)[C('estado')] = '  anulado a mano';
+    r = guardar(pedido(1, { idOrigen: d3.id, revision: 1 }));
+    ver('T10 un origen anulado a mano (otra forma de la gramatica): origen_descartado', r.error === 'origen_descartado' && r.numero === 'CLI-3', JSON.stringify(r));
+    // Revisado y despues anulado a mano: responde como siempre (origen_ya_revisado va antes)
+    filaCab(d3.id)[C('estado')] = 'recibido';
+    const revD3 = pedido(1, { idOrigen: d3.id, revision: 1 });
+    ver('T10 (premisa) se revisa d3', guardar(revD3).ok);
+    filaCab(d3.id)[C('estado')] = 'anulado';
+    r = guardar(pedido(1, { idOrigen: d3.id, revision: 1 }));
+    ver('T10 un origen ya revisado y anulado a mano: origen_ya_revisado, como hoy', r.error === 'origen_ya_revisado', JSON.stringify(r));
+    // El reintento de una revision ya guardada cuyo origen se anulo despues a mano: duplicado, como hoy
+    r = guardar(revD3);
+    ver('T10 el reintento de una revision ya guardada: duplicado, como hoy', r.ok === true && r.duplicado === true, JSON.stringify(r));
+
+    // ---------- recuperar desde la planilla: "recibido" en la columna O ----------
+    // El procedimiento del usuario si alguien descarta el pedido equivocado: escribir
+    // "recibido" a mano en la columna O. Tiene que bastar esa celda: el pedido vuelve
+    // a la bandeja entero (lineas, numero, todo igual que antes del descarte). Lo
+    // unico que queda del descarte es su fila en registro_guardados (solo registro)
+    reiniciar();
+    conCfg({ clientes_carrito: '100', clientes_mis_pedidos: '100', unificar_pedidos: 'si', avisos_pedidos: 'si' });
+    const q1 = pedido(3), q2 = pedido(2), q3 = pedido(1);
+    [q1, q2, q3].forEach(x => guardar(x, 'cli'));
+    const fotoR = () => JSON.stringify({ cab: hojas.pedidos_cabecera, lin: hojas.pedidos_lineas, obs: hojas.pedidos_observaciones,
+      altas: hojas.altas_clientes });
+    const vistas = () => ({
+      bandeja: ctx.accionPedidosPendientes({ token: 'vend' }),
+      detalle: ctx.accionPedidoDetalle({ token: 'vend', id: q1.id, grupo: true, avisos: true }),
+      detalleOtro: ctx.accionPedidoDetalle({ token: 'vend', id: q2.id, grupo: true, avisos: true }),
+      ver: ctx.accionVerPedido({ token: 'vend', id: q1.id }),
+      delCliente: ctx.accionPedidosDeCliente({ token: 'vend', cuenta: '100', periodo: '3meses' }),
+      imprimir: ctx.accionPedidosParaImprimir({ token: 'admin' }),
+      misPedidosCliente: ctx.accionMisPedidosRecientes({ token: 'cli' })
+    });
+    const hojasAntesR = fotoR(), vistasAntesR = vistas();
+    const nRegR = hojas.registro_guardados.length;
+    ver('T10 recuperar (premisa) q1 en la bandeja, con su numero y sus 3 lineas',
+      vistasAntesR.bandeja.pedidos.some(x => x.id === q1.id && x.numero === 'CLI-1' && x.lineas === 3) && vistasAntesR.detalle.ok);
+    ver('T10 recuperar (premisa) se descarta desde la app y sale de la bandeja', desc(q1.id).ok === true &&
+      TEXTO.test(estado(q1.id)) && !pendIds().includes(q1.id));
+    // La recuperacion: SOLO la celda de la columna O, a mano
+    filaCab(q1.id)[C('estado')] = 'recibido';
+    ver('T10 recuperar: con "recibido" en O, las hojas quedan identicas a antes del descarte (cabecera, lineas, observaciones, altas)',
+      fotoR() === hojasAntesR);
+    const vistasDespuesR = vistas();
+    for (const k of Object.keys(vistasAntesR)) {
+      ver(`T10 recuperar: ${k} identico a antes del descarte`, igual(vistasDespuesR[k], vistasAntesR[k]),
+        JSON.stringify(vistasDespuesR[k]).slice(0, 200) + ' | ' + JSON.stringify(vistasAntesR[k]).slice(0, 200));
+    }
+    ver('T10 recuperar: vuelve a la bandeja con el mismo numero, articulos y total',
+      vistasDespuesR.bandeja.pedidos.some(x => x.id === q1.id && x.numero === 'CLI-1' && x.lineas === 3 && x.total === 1200));
+    ver('T10 recuperar: lo unico que queda del descarte es su fila en registro_guardados',
+      hojas.registro_guardados.length === nRegR + 1 && hojas.registro_guardados[nRegR][7] === 'descartado desde la app por V1');
+    // Y sigue andando como cualquier pedido pendiente
+    const revQ1 = pedido(3, { idOrigen: q1.id, revision: 1 });
+    r = guardar(revQ1);
+    ver('T10 recuperar: despues se puede revisar (la revision se guarda con su origen)', r.ok === true &&
+      filaCab(revQ1.id)[C('id_pedido_origen')] === q1.id && !pendIds().includes(q1.id), JSON.stringify(r));
+    ver('T10 recuperar: otro se puede descartar, recuperar y descartar de nuevo', desc(q2.id).ok === true &&
+      (filaCab(q2.id)[C('estado')] = 'recibido') && pendIds().includes(q2.id) && desc(q2.id).ok === true && !pendIds().includes(q2.id));
+    // La revision que se rechazo mientras estaba descartado: al recuperarlo, el reintento se guarda
+    ver('T10 recuperar (premisa) se descarta q3', desc(q3.id).ok === true);
+    const revQ3 = pedido(1, { idOrigen: q3.id, revision: 1 });
+    ver('T10 recuperar (premisa) su revision se rechaza mientras esta descartado', guardar(revQ3).error === 'origen_descartado');
+    filaCab(q3.id)[C('estado')] = 'recibido';
+    r = guardar(revQ3);
+    ver('T10 recuperar: recuperado, el reintento de esa misma revision se guarda (Reintentar del carrito)', r.ok === true && !r.duplicado,
+      JSON.stringify(r));
+
+    // ---------- guardar_pedido sin el control nuevo: exactamente igual ----------
+    // El mismo Codigo.gs sin el bloque de la tanda 10 en guardar_pedido, en otro
+    // contexto con los mismos simuladores. Cada escenario corre en los dos desde
+    // cero y se compara todo: respuestas, hojas, contador y lecturas
+    const fuente = fs.readFileSync(archivo, 'utf8').replace(/\r\n/g, '\n');
+    const ini = fuente.indexOf('    // Tanda 10: un pedido del cliente descartado (columna O anulada');
+    const finRet = fuente.indexOf("error: 'origen_descartado'", ini);
+    const fin = finRet > 0 ? fuente.indexOf('\n    }\n', finRet) + '\n    }\n'.length : -1;
+    ver('T10 (premisa) se encontro el bloque nuevo de guardar_pedido', ini > 0 && finRet > ini && fin > finRet);
+    const sinBloque = fuente.slice(0, ini) + fuente.slice(fin);
+    ver('T10 (premisa) sin el bloque no queda origen_descartado en guardar_pedido', !sinBloque.slice(sinBloque.indexOf('function accionGuardarPedido'),
+      sinBloque.indexOf('function', sinBloque.indexOf('function accionGuardarPedido') + 30)).includes('origen_descartado'));
+    const ctxSin = vm.createContext({ console: ctx.console, Logger: ctx.Logger, SpreadsheetApp: ctx.SpreadsheetApp,
+      LockService: ctx.LockService, PropertiesService: ctx.PropertiesService, Utilities: ctx.Utilities,
+      CacheService: ctx.CacheService, ContentService: ctx.ContentService });
+    vm.runInContext(sinBloque, ctxSin);
+    for (const k of ['verificarToken', 'getFinanzasCliente', 'getConfig', 'buscarUsuario', 'getObservaciones']) ctxSin[k] = ctx[k];
+    // Las fechas y la duracion cambian de una corrida a otra: se comparan como tales
+    const esFechaV = v => Object.prototype.toString.call(v) === '[object Date]';
+    const normal = x => JSON.stringify(x, function (k, v) { return esFechaV(this[k]) ? 'FECHA' : v; })
+      .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z/g, 'FECHA');
+    const foto = () => normal({ cab: hojas.pedidos_cabecera, lin: hojas.pedidos_lineas, obs: hojas.pedidos_observaciones,
+      altas: hojas.altas_clientes, reg: hojas.registro_guardados.map(f => f.slice(0, 8).concat([f[8]])), props, lecturas, registro });
+    const clon = o => JSON.parse(JSON.stringify(o));
+    const enCon = (c, ped, token = 'vend') => c.accionGuardarPedido({ token, pedido: clon(ped) });
+    const anularAMano = id => () => { filaCab(id)[C('estado')] = 'Anulado: a mano'; return 'a mano'; };
+    // Cada escenario: pasos (c => respuesta). Los pedidos se arman una vez: los mismos ids en las dos corridas
+    const P = (n, extra) => pedido(n, extra);
+    const e1 = [P(3), P(2, { descuentoTotal: 7, descuentoExtra: 5, totalNeto: 700 })];
+    const e2 = P(2, { observaciones: [{ clave: '113', items: [{ sku: 'A1', cantidad: 2 }] }, { clave: 'PAGA', items: [] }], obsLibre: 'ver' });
+    const e3c = [P(1), P(2), P(1), P(2)];
+    const e3x = P(1);   // otro pedido del cliente, anulado a mano: no es origen de nadie
+    const e3r = P(2, { idOrigen: e3c[0].id, revision: 1 });
+    const e3g = P(3, { idOrigen: e3c[1].id + ', ' + e3c[2].id, revision: 1 });
+    const e3n = P(1);
+    const e3y = P(1, { idOrigen: e3c[0].id, revision: 1 });   // origen ya revisado
+    const e4i = P(2); e4i.lineas[1].cantidad = 0;               // cantidad_invalida
+    const e5 = P(4);                                             // con fallas de Google en el camino
+    const escenarios = [
+      ['pedido del vendedor, sin origenes, y su reintento', [c => enCon(c, e1[0]), c => enCon(c, e1[1]), c => enCon(c, e1[0])]],
+      ['pedido con observaciones', [c => enCon(c, e2)]],
+      ['pedidos del cliente, revisiones de uno y de dos (con un anulado ajeno en la hoja), uno sin origen y un origen ya revisado',
+        [...e3c.map(x => c => enCon(c, x, 'cli')), c => enCon(c, e3x, 'cli'), anularAMano(e3x.id),
+          c => enCon(c, e3r), c => enCon(c, e3g), c => enCon(c, e3n), c => enCon(c, e3y), c => enCon(c, e3r)]],
+      ['cantidad invalida', [c => enCon(c, e4i)]],
+      ['fallas transitorias y fantasma de Google', [() => { falla('pedidos_lineas', 'setValues'); falla('pedidos_cabecera', 'appendRow', { fantasma: true }); return 'fallas'; },
+        c => enCon(c, e5), c => enCon(c, e5)]],
+    ];
+    for (const [nombre, pasos] of escenarios) {
+      const fotos = [];
+      for (const c of [ctx, ctxSin]) {
+        reiniciar();
+        conCfg({ clientes_carrito: '100' });
+        ctxSin.getConfig = ctx.getConfig;
+        const resp = pasos.map(f => f(c));
+        fotos.push({ resp: normal(resp), hojas: foto() });
+      }
+      ver(`T10 igual que sin el control nuevo: ${nombre} (respuestas)`, fotos[0].resp === fotos[1].resp, fotos[0].resp + ' | ' + fotos[1].resp);
+      ver(`T10 igual que sin el control nuevo: ${nombre} (hojas, contador, lecturas y escrituras)`, fotos[0].hojas === fotos[1].hojas,
+        fotos[0].hojas.length + ' vs ' + fotos[1].hojas.length);
+      // Lo que tiene que haber pasado: las revisiones con P escrita, el origen ya revisado rechazado
+      if (nombre.startsWith('pedidos del cliente')) {
+        const rr = JSON.parse(fotos[0].resp);
+        ver('T10 (premisa) las revisiones se guardaron con su origen y el ya revisado se rechazo',
+          rr.filter(x => x.error === 'origen_ya_revisado').length === 1 && rr[rr.length - 1].duplicado === true &&
+          fotos[0].hojas.includes(e3c[1].id + ',' + e3c[2].id), fotos[0].resp);
+      }
+      if (nombre.startsWith('cantidad')) ver('T10 (premisa) cantidad invalida rechazada', JSON.parse(fotos[0].resp)[0].error === 'cantidad_invalida');
+      ver(`T10 (premisa) ${nombre}: todo se guardo como corresponde`, JSON.parse(fotos[0].resp).every(x => x === 'a mano' || x === 'fallas' ||
+        x.ok === true || x.error === 'origen_ya_revisado' || x.error === 'cantidad_invalida'), fotos[0].resp);
+    }
+  } catch (e) {
+    ver('T10: la seccion se corto con un error de JavaScript: ' + String((e && e.stack) || e).slice(0, 400), false);
+  } finally {
+    ctx.getConfig = configT10;
+  }
+  console.log(`Casos de la tanda 10: ${ok + fallas - antesT10}`);
 }
 
 console.log(`\n${ok}/${ok + fallas} pruebas bien`);
