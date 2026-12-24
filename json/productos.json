@@ -12069,6 +12069,16 @@
       "F": 89346.72
     }
   },
+  "BM6269": {
+    "name": "MECHA ACERO RAPIDO  1.00mm   BREMEN",
+    "category": "8.MECHA A/RAPIDO BREMEN",
+    "bulk": 10.0,
+    "prices": {
+      "D": 1288.28,
+      "E": 1387.37,
+      "F": 1189.18
+    }
+  },
   "BM6273": {
     "name": "MECHA ACERO RAPIDO  2.00mm   BREMEN",
     "category": "8.MECHA A/RAPIDO BREMEN",
@@ -15472,7 +15482,7 @@
   "BM7612": {
     "name": "CINTA METRICA 3mtx19mm Qa.       BREMEN",
     "category": "8.CINTA METRICA BREMEN",
-    "bulk": 0.0,
+    "bulk": 1.0,
     "prices": {
       "D": 12774.81,
       "E": 13757.49,
@@ -15482,7 +15492,7 @@
   "BM7613": {
     "name": "CINTA METRICA 5mtx25mm Qa.       BREMEN",
     "category": "8.CINTA METRICA BREMEN",
-    "bulk": 0.0,
+    "bulk": 1.0,
     "prices": {
       "D": 19975.16,
       "E": 21511.71,
@@ -15492,7 +15502,7 @@
   "BM7614": {
     "name": "CINTA METRICA 8mtx25mm Qa.       BREMEN",
     "category": "8.CINTA METRICA BREMEN",
-    "bulk": 0.0,
+    "bulk": 1.0,
     "prices": {
       "D": 31704.75,
       "E": 34143.58,
@@ -16229,6 +16239,26 @@
       "F": 38.61
     }
   },
+  "BMBMA06015": {
+    "name": "BULON GRADO METRIC 6x1.00x15mm BREMEN",
+    "category": "6.BUL.GRADO METRIC.06MA",
+    "bulk": 500.0,
+    "prices": {
+      "D": 42.44,
+      "E": 45.7,
+      "F": 39.17
+    }
+  },
+  "BMBMA06020": {
+    "name": "BULON GRADO METRIC 6x1.00x20mm BREMEN",
+    "category": "6.BUL.GRADO METRIC.06MA",
+    "bulk": 500.0,
+    "prices": {
+      "D": 47.57,
+      "E": 51.23,
+      "F": 43.91
+    }
+  },
   "BMBMA08030": {
     "name": "BULON GRADO METRIC 8x1.25x30mm BREMEN",
     "category": "6.BUL.GRADO METRIC.06MA",
@@ -16237,6 +16267,36 @@
       "D": 113.69,
       "E": 122.44,
       "F": 104.94
+    }
+  },
+  "BMBMA08040": {
+    "name": "BULON GRADO METRIC 8x1.25x40mm BREMEN",
+    "category": "6.BUL.GRADO METRIC.06MA",
+    "bulk": 300.0,
+    "prices": {
+      "D": 139.2,
+      "E": 149.91,
+      "F": 128.49
+    }
+  },
+  "BMBMA08050": {
+    "name": "BULON GRADO METRIC 8x1.25x50mm BREMEN",
+    "category": "6.BUL.GRADO METRIC.06MA",
+    "bulk": 250.0,
+    "prices": {
+      "D": 165.61,
+      "E": 178.35,
+      "F": 152.87
+    }
+  },
+  "BMBMA08060": {
+    "name": "BULON GRADO METRIC 8x1.25x60mm BREMEN",
+    "category": "6.BUL.GRADO METRIC.06MA",
+    "bulk": 175.0,
+    "prices": {
+      "D": 205.69,
+      "E": 221.51,
+      "F": 189.87
     }
   },
   "BON0009340": {
@@ -24054,9 +24114,9 @@
     "category": "7.BARNIZ MARINO DISTINCIO",
     "bulk": 6.0,
     "prices": {
-      "D": 0.0,
-      "E": 0.0,
-      "F": 0.0
+      "D": 7695.38,
+      "E": 8287.33,
+      "F": 7103.42
     }
   },
   "DIST022300003": {
@@ -31674,9 +31734,9 @@
     "category": "8.MAQ.CORTA.CESPED/ACCESO",
     "bulk": 100.0,
     "prices": {
-      "D": 1832.83,
-      "E": 1973.82,
-      "F": 1691.84
+      "D": 1906.88,
+      "E": 2053.57,
+      "F": 1760.2
     }
   },
   "EGRU 02": {
@@ -31684,9 +31744,9 @@
     "category": "8.MAQ.CORTA.CESPED/ACCESO",
     "bulk": 1.0,
     "prices": {
-      "D": 3017.69,
-      "E": 3249.82,
-      "F": 2785.56
+      "D": 3138.03,
+      "E": 3379.42,
+      "F": 2896.64
     }
   },
   "EGRU 03": {
@@ -31694,9 +31754,9 @@
     "category": "8.MAQ.CORTA.CESPED/ACCESO",
     "bulk": 10.0,
     "prices": {
-      "D": 4869.03,
-      "E": 5243.57,
-      "F": 4494.49
+      "D": 5063.79,
+      "E": 5453.32,
+      "F": 4674.27
     }
   },
   "EGRU 04": {
@@ -31704,9 +31764,9 @@
     "category": "8.CHANGUITO y RUEDAS",
     "bulk": 10.0,
     "prices": {
-      "D": 2777.01,
-      "E": 2990.63,
-      "F": 2563.4
+      "D": 2888.1,
+      "E": 3110.26,
+      "F": 2665.93
     }
   },
   "EGRZ 01": {
@@ -33437,6 +33497,16 @@
       "D": 7108.52,
       "E": 7655.33,
       "F": 6561.71
+    }
+  },
+  "EVOL0055": {
+    "name": "KIT TERRAJA PARA TALADRO 1/2\"a 3/4\" ROTTWEILE",
+    "category": "1.KIT TERRAJA PARA TALAD",
+    "bulk": 1.0,
+    "prices": {
+      "D": 8293.9,
+      "E": 8931.89,
+      "F": 7847.3
     }
   },
   "EVOL0056": {
@@ -43434,9 +43504,9 @@
     "category": "8.MAQ.CORTA.CESPED/ACCE.",
     "bulk": 1.0,
     "prices": {
-      "D": 850895.58,
-      "E": 916349.09,
-      "F": 785442.08
+      "D": 533476.85,
+      "E": 574513.54,
+      "F": 492440.17
     }
   },
   "GAG4950AR": {
@@ -51014,9 +51084,9 @@
     "category": "8.MASILLA P/VIDRIOS",
     "bulk": 12.0,
     "prices": {
-      "D": 1781.61,
-      "E": 1918.65,
-      "F": 1644.56
+      "D": 1906.33,
+      "E": 2052.97,
+      "F": 1759.69
     }
   },
   "KIMERMAS500": {
@@ -67334,9 +67404,9 @@
     "category": "8.RASTRILLO DE METAL",
     "bulk": 12.0,
     "prices": {
-      "D": 7137.81,
-      "E": 7686.88,
-      "F": 6588.75
+      "D": 8154.54,
+      "E": 8781.81,
+      "F": 7527.27
     }
   },
   "MOI4012": {
@@ -68389,16 +68459,6 @@
       "F": 1071.73
     }
   },
-  "OR2055": {
-    "name": "OBTURADOR UNIVERSAL ROJO CON GOMA OR",
-    "category": "1.OBTURADORES",
-    "bulk": 100.0,
-    "prices": {
-      "D": 1829.35,
-      "E": 1970.07,
-      "F": 1688.63
-    }
-  },
   "OR206": {
     "name": "REJA ACERO ABIERTA EMBUDO 10x10cmOR",
     "category": "1.REJA DE ACERO P/PISO",
@@ -68797,6 +68857,16 @@
       "D": 843.46,
       "E": 908.34,
       "F": 778.58
+    }
+  },
+  "OR80008": {
+    "name": "OBTURADOR UNIVERSAL AMARILLO PS   OR",
+    "category": "1.OBTURADORES",
+    "bulk": 100.0,
+    "prices": {
+      "D": 2817.07,
+      "E": 3033.77,
+      "F": 2600.37
     }
   },
   "OR84": {
@@ -91042,7 +91112,7 @@
   "TUBF 6110": {
     "name": "CUPLA REF LISA  110mm TUBOFORTE",
     "category": "2.ACC.DESAGUE TUBOFORTE",
-    "bulk": 0.0,
+    "bulk": 1.0,
     "prices": {
       "D": 2276.82,
       "E": 2451.96,
