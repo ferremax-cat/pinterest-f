@@ -890,7 +890,7 @@ function calcularSemaforo(lineas, cupo, totalNeto) {
 
 // "El servicio Hojas de calculo fallo al acceder al documento" y parecidos:
 // se reintenta dentro del mismo bloqueo, con pausas cortas (3 intentos)
-const VERSION_API = 'v57-lector-config';
+const VERSION_API = 'v58-descartar';
 // Registro de cada guardado (solo se agregan filas). Si la hoja no existe se
 // omite: se crea una vez desde el editor con crearRegistroGuardados()
 const HOJA_REGISTRO = 'registro_guardados';
@@ -2024,6 +2024,20 @@ function accionGuardarPedido(body) {
       return responder({ ok: false, error: 'origen_ya_revisado', numero: numRev, id: ped.id });
     }
 
+    // Tanda 10: un pedido del cliente descartado (columna O anulada, desde la
+    // app o a mano) no se revisa: si alguno de los origenes de este pedido esta
+    // anulado, se rechaza antes de escribir y se dice cual. Un pedido sin
+    // origenes no entra al bucle. Solo mira las filas de esos origenes, con la
+    // cabecera ya leida: ninguna lectura de mas. Va despues de origen_ya_revisado,
+    // asi un origen revisado y anulado a mano responde como siempre
+    for (let i = 1; origenesPed.length && i < filasCab.length; i++) {
+      if (origenesPed.indexOf(String(filasCab[i][0]).trim()) < 0 || !esAnulado(filasCab[i][14])) continue;
+      const numDesc = etiquetaGuardada(filasCab[i][COL_NUMERO - 1], i);
+      registrarGuardado(ss, { ...reg, fila: i + 1, verificacion: 'origen_descartado ' + numDesc });
+      confirmarEscrituras();
+      return responder({ ok: false, error: 'origen_descartado', numero: numDesc, id: ped.id });
+    }
+
     // Con observaciones, su hoja tiene que estar bien armada antes de escribir nada
     const hObs = obs.length ? hojaObsPedidos(ss) : null;
     if (obs.length && !hObs) {
@@ -2846,7 +2860,116 @@ function accionPedidosPendientes(body) {
   // Tanda 3b-2: para que la bandeja sepa si agrupar por cliente (unificar) y con
   // cuantos dias titular la seccion de los antiguos (diasGrupo, ya validado).
   // Campos agregados: una app que no los conoce los ignora
-  return responder({ ok: true, pedidos, unificar: unificarPedidos(), diasGrupo: diasGrupo() });
+  // Tanda 10: descartar dice que este servidor sabe descartar y que quien
+  // pregunta puede hacerlo (admin o vendedor). La app muestra el boton solo asi
+  return responder({ ok: true, pedidos, unificar: unificarPedidos(), diasGrupo: diasGrupo(),
+    descartar: ROLES_DESCARTAR.includes(String(p.rol || '').trim()) });
+}
+
+// ---------- descartar un pedido del cliente (tanda 10, v58) ----------
+
+// Quienes descartan un pedido del cliente desde la bandeja: la oficina no
+const ROLES_DESCARTAR = ['admin', 'vendedor_estandar'];
+
+/**
+ * Texto de la columna O (estado) de un pedido descartado. Empieza con
+ * "Anulado": la gramatica de esAnulado, asi sale de la bandeja, del grupo, de
+ * los avisos, de la impresion y de las vistas del personal igual que uno
+ * anulado a mano. quien: el codigo de quien lo descarto (nunca su clave)
+ */
+function textoDescartado(quien, fecha) {
+  return 'Anulado: descartado desde la app por ' + quien + ' el ' +
+    Utilities.formatDate(fecha, 'America/Argentina/Buenos_Aires', 'dd/MM/yyyy HH:mm');
+}
+
+/**
+ * Descarta un pedido del cliente que no se va a preparar: escribe en la
+ * columna O el texto de textoDescartado. Sin motivo y sin deshacer desde la
+ * app (se corrige en la planilla). Solo admin y vendedor (de un cliente suyo;
+ * el de prueba, solo un admin); solo un pedido que cargo el cliente (la regla
+ * de la bandeja: usuario = cuenta), sin revision vigente y con la columna O
+ * como la deja guardar_pedido ('recibido') o vacia: otro texto no se pisa.
+ * Dentro del mismo bloqueo que guardar_pedido: un descarte y una revision del
+ * mismo pedido nunca se cruzan (gana el primero: el otro recibe ya_revisado u
+ * origen_descartado). Un reintento de uno ya anulado responde ok con yaEstaba.
+ * Nada de esto llega al cliente: mis_pedidos_recientes no lee la columna O
+ */
+function accionDescartarPedido(body) {
+  const p = verificarToken(body.token);
+  if (!p) return responder({ ok: false, error: 'token_invalido' });
+  const rol = String(p.rol || '').trim();
+  if (!ROLES_DESCARTAR.includes(rol)) return responder({ ok: false, error: 'rol_sin_permiso' });
+  const id = String(body.id || '').trim();
+  if (!id) return responder({ ok: false, error: 'sin_ids' });
+
+  const inicio = Date.now();
+  const ss = SpreadsheetApp.openById(PLANILLA_ID);
+  const hCab = ss.getSheetByName('pedidos_cabecera');
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(20000);
+
+    const cab = hCab.getDataRange().getValues();
+    const enc = cab[0].map(x => String(x).trim());
+    const corridas = cabeceraCorrida(enc);
+    if (corridas) {
+      console.warn('descartar_pedido: columnas corridas en pedidos_cabecera: ' + corridas);
+      return responder({ ok: false, error: 'columnas_corridas' });
+    }
+    const I = indicesCambio(enc);
+    let i = 1;
+    while (i < cab.length && String(cab[i][0]).trim() !== id) i++;
+    if (i >= cab.length) return responder({ ok: false, error: 'no_encontrado' });
+    const f = cab[i];
+    const cliente = String(f[2]).trim();
+    const numero = etiquetaGuardada(f[COL_NUMERO - 1], i);
+
+    // Solo un pedido que cargo el cliente (la regla de filasPendientes)
+    if (String(f[5]).trim() !== cliente) return responder({ ok: false, error: 'no_es_del_cliente', numero });
+    // Un vendedor, solo los de sus clientes; el de prueba, solo un admin
+    if (rol === 'vendedor_estandar') {
+      const datos = getFinanzasCliente(cliente);
+      if (!datos || datos.vendedor !== p.cod) return responder({ ok: false, error: 'no_autorizado' });
+    }
+    if (rol !== 'admin' && esPedidoPrueba(f[COL_NUMERO - 1], cliente, cuentaPrueba())) {
+      return responder({ ok: false, error: 'no_autorizado' });
+    }
+    // Ya anulado: un reintento (la respuesta se perdio) o lo anularon a mano
+    if (esAnulado(f[I.estado])) return responder({ ok: true, id, numero, yaEstaba: true });
+    const est = String(f[I.estado] === null || f[I.estado] === undefined ? '' : f[I.estado]).trim();
+    if (est !== '' && est !== 'recibido') return responder({ ok: false, error: 'estado_ocupado', numero });
+    // Ya revisado: descartar el original no frena la revision y borraria el rastro
+    for (let k = 1; k < cab.length; k++) {
+      if (esAnulado(cab[k][I.estado]) || origenesDe(cab[k][15]).indexOf(id) < 0) continue;
+      return responder({ ok: false, error: 'ya_revisado', numero, revision: etiquetaGuardada(cab[k][COL_NUMERO - 1], k) });
+    }
+
+    const texto = textoDescartado(String(p.cod || ''), new Date());
+    const reg = { inicio, id, numero, cuenta: cliente, lineas: Number(f[7]) || 0, neto: Number(f[10]) || 0, fila: i + 1 };
+    let bien = false;
+    for (let pasada = 1; pasada <= 2 && !bien; pasada++) {
+      conReintentos(() => {
+        hCab.getRange(i + 1, I.estado + 1).setValue(texto);
+        SpreadsheetApp.flush();
+      }, 'descartar_pedido');
+      const r = hCab.getRange(i + 1, 1, 1, I.estado + 1).getValues()[0];
+      bien = String(r[0]).trim() === id && esAnulado(r[I.estado]);
+      if (!bien) console.warn('descartar_pedido: verificacion ' + pasada + ' ' + id);
+    }
+    if (!bien) {
+      registrarGuardado(ss, { ...reg, verificacion: 'error: descarte no verificado' });
+      confirmarEscrituras();
+      return responder({ ok: false, error: 'verificacion_fallida', numero });
+    }
+    registrarGuardado(ss, { ...reg, verificacion: 'descartado desde la app por ' + String(p.cod || '') });
+    confirmarEscrituras();
+    return responder({ ok: true, id, numero });
+
+  } catch (err) {
+    return responder({ ok: false, error: String(err) });
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
+  }
 }
 
 /**
@@ -2914,6 +3037,10 @@ function accionPedidoDetalle(body) {
     if (!datos || datos.vendedor !== p.cod) return responder({ ok: false, error: 'no_autorizado' });
     vendedorCliente = datos.vendedor;
   }
+
+  // Tanda 10: un pedido descartado (o anulado a mano) ya no se revisa. Pasa con
+  // una bandeja abierta desde antes del descarte
+  if (esAnulado(cabecera[14])) return responder({ ok: false, error: 'descartado' });
 
   let grupo = null;
   if (body.grupo === true && unificarPedidos()) {
@@ -3839,6 +3966,7 @@ function doPost(e) {
     if (accion === 'pedidos_de_cliente') return accionPedidosDeCliente(body);
     if (accion === 'mis_pedidos_recientes') return accionMisPedidosRecientes(body);
     if (accion === 'ver_pedido') return accionVerPedido(body);
+    if (accion === 'descartar_pedido') return accionDescartarPedido(body);
 
     return responder({ ok: false, error: 'accion_desconocida' });
   } catch (err) {
