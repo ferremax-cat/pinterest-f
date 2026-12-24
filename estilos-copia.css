@@ -2015,3 +2015,70 @@ html, body {
         top: 445px !important;
     }
 } */
+
+/* Barra de finanzas: igual en todos los anchos, como en la computadora.
+   Todo limitado a la barra: las reglas sin prefijo de 410 px o menos
+   (.cliente-nombre, .dato-item) tambien le llegan a la lista de clientes
+   del buscador, y esa lista no cambia. */
+
+/* El nombre va primero: anula el order: 1 de 410 px o menos */
+#barra-salud-financiera .cliente-nombre {
+     order: 0;
+}
+
+/* Nombre y cupo pueden achicarse para dejarle lugar a la flecha en el
+   mismo renglon. En celular ya lo tenia (768 px o menos); en la
+   computadora, un nombre muy largo mandaba la flecha abajo */
+#barra-salud-financiera .cliente-info {
+     min-width: 0;
+}
+
+/* Si no entra, el texto se corta con puntos suspensivos y la letra de la
+   lista (que no se achica) queda siempre a la vista */
+#barra-salud-financiera #cliente-nombre {
+     min-width: 0;
+     overflow: hidden;
+     text-overflow: ellipsis;
+     white-space: nowrap;
+}
+
+/* La flecha queda arriba a la derecha y el detalle se abre debajo:
+   anula el order: 2 de 410 px o menos, que la mandaba al final */
+#barra-salud-financiera .boton-expandir {
+     order: 0;
+}
+
+/* "Suele llevar": al menos 30 x 30 para el dedo (era 30 x 28). Solo crece
+   en alto, asi que no le quita lugar al nombre; el renglon ya mide 35 por
+   la flecha */
+#barra-salud-financiera .hab-boton {
+     height: 30px;
+}
+
+/* Celular: el renglon le deja el lugar al nombre, para que el mas largo
+   (20 letras) entre entero hasta en 360 px. Se achica solo el espacio vacio
+   (margenes, separaciones y relleno); el numero del cupo conserva tamano,
+   peso y fondo, y los botones conservan su tamano */
+@media screen and (max-width: 768px) {
+     #barra-salud-financiera .barra-salud-content {
+          padding-left: 6px;
+          padding-right: 6px;
+          gap: 4px;
+     }
+     #barra-salud-financiera .cliente-info {
+          gap: 4px;
+     }
+     #barra-salud-financiera .cliente-nombre {
+          gap: 4px;
+     }
+     #barra-salud-financiera .cliente-lista {
+          margin-left: 0;
+          padding: 2px 5px;
+     }
+     #barra-salud-financiera .cupo-valor {
+          padding: 4px;
+     }
+     #barra-salud-financiera .boton-expandir {
+          margin-left: 0;
+     }
+}
