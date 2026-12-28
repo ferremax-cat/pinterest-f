@@ -1961,6 +1961,7 @@ body.salud-financiera-activa:has(.barra-salud-financiera:not(.modo-cliente) .bar
      nav > .img-logo,
      nav > .btn,
      nav > .price-toggle-container,
+     nav > .nav-redondos,
      nav > .iconos {
           order: 1;
      }
@@ -1978,6 +1979,28 @@ body.salud-financiera-activa:has(.barra-salud-financiera:not(.modo-cliente) .bar
      }
      nav > .price-toggle-container {
           margin: 0 2px !important;
+     }
+}
+
+/* Iconos redondos de la barra de arriba (bandeja, pedidos a medio armar,
+   promociones): un solo bloque, que no se achica ni se parte. Si no entra en
+   el renglon, baja entero. El espacio entre iconos es el margen de cada boton
+   (0 4px, en su style): 8 px entre uno y otro. Vacio (el cliente sin
+   promociones), no ocupa lugar */
+nav > .nav-redondos {
+     display: flex;
+     align-items: center;
+     flex-shrink: 0;
+}
+nav > .nav-redondos:empty {
+     display: none;
+}
+/* En celular la flecha del menu puede quedar al lado del ultimo icono (en
+   <=375 .iconos no tiene margen; arriba, su margen automatico llega a 0 si el
+   renglon se llena): 4 px del grupo + 4 px del boton = 8 px entre los dos */
+@media screen and (max-width: 768px) {
+     nav > .nav-redondos {
+          margin-right: 4px;
      }
 }
 
