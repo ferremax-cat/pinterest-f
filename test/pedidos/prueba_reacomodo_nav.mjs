@@ -5,11 +5,15 @@
 // abrir el detalle, al girar el telefono y cuando aparece la barra de busqueda.
 // Ahora tambien cuando el nav cambia de alto sin que cambie la ventana (un icono
 // que aparece tarde), con un ResizeObserver. Se comprueba:
-// - que reaccione solo a un cambio de ALTO del nav, y no a la primera medida;
+// - que reaccione solo a un cambio de ALTO del nav; la primera medida tambien
+//   acomoda (tanda 11b, parte 3: sin cliente nadie mas ubica el catalogo);
 // - que comparta la espera con 'resize' (girar el telefono acomoda una vez);
 // - que un caso que intenta armar un bucle (cada acomodo cambia el alto del
 //   nav) se corte solo: como mucho 6 acomodos y deja de observar;
-// - que sin ResizeObserver todo quede como antes, con las mismas llamadas.
+// - que sin ResizeObserver todo quede como antes, con las mismas llamadas;
+// - (parte 3) que alternar P.L/P.V seguido, con toques del usuario, no corte el
+//   observador, y que sin barras, en celular, el catalogo arranque a 2 px del
+//   borde de abajo del nav (en la computadora, sin padding propio, como hoy).
 // ResizeObserver es falso (las medidas se pasan a mano: jsdom no calcula el
 // layout) y acomodarBarraInfo se cuenta envolviendola: es una funcion global
 // del script clasico, asi que las llamadas por su nombre pasan por el envoltorio.
@@ -47,8 +51,9 @@ function instalarRO(w) {
   };
 }
 
-/** Pagina con el script real; conRO: con ResizeObserver (falso) o sin */
-function pagina(conRO) {
+/** Pagina con el script real; conRO: con ResizeObserver (falso) o sin;
+ *  celular: si se da, matchMedia responde eso (jsdom no trae matchMedia) */
+function pagina(conRO, celular) {
   const avisos = [];
   const dom = new JSDOM(`<!doctype html><html><body>${NAV}${BARRAS}
     <section class="gallery-container"></section>
@@ -56,6 +61,7 @@ function pagina(conRO) {
     runScripts: 'dangerously', pretendToBeVisual: true,
     beforeParse(w) {
       if (conRO) instalarRO(w); else delete w.ResizeObserver;
+      if (celular !== undefined) w.matchMedia = q => ({ matches: celular, media: q, addEventListener() {}, removeEventListener() {} });
       w.console.log = () => {};
       w.console.warn = (...a) => avisos.push(a.join(' '));
     }
@@ -71,7 +77,7 @@ function pagina(conRO) {
 
 const esperarListo = async p => { for (let i = 0; i < 50 && p.w.document.readyState !== 'complete'; i++) await dormir(10); await dormir(20); };
 
-// ---------- 1. Se observa el nav, y la primera medida no acomoda ----------
+// ---------- 1. Se observa el nav, y la primera medida acomoda una vez ----------
 {
   const p = pagina(true);
   await esperarListo(p);
@@ -80,7 +86,8 @@ const esperarListo = async p => { for (let i = 0; i < 50 && p.w.document.readySt
   ver('1 observa el nav, y nada mas', ro?.obs.length === 1 && ro.obs[0] === p.w.document.querySelector('nav'), ro?.obs.map(o => o.tagName).join());
   ro.disparar(168);
   await dormir(250);
-  ver('1 la primera medida (la que llega al empezar a observar) no acomoda', p.llamadas === 0, p.llamadas);
+  ver('1 la primera medida (la que llega al empezar a observar) acomoda una vez', p.llamadas === 1, p.llamadas);
+  p.llamadas = 0;
   ro.disparar(168);
   await dormir(250);
   ver('1 el mismo alto otra vez no acomoda', p.llamadas === 0, p.llamadas);
@@ -153,7 +160,7 @@ const esperarListo = async p => { for (let i = 0; i < 50 && p.w.document.readySt
 async function disparadores(conRO) {
   const p = pagina(conRO);
   await esperarListo(p);
-  if (conRO) p.ro().disparar(168);   // la primera medida, como en el navegador
+  if (conRO) { p.ro().disparar(168); await dormir(250); }   // la primera medida, como en el navegador (acomoda una vez)
   const B = p.w.BarraSaludFinanciera;
   const cuenta = async (fn, ms) => { p.llamadas = 0; fn(); await dormir(ms); return p.llamadas; };
   const r = {
@@ -185,6 +192,68 @@ async function disparadores(conRO) {
   ver('6 sin ResizeObserver no se crea ningun observador del nav', !p.w.__ros && p.w.ResizeObserver === undefined);
   ver('6 sin ResizeObserver no hay avisos', p.avisos.length === 0, p.avisos.join(' | '));
   p.cerrar();
+}
+
+// ---------- 7. Alternar P.L/P.V seguido: cada toque cambia el alto ----------
+// 10 cambios de alto, cada uno despues de un toque (pointerdown y change, como
+// el dedo sobre el interruptor): no es un bucle, no se corta y sigue acomodando.
+// Y la misma serie sin toques se corta, como el bucle de la seccion 4.
+async function alternar(conToques, cada) {
+  const p = pagina(true);
+  await esperarListo(p);
+  const ro = p.ro();
+  ro.disparar(168); await dormir(250);
+  p.llamadas = 0;
+  const d = p.w.document;
+  for (let i = 0; i < 10; i++) {
+    if (conToques) { d.body.dispatchEvent(new p.w.Event('pointerdown', { bubbles: true })); d.body.dispatchEvent(new p.w.Event('change', { bubbles: true })); }
+    ro.disparar(i % 2 ? 168 : 136);
+    await dormir(cada);
+  }
+  await dormir(250);
+  const r = { llamadas: p.llamadas, desconectado: ro.desconectado, avisos: p.avisos.length };
+  // despues de la serie, un cambio mas sigue acomodando (si no se corto)
+  p.llamadas = 0; ro.disparar(200); await dormir(250); r.despues = p.llamadas;
+  p.cerrar();
+  return r;
+}
+for (const cada of [120, 400]) {
+  const con = await alternar(true, cada);
+  ver(`7 10 toques cada ${cada} ms: no deja de observar`, con.desconectado === false, JSON.stringify(con));
+  ver(`7 10 toques cada ${cada} ms: sin avisos`, con.avisos === 0, JSON.stringify(con));
+  ver(`7 10 toques cada ${cada} ms: sigue acomodando despues`, con.despues === 1, JSON.stringify(con));
+  ver(`7 10 toques cada ${cada} ms: acomoda en la serie`, cada === 400 ? con.llamadas === 10 : con.llamadas >= 1, JSON.stringify(con));
+}
+{
+  const sin = await alternar(false, 120);
+  ver('7 la misma serie sin toques (un bucle) se corta igual', sin.desconectado === true && sin.avisos === 1, JSON.stringify(sin));
+}
+
+// ---------- 8. Sin barras: el catalogo arranca debajo del nav real ----------
+async function sinBarras(celular) {
+  const p = pagina(true, celular);
+  await esperarListo(p);
+  const nav = p.w.document.querySelector('nav');
+  nav.getBoundingClientRect = () => ({ top: 0, left: 0, right: 390, bottom: navAbajo, width: 390, height: navAbajo });
+  let navAbajo = 136;
+  p.w.acomodarBarraInfo();
+  const r = { pl: p.w.document.body.style.paddingTop, prioridad: p.w.document.body.style.getPropertyPriority('padding-top') };
+  navAbajo = 168; p.w.acomodarBarraInfo();
+  r.pv = p.w.document.body.style.paddingTop;
+  r.margenGaleria = p.w.document.querySelector('.gallery-container').style.marginTop;
+  p.cerrar();
+  return r;
+}
+{
+  const cel = await sinBarras(true);
+  ver('8 celular sin barras, nav de 136: el body arranca en 138', cel.pl === '138px', JSON.stringify(cel));
+  ver('8 celular sin barras, nav de 168: el body arranca en 170 (lo de hoy)', cel.pv === '170px', JSON.stringify(cel));
+  ver('8 celular sin barras: sin !important (le gana al CSS por ser del elemento)', cel.prioridad === '', JSON.stringify(cel));
+  ver('8 celular sin barras: la galeria no recibe margen', cel.margenGaleria === '', JSON.stringify(cel));
+  const pc = await sinBarras(false);
+  ver('8 computadora sin barras: el body sin padding propio, como hoy', pc.pl === '' && pc.pv === '', JSON.stringify(pc));
+  const viejo = await sinBarras(undefined);
+  ver('8 sin matchMedia: como hoy', viejo.pl === '' && viejo.pv === '', JSON.stringify(viejo));
 }
 
 console.log(`${ok}/${ok + fallas} pruebas bien`);

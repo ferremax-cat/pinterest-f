@@ -258,9 +258,17 @@ function acomodarBarraInfo() {
         document.body.style.setProperty('padding-top', (y + 8) + 'px', 'important');
     } else {
         if (gal) gal.style.removeProperty('margin-top');
-        document.body.style.removeProperty('padding-top');
+        // Sin barras, en celular la barra de arriba cambia de alto (el campo
+        // del porcentaje aparece en P.V y agrega un renglon), y el espacio fijo
+        // del CSS dejaria una franja vacia o tarjetas tapadas: el catalogo
+        // arranca a SEP_SIN_BARRAS del borde del nav, la misma distancia de hoy
+        // (170 de CSS contra un nav de 168). En la computadora, como siempre.
+        const celular = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
+        if (nav && celular) document.body.style.setProperty('padding-top', (y + SEP_SIN_BARRAS) + 'px');
+        else document.body.style.removeProperty('padding-top');
     }
 }
+const SEP_SIN_BARRAS = 2;
 
 window.acomodarBarraInfo = acomodarBarraInfo;
 
@@ -275,14 +283,17 @@ window.addEventListener('resize', () => {
 // un icono que aparece tarde (promociones, a los 1,8 s) agrega un renglon y la
 // barra del cliente queda donde estaba, encima del buscador. Por eso se
 // observa el alto del nav.
-// - Solo un cambio de ALTO, no de ancho, y no la primera medida (esa la
-//   acomoda mostrar()).
+// - Solo un cambio de ALTO, no de ancho. La primera medida tambien acomoda:
+//   sin cliente no hay mostrar() que ubique el catalogo debajo del nav.
 // - Comparte la espera de 150 ms con 'resize': girar el telefono, que cambia
 //   las dos cosas, acomoda una sola vez.
 // - Sin bucle: acomodarBarraInfo solo mueve cosas de fuera del nav (las dos
 //   barras, la galeria y el body) y el nav es fijo, asi que no puede cambiarle
 //   el alto. Igual, si algo lo hiciera, como mucho NAV_MAX_ACOMODOS en
 //   NAV_VENTANA_MS: despues se deja de observar y queda como sin observador.
+//   Cada accion del usuario (tocar, teclear, cambiar un control) vacia la
+//   cuenta: alternar P.L/P.V seguido cambia el alto en cada toque y no es un
+//   bucle; un bucle no espera al dedo.
 // - Sin ResizeObserver (navegadores viejos) no se hace nada: queda como antes.
 const NAV_MAX_ACOMODOS = 6;
 const NAV_VENTANA_MS = 2000;
@@ -293,23 +304,24 @@ if (typeof window.ResizeObserver === 'function') {
         const e = entradas[entradas.length - 1];
         const caja = e.borderBoxSize && e.borderBoxSize[0];
         const alto = Math.round(caja ? caja.blockSize : e.contentRect.height);
+        if (alto === altoNav) return;
         const primera = altoNav === null;
-        if (primera || alto === altoNav) {
-            altoNav = alto;
-            return;
-        }
         altoNav = alto;
-        const ahora = Date.now();
-        acomodosNav = acomodosNav.filter(t => ahora - t < NAV_VENTANA_MS);
-        if (acomodosNav.length >= NAV_MAX_ACOMODOS) {
-            obsNav.disconnect();
-            console.warn('[Salud Financiera] El alto de la barra de arriba cambia sin parar: se deja de observar');
-            return;
+        if (!primera) {
+            const ahora = Date.now();
+            acomodosNav = acomodosNav.filter(t => ahora - t < NAV_VENTANA_MS);
+            if (acomodosNav.length >= NAV_MAX_ACOMODOS) {
+                obsNav.disconnect();
+                console.warn('[Salud Financiera] El alto de la barra de arriba cambia sin parar: se deja de observar');
+                return;
+            }
+            acomodosNav.push(ahora);
         }
-        acomodosNav.push(ahora);
         clearTimeout(tempBarra);
         tempBarra = setTimeout(acomodarBarraInfo, 150);
     });
+    ['pointerdown', 'keydown', 'change'].forEach(t =>
+        document.addEventListener(t, () => { acomodosNav = []; }, true));
     const observarNav = () => {
         const nav = document.querySelector('nav');
         if (nav) obsNav.observe(nav);
