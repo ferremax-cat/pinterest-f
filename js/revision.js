@@ -102,8 +102,11 @@ function pintarIcono() {
     btn = document.createElement('button');
     btn.id = 'btn-revision';
     btn.type = 'button';
+    // Con los demas iconos redondos, en su grupo; sin el grupo, como antes
+    const grupo = nav.querySelector('.nav-redondos');
     const iconos = nav.querySelector('.iconos');
-    if (iconos) nav.insertBefore(btn, iconos);
+    if (grupo) grupo.appendChild(btn);
+    else if (iconos) nav.insertBefore(btn, iconos);
     else nav.appendChild(btn);
     btn.addEventListener('click', tocarIcono);
   }

@@ -48,8 +48,11 @@ function crearIcono() {
       'align-items:center;justify-content:center;cursor:pointer;padding:0;' +
       'margin:0 4px;flex-shrink:0;';
 
-    // Antes del bloque de iconos, para que quede a la derecha del resto
-    if (iconos) nav.insertBefore(btn, iconos);
+    // Con los demas iconos redondos, en su grupo; sin el grupo, antes del
+    // bloque de iconos, para que quede a la derecha del resto (como antes)
+    const grupo = nav.querySelector('.nav-redondos');
+    if (grupo) grupo.appendChild(btn);
+    else if (iconos) nav.insertBefore(btn, iconos);
     else nav.appendChild(btn);
 
     btn.addEventListener('click', abrirPanel);
