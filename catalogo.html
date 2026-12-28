@@ -38,6 +38,11 @@
                <i class="fas fa-search"></i>
           </div>
 
+          <!-- Iconos redondos (bandeja, pedidos a medio armar, promociones): los
+               scripts los ponen aca adentro, juntos. Sin espacios adentro: vacio,
+               se oculta (:empty) -->
+          <div class="nav-redondos"></div>
+
           <div class="iconos">
                 <!-- <span class=""></span>
                <span class=""></span> -->
@@ -2196,8 +2201,8 @@
                          </div>
                     `;
                     
-                    // Insertar entre input y iconos
-                    navbar.insertBefore(toggleContainer, iconos);
+                    // Insertar entre input e iconos, antes de los iconos redondos
+                    navbar.insertBefore(toggleContainer, navbar.querySelector('.nav-redondos') || iconos);
                     
                     // Aplicar estilos
                     addToggleStyles();

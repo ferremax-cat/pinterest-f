@@ -65,8 +65,11 @@ function pintarIcono() {
       'background:#ff9404;color:#fff;border:none;display:inline-flex;' +
       'align-items:center;justify-content:center;cursor:pointer;padding:0;' +
       'margin:0 4px;flex-shrink:0;';
+    // Con los demas iconos redondos, en su grupo; sin el grupo, como antes
+    const grupo = nav.querySelector('.nav-redondos');
     const iconos = nav.querySelector('.iconos');
-    if (iconos) nav.insertBefore(btn, iconos);
+    if (grupo) grupo.appendChild(btn);
+    else if (iconos) nav.insertBefore(btn, iconos);
     else nav.appendChild(btn);
     btn.addEventListener('click', abrirPanel);
   }
