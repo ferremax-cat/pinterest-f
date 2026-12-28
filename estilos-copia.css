@@ -1978,7 +1978,7 @@ body.salud-financiera-activa:has(.barra-salud-financiera:not(.modo-cliente) .bar
           margin-left: 0 !important;
      }
      nav > .price-toggle-container {
-          margin: 0 2px !important;
+          margin: 0 4px !important;
      }
 }
 
@@ -2001,6 +2001,31 @@ nav > .nav-redondos:empty {
 @media screen and (max-width: 768px) {
      nav > .nav-redondos {
           margin-right: 4px;
+     }
+}
+/* Celular: en P.L el renglon de arriba (logo, Inicio, interruptor, iconos y
+   flecha) entra en uno solo. La caja del logo de 48 a 32 (el dibujo sigue de
+   24; el logo no es tocable) y la pildora del interruptor con menos aire: solo
+   el control del medio es tocable, los textos P.L y P.V no */
+@media screen and (max-width: 768px) {
+     nav .img-logo {
+          min-width: 32px;
+          height: 32px;
+     }
+     nav .price-toggle {
+          padding: 5px 4px;
+          gap: 4px;
+     }
+}
+/* Celular: el alto del nav cambia al tocar P.L/P.V (el campo del porcentaje
+   agrega un renglon). acomodarBarraInfo mueve en el acto las dos barras y el
+   catalogo; si la posicion (top) de las barras se animara, durante 0,3 s
+   quedarian tapadas por el nav o despegadas de el, y encima de las tarjetas.
+   El resto de la animacion queda igual */
+@media screen and (max-width: 768px) {
+     .barra-salud-financiera,
+     .barra-info-contextual {
+          transition: all 0.3s ease, top 0s;
      }
 }
 

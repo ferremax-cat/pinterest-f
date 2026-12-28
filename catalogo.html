@@ -2240,7 +2240,7 @@
                          display: flex !important;
                          align-items: center !important;
                          gap: 5px !important;
-                         margin: 0 10px !important;
+                         margin: 0 4px !important;
                          flex-wrap: nowrap !important;
                          flex-shrink: 0 !important;
                     }
@@ -2270,10 +2270,11 @@
                          transform: translateX(14px) !important;
                     }
                     
+                    /* Sin display: lo decide el interruptor (oculto en P.L,
+                       tambien en celular) */
                     .margin-input-container {
                          padding: 3px 6px !important;
                          min-height: 35px !important;
-                         display: flex !important;
                          align-items: center !important;
                     }
                     
@@ -2353,7 +2354,7 @@
                     .margin-input-container {
                          display: flex;
                          align-items: center;
-                         gap: 5px;
+                         gap: 8px;                  /* 8 px entre el campo y OK */
                          background: white;
                          padding: 3px 8px;
                          border-radius: 15px;
@@ -2944,6 +2945,9 @@
                          } else {
                               marginContainer.style.display = 'none';
                          }
+                         // El campo % cambia el alto de la barra de arriba: acomodar ya
+                         // la barra del cliente y el catalogo, sin esperar al observador
+                         if (window.acomodarBarraInfo) window.acomodarBarraInfo();
                          
                          // Recalcular todos los precios
                          recalculateAllVisiblePrices();
@@ -2994,6 +2998,7 @@
                                         if (marginContainer) {
                                         marginContainer.style.display = 'flex';
                                         }
+                                        if (window.acomodarBarraInfo) window.acomodarBarraInfo();
                                    
                                    // Enviar a Google Form
                                    sendMarginToGoogleForm(nuevoMargen);
@@ -3048,6 +3053,7 @@
                } else {
                     marginContainer.style.display = 'none';
                }
+               if (window.acomodarBarraInfo) window.acomodarBarraInfo();
                
                console.log(`🎯 Estado inicial: ${modoActual}, margen: ${margenActual}%`);
                }
