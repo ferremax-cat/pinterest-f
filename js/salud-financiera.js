@@ -271,6 +271,53 @@ window.addEventListener('resize', () => {
     tempBarra = setTimeout(acomodarBarraInfo, 150);
 });
 
+// La barra de arriba (nav) tambien cambia de alto sin que cambie la ventana:
+// un icono que aparece tarde (promociones, a los 1,8 s) agrega un renglon y la
+// barra del cliente queda donde estaba, encima del buscador. Por eso se
+// observa el alto del nav.
+// - Solo un cambio de ALTO, no de ancho, y no la primera medida (esa la
+//   acomoda mostrar()).
+// - Comparte la espera de 150 ms con 'resize': girar el telefono, que cambia
+//   las dos cosas, acomoda una sola vez.
+// - Sin bucle: acomodarBarraInfo solo mueve cosas de fuera del nav (las dos
+//   barras, la galeria y el body) y el nav es fijo, asi que no puede cambiarle
+//   el alto. Igual, si algo lo hiciera, como mucho NAV_MAX_ACOMODOS en
+//   NAV_VENTANA_MS: despues se deja de observar y queda como sin observador.
+// - Sin ResizeObserver (navegadores viejos) no se hace nada: queda como antes.
+const NAV_MAX_ACOMODOS = 6;
+const NAV_VENTANA_MS = 2000;
+if (typeof window.ResizeObserver === 'function') {
+    let altoNav = null;
+    let acomodosNav = [];
+    const obsNav = new ResizeObserver(entradas => {
+        const e = entradas[entradas.length - 1];
+        const caja = e.borderBoxSize && e.borderBoxSize[0];
+        const alto = Math.round(caja ? caja.blockSize : e.contentRect.height);
+        const primera = altoNav === null;
+        if (primera || alto === altoNav) {
+            altoNav = alto;
+            return;
+        }
+        altoNav = alto;
+        const ahora = Date.now();
+        acomodosNav = acomodosNav.filter(t => ahora - t < NAV_VENTANA_MS);
+        if (acomodosNav.length >= NAV_MAX_ACOMODOS) {
+            obsNav.disconnect();
+            console.warn('[Salud Financiera] El alto de la barra de arriba cambia sin parar: se deja de observar');
+            return;
+        }
+        acomodosNav.push(ahora);
+        clearTimeout(tempBarra);
+        tempBarra = setTimeout(acomodarBarraInfo, 150);
+    });
+    const observarNav = () => {
+        const nav = document.querySelector('nav');
+        if (nav) obsNav.observe(nav);
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', observarNav);
+    else observarNav();
+}
+
 // Exponer globalmente para uso desde otros scripts
 window.BarraSaludFinanciera = BarraSaludFinanciera;
 
