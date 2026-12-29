@@ -5,10 +5,10 @@
       "numero_cuenta": "949",
       "vendedor": "IC",
       "pgProm3M": 34434236.93666666,
-      "comproMes": 45212933.38,
-      "saldoTotal": 48713951.35,
+      "comproMes": 45300574.58000001,
+      "saldoTotal": 48801592.55,
       "pagoMes": 49245688.66,
-      "cupoMes": -10778696.44333334,
+      "cupoMes": -10866337.64333335,
       "ultOperacion": "26/12/2026"
     },
     "90679": {
@@ -28,21 +28,21 @@
       "vendedor": "JG",
       "pgProm3M": 4466923.933333334,
       "comproMes": 6060349.51,
-      "saldoTotal": 9290691.67,
-      "pagoMes": 5200000.0,
+      "saldoTotal": 8214691.67,
+      "pagoMes": 6276000.0,
       "cupoMes": -1593425.576666666,
-      "ultOperacion": "26/12/2026"
+      "ultOperacion": "29/12/2026"
     },
     "20164": {
       "nombre": "A Y B FERRETERIA",
       "numero_cuenta": "20164",
       "vendedor": "RF",
       "pgProm3M": 3350000.0,
-      "comproMes": 5262900.3,
-      "saldoTotal": 5977335.78,
+      "comproMes": 5287737.15,
+      "saldoTotal": 6002172.63,
       "pagoMes": 3600000.0,
-      "cupoMes": -1912900.3,
-      "ultOperacion": "26/12/2026"
+      "cupoMes": -1937737.15,
+      "ultOperacion": "29/12/2026"
     },
     "20246": {
       "nombre": "RAFAEL  FERRETERIA",
@@ -54,6 +54,17 @@
       "pagoMes": 2060000.0,
       "cupoMes": -5973506.246666666,
       "ultOperacion": "26/12/2026"
+    },
+    "70114": {
+      "nombre": "FERRETERIA FERRECAS",
+      "numero_cuenta": "70114",
+      "vendedor": "JG",
+      "pgProm3M": 5950000.0,
+      "comproMes": 7480320.439999999,
+      "saldoTotal": 4989817.75,
+      "pagoMes": 9100000.0,
+      "cupoMes": -1530320.439999999,
+      "ultOperacion": "29/12/2026"
     },
     "20163": {
       "nombre": "EBEN EZER SANITARIOS",
@@ -77,27 +88,16 @@
       "cupoMes": 1675864.043333334,
       "ultOperacion": "26/12/2026"
     },
-    "950": {
-      "nombre": "MARIANO FERRETERIA",
-      "numero_cuenta": "950",
-      "vendedor": "IC",
-      "pgProm3M": 8916666.666666666,
-      "comproMes": 7598069.77,
-      "saldoTotal": 4387826.65,
-      "pagoMes": 6800000.0,
-      "cupoMes": 1318596.896666666,
-      "ultOperacion": "26/12/2026"
-    },
-    "70114": {
-      "nombre": "FERRETERIA FERRECAS",
-      "numero_cuenta": "70114",
-      "vendedor": "JG",
-      "pgProm3M": 5950000.0,
-      "comproMes": 6757251.29,
-      "saldoTotal": 4266748.6,
-      "pagoMes": 9100000.0,
-      "cupoMes": -807251.29,
-      "ultOperacion": "26/12/2026"
+    "60281": {
+      "nombre": "CASA MAXIMO",
+      "numero_cuenta": "60281",
+      "vendedor": "CS",
+      "pgProm3M": 3598233.333333333,
+      "comproMes": 5732409.5,
+      "saldoTotal": 3471328.61,
+      "pagoMes": 4551109.0,
+      "cupoMes": -2134176.166666667,
+      "ultOperacion": "29/12/2026"
     },
     "90660": {
       "nombre": "VILLEGAS FERRETERIA",
@@ -105,21 +105,10 @@
       "vendedor": "RF",
       "pgProm3M": 2663333.333333333,
       "comproMes": 2797855.8,
-      "saldoTotal": 3818622.26,
-      "pagoMes": 2950000.0,
-      "cupoMes": -134522.4666666663,
-      "ultOperacion": "23/12/2026"
-    },
-    "10165": {
-      "nombre": "FRETES FERRETERIA",
-      "numero_cuenta": "10165",
-      "vendedor": "JG",
-      "pgProm3M": 3307333.333333333,
-      "comproMes": 2029933.31,
-      "saldoTotal": 3522305.3,
-      "pagoMes": 2000000.0,
-      "cupoMes": 1277400.023333333,
-      "ultOperacion": "24/12/2026"
+      "saldoTotal": 3418622.26,
+      "pagoMes": 3350000.0,
+      "cupoMes": -134522.4666666668,
+      "ultOperacion": "29/12/2026"
     },
     "20241": {
       "nombre": "LOS CHAQUEÑOS FERRET",
@@ -131,6 +120,17 @@
       "pagoMes": 4400000.0,
       "cupoMes": 3194645.18,
       "ultOperacion": "24/12/2026"
+    },
+    "10165": {
+      "nombre": "FRETES FERRETERIA",
+      "numero_cuenta": "10165",
+      "vendedor": "JG",
+      "pgProm3M": 3307333.333333333,
+      "comproMes": 2503994.12,
+      "saldoTotal": 3296366.11,
+      "pagoMes": 2700000.0,
+      "cupoMes": 803339.2133333334,
+      "ultOperacion": "29/12/2026"
     },
     "237": {
       "nombre": "PAROISSIEN FERRETERI",
@@ -165,16 +165,38 @@
       "cupoMes": 258309.8866666667,
       "ultOperacion": "24/12/2026"
     },
-    "60281": {
-      "nombre": "CASA MAXIMO",
-      "numero_cuenta": "60281",
+    "90504": {
+      "nombre": "ALBERDI MATERIALES",
+      "numero_cuenta": "90504",
+      "vendedor": "RF",
+      "pgProm3M": 866666.6666666666,
+      "comproMes": 2367457.43,
+      "saldoTotal": 2939367.26,
+      "pagoMes": 0.0,
+      "cupoMes": -1500790.763333334,
+      "ultOperacion": "28/12/2026"
+    },
+    "1021": {
+      "nombre": "FERRETERIA GERMAN",
+      "numero_cuenta": "1021",
       "vendedor": "CS",
-      "pgProm3M": 3598233.333333333,
-      "comproMes": 5164854.54,
-      "saldoTotal": 2903773.65,
-      "pagoMes": 4551109.0,
-      "cupoMes": -1566621.206666667,
-      "ultOperacion": "23/12/2026"
+      "pgProm3M": 1580086.666666667,
+      "comproMes": 1619644.01,
+      "saldoTotal": 2867124.38,
+      "pagoMes": 1770000.0,
+      "cupoMes": -39557.34333333327,
+      "ultOperacion": "28/12/2026"
+    },
+    "950": {
+      "nombre": "MARIANO FERRETERIA",
+      "numero_cuenta": "950",
+      "vendedor": "IC",
+      "pgProm3M": 8916666.666666666,
+      "comproMes": 8068333.27,
+      "saldoTotal": 2858090.15,
+      "pagoMes": 8800000.0,
+      "cupoMes": 848333.3966666656,
+      "ultOperacion": "28/12/2026"
     },
     "50808": {
       "nombre": "CORRALON LA CURVA",
@@ -187,15 +209,15 @@
       "cupoMes": -441355.4399999999,
       "ultOperacion": "23/12/2026"
     },
-    "70113": {
-      "nombre": "ILUMINARTE",
-      "numero_cuenta": "70113",
-      "vendedor": "RF",
-      "pgProm3M": 2420633.333333333,
-      "comproMes": 3227066.78,
-      "saldoTotal": 2664254.35,
-      "pagoMes": 3200000.0,
-      "cupoMes": -806433.4466666668,
+    "20101": {
+      "nombre": "J.R. FERRETERIA",
+      "numero_cuenta": "20101",
+      "vendedor": "JG",
+      "pgProm3M": 2925000.0,
+      "comproMes": 3579661.58,
+      "saldoTotal": 2656771.51,
+      "pagoMes": 3190000.0,
+      "cupoMes": -654661.5799999996,
       "ultOperacion": "28/12/2026"
     },
     "61012": {
@@ -231,28 +253,6 @@
       "cupoMes": 1417986.84,
       "ultOperacion": "03/12/2026"
     },
-    "1021": {
-      "nombre": "FERRETERIA GERMAN",
-      "numero_cuenta": "1021",
-      "vendedor": "CS",
-      "pgProm3M": 1580086.666666667,
-      "comproMes": 1221896.1,
-      "saldoTotal": 2469376.47,
-      "pagoMes": 1770000.0,
-      "cupoMes": 358190.5666666667,
-      "ultOperacion": "28/12/2026"
-    },
-    "20101": {
-      "nombre": "J.R. FERRETERIA",
-      "numero_cuenta": "20101",
-      "vendedor": "JG",
-      "pgProm3M": 2925000.0,
-      "comproMes": 3389259.72,
-      "saldoTotal": 2466369.65,
-      "pagoMes": 3190000.0,
-      "cupoMes": -464259.7199999997,
-      "ultOperacion": "23/12/2026"
-    },
     "952": {
       "nombre": "ADRIAN MARQUES FERRE",
       "numero_cuenta": "952",
@@ -275,17 +275,6 @@
       "cupoMes": -14737.21999999997,
       "ultOperacion": "21/12/2026"
     },
-    "20282": {
-      "nombre": "LEOPARDI FERRETERIA",
-      "numero_cuenta": "20282",
-      "vendedor": "JG",
-      "pgProm3M": 1352708.076666667,
-      "comproMes": 1705063.53,
-      "saldoTotal": 2105120.49,
-      "pagoMes": 1322600.0,
-      "cupoMes": -352355.4533333334,
-      "ultOperacion": "21/12/2026"
-    },
     "60244": {
       "nombre": "FERRETERIA MARTINEZ",
       "numero_cuenta": "60244",
@@ -296,6 +285,17 @@
       "pagoMes": 1700000.0,
       "cupoMes": -2252097.286666667,
       "ultOperacion": "24/12/2026"
+    },
+    "70113": {
+      "nombre": "ILUMINARTE",
+      "numero_cuenta": "70113",
+      "vendedor": "RF",
+      "pgProm3M": 2420633.333333333,
+      "comproMes": 3227066.78,
+      "saldoTotal": 2064254.35,
+      "pagoMes": 3800000.0,
+      "cupoMes": -806433.4466666668,
+      "ultOperacion": "29/12/2026"
     },
     "70118": {
       "nombre": "FERRETERIA VALVERDE",
@@ -319,16 +319,27 @@
       "cupoMes": -1281788.353333333,
       "ultOperacion": "28/12/2026"
     },
-    "1038": {
-      "nombre": "FERRETERIA LOCK",
-      "numero_cuenta": "1038",
-      "vendedor": "CS",
-      "pgProm3M": 601333.3333333334,
-      "comproMes": 1339688.21,
-      "saldoTotal": 2022723.08,
-      "pagoMes": 730000.0,
-      "cupoMes": -738354.8766666666,
-      "ultOperacion": "26/12/2026"
+    "20282": {
+      "nombre": "LEOPARDI FERRETERIA",
+      "numero_cuenta": "20282",
+      "vendedor": "JG",
+      "pgProm3M": 1352708.076666667,
+      "comproMes": 1929172.95,
+      "saldoTotal": 2029229.91,
+      "pagoMes": 1622600.0,
+      "cupoMes": -576464.8733333335,
+      "ultOperacion": "29/12/2026"
+    },
+    "70640": {
+      "nombre": "LOS 4 HERMANOS FERRE",
+      "numero_cuenta": "70640",
+      "vendedor": "JG",
+      "pgProm3M": 1108900.0,
+      "comproMes": 1469623.15,
+      "saldoTotal": 1988276.37,
+      "pagoMes": 750000.0,
+      "cupoMes": -360723.1499999999,
+      "ultOperacion": "29/12/2026"
     },
     "50623": {
       "nombre": "FERRETERIA LAPLACE",
@@ -363,6 +374,17 @@
       "cupoMes": 552241.6199999999,
       "ultOperacion": "26/12/2026"
     },
+    "1038": {
+      "nombre": "FERRETERIA LOCK",
+      "numero_cuenta": "1038",
+      "vendedor": "CS",
+      "pgProm3M": 601333.3333333334,
+      "comproMes": 1339688.21,
+      "saldoTotal": 1922723.08,
+      "pagoMes": 830000.0,
+      "cupoMes": -738354.8766666666,
+      "ultOperacion": "29/12/2026"
+    },
     "962": {
       "nombre": "AZ FERRTERIA",
       "numero_cuenta": "962",
@@ -373,6 +395,17 @@
       "pagoMes": 2000000.0,
       "cupoMes": -769367.9966666668,
       "ultOperacion": "26/12/2026"
+    },
+    "233": {
+      "nombre": "FERRETERIA IMPERIO",
+      "numero_cuenta": "233",
+      "vendedor": "JG",
+      "pgProm3M": 2997480.073333333,
+      "comproMes": 4335928.68,
+      "saldoTotal": 1868127.59,
+      "pagoMes": 4417084.0,
+      "cupoMes": -1338448.606666667,
+      "ultOperacion": "28/12/2026"
     },
     "20260": {
       "nombre": "CORRALON 1001",
@@ -418,17 +451,6 @@
       "cupoMes": 608080.5500000002,
       "ultOperacion": "21/12/2026"
     },
-    "946": {
-      "nombre": "FABIAN FERRETERIA",
-      "numero_cuenta": "946",
-      "vendedor": "IC",
-      "pgProm3M": 1196666.666666667,
-      "comproMes": 870061.9199999999,
-      "saldoTotal": 1724245.86,
-      "pagoMes": 990000.0,
-      "cupoMes": 326604.7466666668,
-      "ultOperacion": "21/12/2026"
-    },
     "20309": {
       "nombre": "LATINA FERRETERIA",
       "numero_cuenta": "20309",
@@ -440,16 +462,16 @@
       "cupoMes": -38656.65333333309,
       "ultOperacion": "28/12/2026"
     },
-    "60139": {
-      "nombre": "VICTOR FERRETERIA",
-      "numero_cuenta": "60139",
-      "vendedor": "RF",
-      "pgProm3M": 866666.6666666666,
-      "comproMes": 1501833.46,
-      "saldoTotal": 1717413.7,
-      "pagoMes": 1150000.0,
-      "cupoMes": -635166.7933333333,
-      "ultOperacion": "23/12/2026"
+    "946": {
+      "nombre": "FABIAN FERRETERIA",
+      "numero_cuenta": "946",
+      "vendedor": "IC",
+      "pgProm3M": 1196666.666666667,
+      "comproMes": 1064143.84,
+      "saldoTotal": 1698327.78,
+      "pagoMes": 1210000.0,
+      "cupoMes": 132522.8266666669,
+      "ultOperacion": "29/12/2026"
     },
     "20137": {
       "nombre": "COR.DE MATE.CABOT SR",
@@ -572,16 +594,16 @@
       "cupoMes": -297281.8533333332,
       "ultOperacion": "24/12/2026"
     },
-    "60195": {
-      "nombre": "MIK-MA FERRETERIA",
-      "numero_cuenta": "60195",
-      "vendedor": "JG",
-      "pgProm3M": 766666.6666666666,
-      "comproMes": 1287669.07,
-      "saldoTotal": 1460608.27,
-      "pagoMes": 1050000.0,
-      "cupoMes": -521002.4033333334,
-      "ultOperacion": "28/12/2026"
+    "1027": {
+      "nombre": "FERRETERIA GARAY",
+      "numero_cuenta": "1027",
+      "vendedor": "CS",
+      "pgProm3M": 1666666.666666667,
+      "comproMes": 1525940.07,
+      "saldoTotal": 1468584.26,
+      "pagoMes": 1100000.0,
+      "cupoMes": 140726.5966666667,
+      "ultOperacion": "29/12/2026"
     },
     "70102": {
       "nombre": "CASA GIMENEZ FERRETE",
@@ -594,16 +616,16 @@
       "cupoMes": -860807.0366666669,
       "ultOperacion": "21/12/2026"
     },
-    "233": {
-      "nombre": "FERRETERIA IMPERIO",
-      "numero_cuenta": "233",
-      "vendedor": "JG",
-      "pgProm3M": 2997480.073333333,
-      "comproMes": 3917944.92,
-      "saldoTotal": 1450143.83,
-      "pagoMes": 4417084.0,
-      "cupoMes": -920464.8466666671,
-      "ultOperacion": "28/12/2026"
+    "60139": {
+      "nombre": "VICTOR FERRETERIA",
+      "numero_cuenta": "60139",
+      "vendedor": "RF",
+      "pgProm3M": 866666.6666666666,
+      "comproMes": 1501833.46,
+      "saldoTotal": 1417413.7,
+      "pagoMes": 1450000.0,
+      "cupoMes": -635166.7933333333,
+      "ultOperacion": "29/12/2026"
     },
     "20380": {
       "nombre": "FERRETERIA PITU",
@@ -614,7 +636,29 @@
       "saldoTotal": 1382094.89,
       "pagoMes": 4900000.0,
       "cupoMes": -2710737.156666667,
-      "ultOperacion": "26/12/2026"
+      "ultOperacion": "29/12/2026"
+    },
+    "963": {
+      "nombre": "CORDERO J.CARLOS FER",
+      "numero_cuenta": "963",
+      "vendedor": "RF",
+      "pgProm3M": 2685666.666666667,
+      "comproMes": 2651066.19,
+      "saldoTotal": 1378243.44,
+      "pagoMes": 2500000.0,
+      "cupoMes": 34600.47666666657,
+      "ultOperacion": "28/12/2026"
+    },
+    "992": {
+      "nombre": "EL NEGRO FERRETERIA",
+      "numero_cuenta": "992",
+      "vendedor": "JG",
+      "pgProm3M": 516666.6666666667,
+      "comproMes": 1073345.22,
+      "saldoTotal": 1356333.62,
+      "pagoMes": 800000.0,
+      "cupoMes": -556678.5533333335,
+      "ultOperacion": "28/12/2026"
     },
     "20285": {
       "nombre": "TAHIEL FERRETERIA",
@@ -636,17 +680,6 @@
       "saldoTotal": 1339167.65,
       "pagoMes": 1700000.0,
       "cupoMes": -190117.3999999999,
-      "ultOperacion": "24/12/2026"
-    },
-    "70640": {
-      "nombre": "LOS 4 HERMANOS FERRE",
-      "numero_cuenta": "70640",
-      "vendedor": "JG",
-      "pgProm3M": 1108900.0,
-      "comproMes": 812544.2899999999,
-      "saldoTotal": 1331197.51,
-      "pagoMes": 750000.0,
-      "cupoMes": 296355.7100000001,
       "ultOperacion": "24/12/2026"
     },
     "20096": {
@@ -682,16 +715,16 @@
       "cupoMes": 63754.93333333335,
       "ultOperacion": "26/12/2026"
     },
-    "992": {
-      "nombre": "EL NEGRO FERRETERIA",
-      "numero_cuenta": "992",
-      "vendedor": "JG",
-      "pgProm3M": 516666.6666666667,
-      "comproMes": 970461.0000000001,
-      "saldoTotal": 1253449.4,
-      "pagoMes": 800000.0,
-      "cupoMes": -453794.3333333334,
-      "ultOperacion": "24/12/2026"
+    "60194": {
+      "nombre": "EL BUHO FERRETERIA",
+      "numero_cuenta": "60194",
+      "vendedor": "CS",
+      "pgProm3M": 750000.0,
+      "comproMes": 1278138.03,
+      "saldoTotal": 1252508.01,
+      "pagoMes": 1250000.0,
+      "cupoMes": -528138.03,
+      "ultOperacion": "28/12/2026"
     },
     "50809": {
       "nombre": "CORRALON EL GATO",
@@ -737,6 +770,28 @@
       "cupoMes": -524042.0766666666,
       "ultOperacion": "21/12/2026"
     },
+    "60195": {
+      "nombre": "MIK-MA FERRETERIA",
+      "numero_cuenta": "60195",
+      "vendedor": "JG",
+      "pgProm3M": 766666.6666666666,
+      "comproMes": 1287669.07,
+      "saldoTotal": 1210608.27,
+      "pagoMes": 1300000.0,
+      "cupoMes": -521002.4033333334,
+      "ultOperacion": "29/12/2026"
+    },
+    "50819": {
+      "nombre": "DON COTY FERRETERIA",
+      "numero_cuenta": "50819",
+      "vendedor": "CS",
+      "pgProm3M": 593333.3333333334,
+      "comproMes": 1413444.21,
+      "saldoTotal": 1199350.6,
+      "pagoMes": 1110000.0,
+      "cupoMes": -820110.8766666666,
+      "ultOperacion": "28/12/2026"
+    },
     "971": {
       "nombre": "CORRALON MIMAR",
       "numero_cuenta": "971",
@@ -748,16 +803,16 @@
       "cupoMes": 577807.7,
       "ultOperacion": "19/12/2026"
     },
-    "963": {
-      "nombre": "CORDERO J.CARLOS FER",
-      "numero_cuenta": "963",
-      "vendedor": "RF",
-      "pgProm3M": 2685666.666666667,
-      "comproMes": 2414413.53,
-      "saldoTotal": 1141590.78,
-      "pagoMes": 2500000.0,
-      "cupoMes": 271253.1366666667,
-      "ultOperacion": "26/12/2026"
+    "20100": {
+      "nombre": "EL RELINCHO FERRETER",
+      "numero_cuenta": "20100",
+      "vendedor": "JG",
+      "pgProm3M": 766666.6666666666,
+      "comproMes": 816240.11,
+      "saldoTotal": 1132631.66,
+      "pagoMes": 600000.0,
+      "cupoMes": -49573.44333333336,
+      "ultOperacion": "28/12/2026"
     },
     "20173": {
       "nombre": "CORRALON TRANSOL",
@@ -770,6 +825,28 @@
       "cupoMes": -255437.5366666667,
       "ultOperacion": "24/12/2026"
     },
+    "60280": {
+      "nombre": "FERRETERIA EL TALA",
+      "numero_cuenta": "60280",
+      "vendedor": "JG",
+      "pgProm3M": 1366666.666666667,
+      "comproMes": 2042111.58,
+      "saldoTotal": 1129176.09,
+      "pagoMes": 1300000.0,
+      "cupoMes": -675444.9133333331,
+      "ultOperacion": "29/12/2026"
+    },
+    "60241": {
+      "nombre": "FERRETERIA LA LUZ",
+      "numero_cuenta": "60241",
+      "vendedor": "CS",
+      "pgProm3M": 1231722.0,
+      "comproMes": 1948438.13,
+      "saldoTotal": 1115702.22,
+      "pagoMes": 1258200.0,
+      "cupoMes": -716716.1300000001,
+      "ultOperacion": "29/12/2026"
+    },
     "50622": {
       "nombre": "LAFE-RRETERIA PONTEV",
       "numero_cuenta": "50622",
@@ -780,6 +857,17 @@
       "pagoMes": 300000.0,
       "cupoMes": 19251.49333333329,
       "ultOperacion": "16/12/2026"
+    },
+    "20384": {
+      "nombre": "CORRALON IBERA",
+      "numero_cuenta": "20384",
+      "vendedor": "JG",
+      "pgProm3M": 191980.4133333333,
+      "comproMes": 160499.43,
+      "saldoTotal": 1097587.69,
+      "pagoMes": 0.0,
+      "cupoMes": 31480.98333333334,
+      "ultOperacion": "28/12/2026"
     },
     "60253": {
       "nombre": "FERRETERIA EMILIANO",
@@ -825,6 +913,17 @@
       "cupoMes": 161745.1333333334,
       "ultOperacion": "23/12/2026"
     },
+    "60205": {
+      "nombre": "GABRIELA FERRETERIA",
+      "numero_cuenta": "60205",
+      "vendedor": "JG",
+      "pgProm3M": 1316666.666666667,
+      "comproMes": 754759.74,
+      "saldoTotal": 1038094.86,
+      "pagoMes": 1200000.0,
+      "cupoMes": 561906.9266666668,
+      "ultOperacion": "29/12/2026"
+    },
     "60133": {
       "nombre": "MARITO OBARRIO FERRE",
       "numero_cuenta": "60133",
@@ -858,17 +957,6 @@
       "cupoMes": 343581.25,
       "ultOperacion": "23/12/2026"
     },
-    "60280": {
-      "nombre": "FERRETERIA EL TALA",
-      "numero_cuenta": "60280",
-      "vendedor": "JG",
-      "pgProm3M": 1366666.666666667,
-      "comproMes": 1714862.54,
-      "saldoTotal": 1001927.05,
-      "pagoMes": 1100000.0,
-      "cupoMes": -348195.8733333331,
-      "ultOperacion": "28/12/2026"
-    },
     "1012": {
       "nombre": "CORRALON CURTO MARTI",
       "numero_cuenta": "1012",
@@ -879,17 +967,6 @@
       "pagoMes": 652000.0,
       "cupoMes": 59475.15333333344,
       "ultOperacion": "26/12/2026"
-    },
-    "60194": {
-      "nombre": "EL BUHO FERRETERIA",
-      "numero_cuenta": "60194",
-      "vendedor": "CS",
-      "pgProm3M": 750000.0,
-      "comproMes": 996440.36,
-      "saldoTotal": 970810.34,
-      "pagoMes": 1250000.0,
-      "cupoMes": -246440.36,
-      "ultOperacion": "24/12/2026"
     },
     "90705": {
       "nombre": "KALO TM",
@@ -913,28 +990,6 @@
       "cupoMes": -249172.4433333331,
       "ultOperacion": "28/12/2026"
     },
-    "20384": {
-      "nombre": "CORRALON IBERA",
-      "numero_cuenta": "20384",
-      "vendedor": "JG",
-      "pgProm3M": 191980.4133333333,
-      "comproMes": 0.0,
-      "saldoTotal": 937088.26,
-      "pagoMes": 0.0,
-      "cupoMes": 191980.4133333333,
-      "ultOperacion": "23/11/2026"
-    },
-    "1027": {
-      "nombre": "FERRETERIA GARAY",
-      "numero_cuenta": "1027",
-      "vendedor": "CS",
-      "pgProm3M": 1666666.666666667,
-      "comproMes": 988437.9800000001,
-      "saldoTotal": 931082.17,
-      "pagoMes": 1100000.0,
-      "cupoMes": 678228.6866666666,
-      "ultOperacion": "23/12/2026"
-    },
     "60165": {
       "nombre": "NA-FA FERRETERIA",
       "numero_cuenta": "60165",
@@ -956,6 +1011,17 @@
       "pagoMes": 1000000.0,
       "cupoMes": 321339.9866666667,
       "ultOperacion": "23/12/2026"
+    },
+    "50826": {
+      "nombre": "RODOLFO FERRETERIA",
+      "numero_cuenta": "50826",
+      "vendedor": "RF",
+      "pgProm3M": 616201.6666666666,
+      "comproMes": 724851.3900000001,
+      "saldoTotal": 922876.3,
+      "pagoMes": 0.0,
+      "cupoMes": -108649.7233333335,
+      "ultOperacion": "28/12/2026"
     },
     "20310": {
       "nombre": "AMANDA FERRETERIA",
@@ -990,28 +1056,6 @@
       "cupoMes": 431079.27,
       "ultOperacion": "28/12/2026"
     },
-    "20361": {
-      "nombre": "P y P FERRETERIA",
-      "numero_cuenta": "20361",
-      "vendedor": "RF",
-      "pgProm3M": 939833.3333333334,
-      "comproMes": 1074328.18,
-      "saldoTotal": 876944.33,
-      "pagoMes": 1440000.0,
-      "cupoMes": -134494.8466666666,
-      "ultOperacion": "22/12/2026"
-    },
-    "50819": {
-      "nombre": "DON COTY FERRETERIA",
-      "numero_cuenta": "50819",
-      "vendedor": "CS",
-      "pgProm3M": 593333.3333333334,
-      "comproMes": 1090235.13,
-      "saldoTotal": 876141.52,
-      "pagoMes": 1110000.0,
-      "cupoMes": -496901.7966666665,
-      "ultOperacion": "28/12/2026"
-    },
     "20277": {
       "nombre": "ORTIZ FERRETERIA",
       "numero_cuenta": "20277",
@@ -1032,7 +1076,7 @@
       "saldoTotal": 874371.53,
       "pagoMes": 500000.0,
       "cupoMes": 360270.3200000001,
-      "ultOperacion": "24/12/2026"
+      "ultOperacion": "28/12/2026"
     },
     "10158": {
       "nombre": "EL SUEÑO CORRALON",
@@ -1056,16 +1100,16 @@
       "cupoMes": -1117453.986666667,
       "ultOperacion": "28/12/2026"
     },
-    "60241": {
-      "nombre": "FERRETERIA LA LUZ",
-      "numero_cuenta": "60241",
-      "vendedor": "CS",
-      "pgProm3M": 1231722.0,
-      "comproMes": 1695680.65,
-      "saldoTotal": 862944.74,
-      "pagoMes": 1258200.0,
-      "cupoMes": -463958.6499999999,
-      "ultOperacion": "26/12/2026"
+    "20374": {
+      "nombre": "NAVARRO FERRETERIA",
+      "numero_cuenta": "20374",
+      "vendedor": "JG",
+      "pgProm3M": 1016666.666666667,
+      "comproMes": 1033907.03,
+      "saldoTotal": 853516.2,
+      "pagoMes": 1200000.0,
+      "cupoMes": -17240.3633333334,
+      "ultOperacion": "29/12/2026"
     },
     "20381": {
       "nombre": "CASA LAUTARO",
@@ -1121,6 +1165,17 @@
       "pagoMes": 300000.0,
       "cupoMes": -195269.25,
       "ultOperacion": "24/12/2026"
+    },
+    "933": {
+      "nombre": "FERRETERIA D3",
+      "numero_cuenta": "933",
+      "vendedor": "JG",
+      "pgProm3M": 320000.0,
+      "comproMes": 485945.94,
+      "saldoTotal": 834992.19,
+      "pagoMes": 370000.0,
+      "cupoMes": -165945.94,
+      "ultOperacion": "28/12/2026"
     },
     "50226": {
       "nombre": "FERRETERIA RAUCH ADR",
@@ -1199,17 +1254,6 @@
       "cupoMes": 60095.97333333333,
       "ultOperacion": "21/12/2026"
     },
-    "20374": {
-      "nombre": "NAVARRO FERRETERIA",
-      "numero_cuenta": "20374",
-      "vendedor": "JG",
-      "pgProm3M": 1016666.666666667,
-      "comproMes": 704368.54,
-      "saldoTotal": 823977.71,
-      "pagoMes": 900000.0,
-      "cupoMes": 312298.1266666666,
-      "ultOperacion": "21/12/2026"
-    },
     "40145": {
       "nombre": "SANITARIO ANTONIO",
       "numero_cuenta": "40145",
@@ -1232,16 +1276,16 @@
       "cupoMes": 475822.0,
       "ultOperacion": "14/12/2026"
     },
-    "20100": {
-      "nombre": "EL RELINCHO FERRETER",
-      "numero_cuenta": "20100",
-      "vendedor": "JG",
-      "pgProm3M": 766666.6666666666,
-      "comproMes": 498154.27,
-      "saldoTotal": 814545.82,
-      "pagoMes": 600000.0,
-      "cupoMes": 268512.3966666666,
-      "ultOperacion": "23/12/2026"
+    "60308": {
+      "nombre": "FERRETERIA RyV",
+      "numero_cuenta": "60308",
+      "vendedor": "CS",
+      "pgProm3M": 1136494.0,
+      "comproMes": 5112241.18,
+      "saldoTotal": 815120.94,
+      "pagoMes": 4692865.0,
+      "cupoMes": -3975747.18,
+      "ultOperacion": "29/12/2026"
     },
     "70117": {
       "nombre": "FERRETERIA ANIBAL",
@@ -1276,17 +1320,6 @@
       "cupoMes": -300115.1233333334,
       "ultOperacion": "28/12/2026"
     },
-    "50826": {
-      "nombre": "RODOLFO FERRETERIA",
-      "numero_cuenta": "50826",
-      "vendedor": "RF",
-      "pgProm3M": 616201.6666666666,
-      "comproMes": 606951.0800000001,
-      "saldoTotal": 804975.99,
-      "pagoMes": 0.0,
-      "cupoMes": 9250.586666666553,
-      "ultOperacion": "16/12/2026"
-    },
     "60300": {
       "nombre": "FERRETERIA HUMBERTO",
       "numero_cuenta": "60300",
@@ -1309,17 +1342,6 @@
       "cupoMes": 641363.7033333333,
       "ultOperacion": "28/12/2026"
     },
-    "958": {
-      "nombre": "FORRAJERIA MARTIN",
-      "numero_cuenta": "958",
-      "vendedor": "RF",
-      "pgProm3M": 7852676.333333333,
-      "comproMes": 4966699.44,
-      "saldoTotal": 791915.45,
-      "pagoMes": 7100000.0,
-      "cupoMes": 2885976.893333333,
-      "ultOperacion": "28/12/2026"
-    },
     "20284": {
       "nombre": "LA PATORA FERRETERIA",
       "numero_cuenta": "20284",
@@ -1329,18 +1351,7 @@
       "saldoTotal": 787907.41,
       "pagoMes": 3600000.0,
       "cupoMes": 389045.8366666664,
-      "ultOperacion": "24/12/2026"
-    },
-    "60205": {
-      "nombre": "GABRIELA FERRETERIA",
-      "numero_cuenta": "60205",
-      "vendedor": "JG",
-      "pgProm3M": 1316666.666666667,
-      "comproMes": 494925.3199999999,
-      "saldoTotal": 778260.44,
-      "pagoMes": 1200000.0,
-      "cupoMes": 821741.3466666668,
-      "ultOperacion": "24/12/2026"
+      "ultOperacion": "28/12/2026"
     },
     "20148": {
       "nombre": "FLORES FERRETERIA",
@@ -1352,6 +1363,17 @@
       "pagoMes": 1950900.0,
       "cupoMes": -1124871.206666667,
       "ultOperacion": "24/12/2026"
+    },
+    "60284": {
+      "nombre": "LA FLECHA",
+      "numero_cuenta": "60284",
+      "vendedor": "CS",
+      "pgProm3M": 1017639.666666667,
+      "comproMes": 3416166.87,
+      "saldoTotal": 776098.19,
+      "pagoMes": 3331564.34,
+      "cupoMes": -2398527.203333334,
+      "ultOperacion": "29/12/2026"
     },
     "60292": {
       "nombre": "FERRETERIA ALFA",
@@ -1375,6 +1397,17 @@
       "cupoMes": 99776.01333333337,
       "ultOperacion": "24/12/2026"
     },
+    "20211": {
+      "nombre": "EL CHISPAZO CORRALON",
+      "numero_cuenta": "20211",
+      "vendedor": "JG",
+      "pgProm3M": 474533.3333333333,
+      "comproMes": 932156.78,
+      "saldoTotal": 766519.87,
+      "pagoMes": 665000.0,
+      "cupoMes": -457623.4466666667,
+      "ultOperacion": "28/12/2026"
+    },
     "20236": {
       "nombre": "FERRETERIA S Y D",
       "numero_cuenta": "20236",
@@ -1385,6 +1418,17 @@
       "pagoMes": 1410000.0,
       "cupoMes": 995238.2466666666,
       "ultOperacion": "24/12/2026"
+    },
+    "60172": {
+      "nombre": "PIEDRA BLANCA FERRET",
+      "numero_cuenta": "60172",
+      "vendedor": "CS",
+      "pgProm3M": 288133.3333333333,
+      "comproMes": 555357.98,
+      "saldoTotal": 744592.22,
+      "pagoMes": 344000.0,
+      "cupoMes": -267224.6466666667,
+      "ultOperacion": "29/12/2026"
     },
     "1010": {
       "nombre": "FERRETERIA CHIOZZA",
@@ -1397,16 +1441,16 @@
       "cupoMes": 361636.1566666666,
       "ultOperacion": "22/12/2026"
     },
-    "933": {
-      "nombre": "FERRETERIA D3",
-      "numero_cuenta": "933",
+    "20125": {
+      "nombre": "MATERIALES EL 35",
+      "numero_cuenta": "20125",
       "vendedor": "JG",
-      "pgProm3M": 320000.0,
-      "comproMes": 384197.06,
-      "saldoTotal": 733243.31,
-      "pagoMes": 370000.0,
-      "cupoMes": -64197.06,
-      "ultOperacion": "22/12/2026"
+      "pgProm3M": 1732385.333333333,
+      "comproMes": 977076.4400000001,
+      "saldoTotal": 728628.28,
+      "pagoMes": 968576.79,
+      "cupoMes": 755308.8933333332,
+      "ultOperacion": "28/12/2026"
     },
     "60254": {
       "nombre": "ROBERTO FERRETERIA",
@@ -1452,6 +1496,28 @@
       "cupoMes": -553764.9366666668,
       "ultOperacion": "24/12/2026"
     },
+    "40137": {
+      "nombre": "JAVI FERRETERIA",
+      "numero_cuenta": "40137",
+      "vendedor": "JG",
+      "pgProm3M": 768433.3333333334,
+      "comproMes": 720819.5,
+      "saldoTotal": 680459.57,
+      "pagoMes": 1900000.0,
+      "cupoMes": 47613.83333333337,
+      "ultOperacion": "28/12/2026"
+    },
+    "20178": {
+      "nombre": "DON PANCHO FERRETERI",
+      "numero_cuenta": "20178",
+      "vendedor": "JG",
+      "pgProm3M": 263333.3333333333,
+      "comproMes": 298427.23,
+      "saldoTotal": 670378.62,
+      "pagoMes": 180000.0,
+      "cupoMes": -35093.89666666673,
+      "ultOperacion": "28/12/2026"
+    },
     "20257": {
       "nombre": "FERNANDEZ RUBEN FERR",
       "numero_cuenta": "20257",
@@ -1473,17 +1539,6 @@
       "pagoMes": 1100000.0,
       "cupoMes": -527988.5733333336,
       "ultOperacion": "28/12/2026"
-    },
-    "90504": {
-      "nombre": "ALBERDI MATERIALES",
-      "numero_cuenta": "90504",
-      "vendedor": "RF",
-      "pgProm3M": 866666.6666666666,
-      "comproMes": 84261.94,
-      "saldoTotal": 656171.77,
-      "pagoMes": 0.0,
-      "cupoMes": 782404.7266666666,
-      "ultOperacion": "14/12/2026"
     },
     "20159": {
       "nombre": "LOS NOGALES CORRALON",
@@ -1540,6 +1595,17 @@
       "cupoMes": 1048684.193333333,
       "ultOperacion": "21/12/2026"
     },
+    "60272": {
+      "nombre": "EMMA FERRETERIA",
+      "numero_cuenta": "60272",
+      "vendedor": "CS",
+      "pgProm3M": 668761.6666666666,
+      "comproMes": 1121693.67,
+      "saldoTotal": 641789.39,
+      "pagoMes": 800000.0,
+      "cupoMes": -452932.0033333333,
+      "ultOperacion": "29/12/2026"
+    },
     "50821": {
       "nombre": "FERRETERIA ESPOSITO",
       "numero_cuenta": "50821",
@@ -1562,38 +1628,16 @@
       "cupoMes": -207489.1966666667,
       "ultOperacion": "28/12/2026"
     },
-    "60222": {
-      "nombre": "FERRETERIA AFFRE",
-      "numero_cuenta": "60222",
-      "vendedor": "JG",
-      "pgProm3M": 783333.3333333334,
-      "comproMes": 972140.28,
-      "saldoTotal": 616217.51,
-      "pagoMes": 1100000.0,
-      "cupoMes": -188806.9466666667,
+    "60299": {
+      "nombre": "QUIMICA",
+      "numero_cuenta": "60299",
+      "vendedor": "CS",
+      "pgProm3M": 330733.3333333333,
+      "comproMes": 701651.83,
+      "saldoTotal": 617699.88,
+      "pagoMes": 682000.0,
+      "cupoMes": -370918.4966666666,
       "ultOperacion": "28/12/2026"
-    },
-    "20125": {
-      "nombre": "MATERIALES EL 35",
-      "numero_cuenta": "20125",
-      "vendedor": "JG",
-      "pgProm3M": 1732385.333333333,
-      "comproMes": 860831.04,
-      "saldoTotal": 612382.88,
-      "pagoMes": 968576.79,
-      "cupoMes": 871554.2933333332,
-      "ultOperacion": "21/12/2026"
-    },
-    "20178": {
-      "nombre": "DON PANCHO FERRETERI",
-      "numero_cuenta": "20178",
-      "vendedor": "JG",
-      "pgProm3M": 263333.3333333333,
-      "comproMes": 238854.84,
-      "saldoTotal": 610806.23,
-      "pagoMes": 180000.0,
-      "cupoMes": 24478.49333333329,
-      "ultOperacion": "23/12/2026"
     },
     "90706": {
       "nombre": "MOTOS COCO XL",
@@ -1639,39 +1683,6 @@
       "cupoMes": 969.2233333333279,
       "ultOperacion": "26/12/2026"
     },
-    "60172": {
-      "nombre": "PIEDRA BLANCA FERRET",
-      "numero_cuenta": "60172",
-      "vendedor": "CS",
-      "pgProm3M": 288133.3333333333,
-      "comproMes": 408537.91,
-      "saldoTotal": 597772.15,
-      "pagoMes": 344000.0,
-      "cupoMes": -120404.5766666667,
-      "ultOperacion": "23/12/2026"
-    },
-    "70638": {
-      "nombre": "FERRETERIA MAGNUM",
-      "numero_cuenta": "70638",
-      "vendedor": "RF",
-      "pgProm3M": 426666.6666666667,
-      "comproMes": 568058.71,
-      "saldoTotal": 592146.58,
-      "pagoMes": 600000.0,
-      "cupoMes": -141392.0433333333,
-      "ultOperacion": "23/12/2026"
-    },
-    "990": {
-      "nombre": "FERRETERIA BEDINI",
-      "numero_cuenta": "990",
-      "vendedor": "RF",
-      "pgProm3M": 733333.3333333334,
-      "comproMes": 1050027.22,
-      "saldoTotal": 586371.37,
-      "pagoMes": 850000.0,
-      "cupoMes": -316693.8866666666,
-      "ultOperacion": "26/12/2026"
-    },
     "60305": {
       "nombre": "FERRETERIA LUCKA",
       "numero_cuenta": "60305",
@@ -1682,17 +1693,6 @@
       "pagoMes": 1000000.0,
       "cupoMes": -306136.7233333333,
       "ultOperacion": "26/12/2026"
-    },
-    "40143": {
-      "nombre": "EL TAURO FERRETERIA",
-      "numero_cuenta": "40143",
-      "vendedor": "RF",
-      "pgProm3M": 263266.6666666667,
-      "comproMes": 832702.23,
-      "saldoTotal": 579510.29,
-      "pagoMes": 600000.0,
-      "cupoMes": -569435.5633333332,
-      "ultOperacion": "15/12/2026"
     },
     "20224": {
       "nombre": "ACOSTA WALTER FERRET",
@@ -1705,6 +1705,17 @@
       "cupoMes": -92995.41333333334,
       "ultOperacion": "14/12/2026"
     },
+    "20361": {
+      "nombre": "P y P FERRETERIA",
+      "numero_cuenta": "20361",
+      "vendedor": "RF",
+      "pgProm3M": 939833.3333333334,
+      "comproMes": 1074328.18,
+      "saldoTotal": 576944.33,
+      "pagoMes": 1740000.0,
+      "cupoMes": -134494.8466666666,
+      "ultOperacion": "29/12/2026"
+    },
     "20291": {
       "nombre": "EL PROGRESO FERRETER",
       "numero_cuenta": "20291",
@@ -1716,6 +1727,17 @@
       "cupoMes": -12621.16666666651,
       "ultOperacion": "17/12/2026"
     },
+    "940": {
+      "nombre": "EL 44 FERRETERIA",
+      "numero_cuenta": "940",
+      "vendedor": "JG",
+      "pgProm3M": 983333.3333333334,
+      "comproMes": 1083434.59,
+      "saldoTotal": 574930.29,
+      "pagoMes": 1110000.0,
+      "cupoMes": -100101.2566666665,
+      "ultOperacion": "29/12/2026"
+    },
     "989": {
       "nombre": "ENZO FERRETERIA",
       "numero_cuenta": "989",
@@ -1726,17 +1748,6 @@
       "pagoMes": 1150000.0,
       "cupoMes": -543927.4800000002,
       "ultOperacion": "28/12/2026"
-    },
-    "60284": {
-      "nombre": "LA FLECHA",
-      "numero_cuenta": "60284",
-      "vendedor": "CS",
-      "pgProm3M": 1017639.666666667,
-      "comproMes": 3206882.49,
-      "saldoTotal": 566813.81,
-      "pagoMes": 3331564.34,
-      "cupoMes": -2189242.823333334,
-      "ultOperacion": "24/12/2026"
     },
     "60219": {
       "nombre": "EL PELADO CORRALON",
@@ -1760,16 +1771,16 @@
       "cupoMes": 0.0,
       "ultOperacion": "18/05/2026"
     },
-    "40137": {
-      "nombre": "JAVI FERRETERIA",
-      "numero_cuenta": "40137",
+    "60201": {
+      "nombre": "BULONERA WORO",
+      "numero_cuenta": "60201",
       "vendedor": "JG",
-      "pgProm3M": 768433.3333333334,
-      "comproMes": 590116.22,
-      "saldoTotal": 549756.29,
-      "pagoMes": 1900000.0,
-      "cupoMes": 178317.1133333334,
-      "ultOperacion": "23/12/2026"
+      "pgProm3M": 592000.0,
+      "comproMes": 841014.4,
+      "saldoTotal": 554230.37,
+      "pagoMes": 354428.0,
+      "cupoMes": -249014.4,
+      "ultOperacion": "29/12/2026"
     },
     "60163": {
       "nombre": "NAHUEL FERRETERIA",
@@ -1782,17 +1793,6 @@
       "cupoMes": 104880.7166666667,
       "ultOperacion": "23/12/2026"
     },
-    "940": {
-      "nombre": "EL 44 FERRETERIA",
-      "numero_cuenta": "940",
-      "vendedor": "JG",
-      "pgProm3M": 983333.3333333334,
-      "comproMes": 1053908.42,
-      "saldoTotal": 545404.12,
-      "pagoMes": 1110000.0,
-      "cupoMes": -70575.08666666655,
-      "ultOperacion": "24/12/2026"
-    },
     "20397": {
       "nombre": "CORRALON SAN JORGE",
       "numero_cuenta": "20397",
@@ -1803,17 +1803,6 @@
       "pagoMes": 1031000.0,
       "cupoMes": 8244600.0,
       "ultOperacion": "11/12/2026"
-    },
-    "60279": {
-      "nombre": "FERRETERIA KJOCHALO",
-      "numero_cuenta": "60279",
-      "vendedor": "JG",
-      "pgProm3M": 1128896.526666667,
-      "comproMes": 675420.9600000001,
-      "saldoTotal": 539767.38,
-      "pagoMes": 382264.43,
-      "cupoMes": 453475.5666666665,
-      "ultOperacion": "16/12/2026"
     },
     "961": {
       "nombre": "CHICHO FERRETERIA",
@@ -1870,17 +1859,6 @@
       "cupoMes": -43533.62333333341,
       "ultOperacion": "22/12/2026"
     },
-    "20333": {
-      "nombre": "LINA FERRETERIA",
-      "numero_cuenta": "20333",
-      "vendedor": "JG",
-      "pgProm3M": 563333.3333333334,
-      "comproMes": 655481.9299999999,
-      "saldoTotal": 526612.77,
-      "pagoMes": 600000.0,
-      "cupoMes": -92148.59666666656,
-      "ultOperacion": "26/12/2026"
-    },
     "20258": {
       "nombre": "EMPRENDIMIENTOS DAMA",
       "numero_cuenta": "20258",
@@ -1892,17 +1870,6 @@
       "cupoMes": 58254.55333333346,
       "ultOperacion": "15/12/2026"
     },
-    "1001": {
-      "nombre": "FERRETERIA CAÑUELAS",
-      "numero_cuenta": "1001",
-      "vendedor": "RF",
-      "pgProm3M": 516666.6666666667,
-      "comproMes": 362470.97,
-      "saldoTotal": 519223.84,
-      "pagoMes": 570000.0,
-      "cupoMes": 154195.6966666667,
-      "ultOperacion": "26/12/2026"
-    },
     "60245": {
       "nombre": "FERRETERIA GENERAL",
       "numero_cuenta": "60245",
@@ -1913,6 +1880,17 @@
       "pagoMes": 0.0,
       "cupoMes": 80255.66666666667,
       "ultOperacion": "06/10/2026"
+    },
+    "20129": {
+      "nombre": "LUCIA FERRETERIA",
+      "numero_cuenta": "20129",
+      "vendedor": "RF",
+      "pgProm3M": 446266.6666666667,
+      "comproMes": 883238.71,
+      "saldoTotal": 506030.02,
+      "pagoMes": 513500.0,
+      "cupoMes": -436972.0433333333,
+      "ultOperacion": "28/12/2026"
     },
     "20395": {
       "nombre": "FERRETERIA RITA",
@@ -2002,17 +1980,6 @@
       "cupoMes": 456473.9933333333,
       "ultOperacion": "28/12/2026"
     },
-    "60299": {
-      "nombre": "QUIMICA",
-      "numero_cuenta": "60299",
-      "vendedor": "CS",
-      "pgProm3M": 330733.3333333333,
-      "comproMes": 566670.72,
-      "saldoTotal": 482718.77,
-      "pagoMes": 682000.0,
-      "cupoMes": -235937.3866666667,
-      "ultOperacion": "28/12/2026"
-    },
     "90711": {
       "nombre": "CONSTRUCTORA 22AC",
       "numero_cuenta": "90711",
@@ -2023,6 +1990,17 @@
       "pagoMes": 0.0,
       "cupoMes": 0.0,
       "ultOperacion": "27/04/2026"
+    },
+    "60222": {
+      "nombre": "FERRETERIA AFFRE",
+      "numero_cuenta": "60222",
+      "vendedor": "JG",
+      "pgProm3M": 783333.3333333334,
+      "comproMes": 1133029.06,
+      "saldoTotal": 477106.29,
+      "pagoMes": 1400000.0,
+      "cupoMes": -349695.7266666667,
+      "ultOperacion": "29/12/2026"
     },
     "974": {
       "nombre": "CORRALON URIBE",
@@ -2079,6 +2057,17 @@
       "cupoMes": -241376.1133333333,
       "ultOperacion": "22/12/2026"
     },
+    "20192": {
+      "nombre": "FERRETERIA CLAY",
+      "numero_cuenta": "20192",
+      "vendedor": "CS",
+      "pgProm3M": 143964.3333333333,
+      "comproMes": 602525.95,
+      "saldoTotal": 463534.35,
+      "pagoMes": 762193.0,
+      "cupoMes": -458561.6166666666,
+      "ultOperacion": "28/12/2026"
+    },
     "20364": {
       "nombre": "CORRALON REA",
       "numero_cuenta": "20364",
@@ -2090,27 +2079,27 @@
       "cupoMes": 35000.0,
       "ultOperacion": "10/12/2026"
     },
-    "50818": {
-      "nombre": "EL URU FERRETERIA",
-      "numero_cuenta": "50818",
+    "20275": {
+      "nombre": "LA CHAVETA FERRETERI",
+      "numero_cuenta": "20275",
       "vendedor": "RF",
-      "pgProm3M": 990000.0,
-      "comproMes": 1024631.36,
-      "saldoTotal": 456501.66,
-      "pagoMes": 1120000.0,
-      "cupoMes": -34631.35999999999,
+      "pgProm3M": 566666.6666666666,
+      "comproMes": 659160.78,
+      "saldoTotal": 452841.2,
+      "pagoMes": 870000.0,
+      "cupoMes": -92494.1133333334,
       "ultOperacion": "28/12/2026"
     },
-    "90509": {
-      "nombre": "JUAN DIAZ",
-      "numero_cuenta": "90509",
-      "vendedor": "RF",
-      "pgProm3M": 155057.3333333333,
-      "comproMes": 382165.92,
-      "saldoTotal": 456369.94,
-      "pagoMes": 82500.0,
-      "cupoMes": -227108.5866666667,
-      "ultOperacion": "23/12/2026"
+    "60216": {
+      "nombre": "UNIMOK (MANOLO)",
+      "numero_cuenta": "60216",
+      "vendedor": "CS",
+      "pgProm3M": 1019890.666666667,
+      "comproMes": 1107185.65,
+      "saldoTotal": 452802.29,
+      "pagoMes": 850000.0,
+      "cupoMes": -87294.98333333328,
+      "ultOperacion": "29/12/2026"
     },
     "10162": {
       "nombre": "ENRIQUE FERRETERIA",
@@ -2134,16 +2123,16 @@
       "cupoMes": -211691.8966666667,
       "ultOperacion": "19/12/2026"
     },
-    "20275": {
-      "nombre": "LA CHAVETA FERRETERI",
-      "numero_cuenta": "20275",
+    "70638": {
+      "nombre": "FERRETERIA MAGNUM",
+      "numero_cuenta": "70638",
       "vendedor": "RF",
-      "pgProm3M": 566666.6666666666,
-      "comproMes": 642851.7000000001,
-      "saldoTotal": 436532.12,
-      "pagoMes": 870000.0,
-      "cupoMes": -76185.03333333344,
-      "ultOperacion": "24/12/2026"
+      "pgProm3M": 426666.6666666667,
+      "comproMes": 568058.71,
+      "saldoTotal": 442146.58,
+      "pagoMes": 750000.0,
+      "cupoMes": -141392.0433333333,
+      "ultOperacion": "29/12/2026"
     },
     "60196": {
       "nombre": "WORO 2 FERRETERIA",
@@ -2178,6 +2167,17 @@
       "cupoMes": 154973.6666666666,
       "ultOperacion": "28/12/2026"
     },
+    "60192": {
+      "nombre": "SANTA LUCIA FERRETER",
+      "numero_cuenta": "60192",
+      "vendedor": "JG",
+      "pgProm3M": 581100.0,
+      "comproMes": 1331949.38,
+      "saldoTotal": 414561.41,
+      "pagoMes": 917041.0,
+      "cupoMes": -750849.3800000001,
+      "ultOperacion": "29/12/2026"
+    },
     "60148": {
       "nombre": "FERRETERIA ROMY",
       "numero_cuenta": "60148",
@@ -2188,28 +2188,6 @@
       "pagoMes": 340000.0,
       "cupoMes": 192772.9966666667,
       "ultOperacion": "18/12/2026"
-    },
-    "10160": {
-      "nombre": "BUTTNER FERRETERIA",
-      "numero_cuenta": "10160",
-      "vendedor": "RF",
-      "pgProm3M": 290333.3333333333,
-      "comproMes": 197577.06,
-      "saldoTotal": 401291.32,
-      "pagoMes": 155000.0,
-      "cupoMes": 92756.27333333332,
-      "ultOperacion": "22/12/2026"
-    },
-    "60137": {
-      "nombre": "FERRETERIA CARRIZO",
-      "numero_cuenta": "60137",
-      "vendedor": "JG",
-      "pgProm3M": 526000.0,
-      "comproMes": 613996.28,
-      "saldoTotal": 392456.79,
-      "pagoMes": 591000.0,
-      "cupoMes": -87996.28000000003,
-      "ultOperacion": "28/12/2026"
     },
     "1033": {
       "nombre": "FERRETERIA FERREMIX",
@@ -2222,17 +2200,6 @@
       "cupoMes": 426666.6666666667,
       "ultOperacion": "04/12/2026"
     },
-    "60272": {
-      "nombre": "EMMA FERRETERIA",
-      "numero_cuenta": "60272",
-      "vendedor": "CS",
-      "pgProm3M": 668761.6666666666,
-      "comproMes": 866542.1599999999,
-      "saldoTotal": 386637.88,
-      "pagoMes": 800000.0,
-      "cupoMes": -197780.4933333333,
-      "ultOperacion": "24/12/2026"
-    },
     "20272": {
       "nombre": "EL COLIBRI CORRALON",
       "numero_cuenta": "20272",
@@ -2243,6 +2210,17 @@
       "pagoMes": 0.0,
       "cupoMes": 266666.6666666667,
       "ultOperacion": "30/11/2026"
+    },
+    "40143": {
+      "nombre": "EL TAURO FERRETERIA",
+      "numero_cuenta": "40143",
+      "vendedor": "RF",
+      "pgProm3M": 263266.6666666667,
+      "comproMes": 832702.23,
+      "saldoTotal": 379510.29,
+      "pagoMes": 800000.0,
+      "cupoMes": -569435.5633333332,
+      "ultOperacion": "29/12/2026"
     },
     "70115": {
       "nombre": "FERRETERIA ROSITA (L",
@@ -2332,17 +2310,6 @@
       "cupoMes": -24896.13333333342,
       "ultOperacion": "23/12/2026"
     },
-    "20106": {
-      "nombre": "LA PAZ CORRALON MAT.",
-      "numero_cuenta": "20106",
-      "vendedor": "JG",
-      "pgProm3M": 487610.0,
-      "comproMes": 341363.73,
-      "saldoTotal": 341364.93,
-      "pagoMes": 387244.0,
-      "cupoMes": 146246.27,
-      "ultOperacion": "24/12/2026"
-    },
     "20371": {
       "nombre": "DE TODO UN POCO FERR",
       "numero_cuenta": "20371",
@@ -2376,17 +2343,6 @@
       "cupoMes": -469610.4333333333,
       "ultOperacion": "23/12/2026"
     },
-    "50102": {
-      "nombre": "LA ESPERANZA",
-      "numero_cuenta": "50102",
-      "vendedor": "RF",
-      "pgProm3M": 797533.3333333334,
-      "comproMes": 627782.3,
-      "saldoTotal": 324636.64,
-      "pagoMes": 303100.0,
-      "cupoMes": 169751.0333333333,
-      "ultOperacion": "16/12/2026"
-    },
     "1032": {
       "nombre": "FERRETERIA MELANI",
       "numero_cuenta": "1032",
@@ -2397,6 +2353,17 @@
       "pagoMes": 180000.0,
       "cupoMes": -335812.7166666667,
       "ultOperacion": "28/12/2026"
+    },
+    "1001": {
+      "nombre": "FERRETERIA CAÑUELAS",
+      "numero_cuenta": "1001",
+      "vendedor": "RF",
+      "pgProm3M": 516666.6666666667,
+      "comproMes": 362470.97,
+      "saldoTotal": 319223.84,
+      "pagoMes": 770000.0,
+      "cupoMes": 154195.6966666667,
+      "ultOperacion": "29/12/2026"
     },
     "1043": {
       "nombre": "FERRETERIA ARI",
@@ -2420,16 +2387,16 @@
       "cupoMes": 24718.95333333334,
       "ultOperacion": "17/12/2026"
     },
-    "40144": {
-      "nombre": "J.D ADRIANA FERRETER",
-      "numero_cuenta": "40144",
-      "vendedor": "RF",
-      "pgProm3M": 130000.0,
-      "comproMes": 130286.17,
-      "saldoTotal": 307358.81,
-      "pagoMes": 170000.0,
-      "cupoMes": -286.1700000000128,
-      "ultOperacion": "26/12/2026"
+    "951": {
+      "nombre": "GOMEZ OSCAR FERRETER",
+      "numero_cuenta": "951",
+      "vendedor": "CS",
+      "pgProm3M": 472000.0,
+      "comproMes": 899320.42,
+      "saldoTotal": 311372.66,
+      "pagoMes": 1193000.0,
+      "cupoMes": -427320.42,
+      "ultOperacion": "28/12/2026"
     },
     "60295": {
       "nombre": "FERRETERIA FERREMAR",
@@ -2453,16 +2420,16 @@
       "cupoMes": 146000.0,
       "ultOperacion": "10/12/2026"
     },
-    "20211": {
-      "nombre": "EL CHISPAZO CORRALON",
-      "numero_cuenta": "20211",
-      "vendedor": "JG",
-      "pgProm3M": 474533.3333333333,
-      "comproMes": 466044.52,
-      "saldoTotal": 300407.61,
-      "pagoMes": 665000.0,
-      "cupoMes": 8488.813333333295,
-      "ultOperacion": "21/12/2026"
+    "10160": {
+      "nombre": "BUTTNER FERRETERIA",
+      "numero_cuenta": "10160",
+      "vendedor": "RF",
+      "pgProm3M": 290333.3333333333,
+      "comproMes": 197577.06,
+      "saldoTotal": 301291.32,
+      "pagoMes": 255000.0,
+      "cupoMes": 92756.27333333332,
+      "ultOperacion": "29/12/2026"
     },
     "20227": {
       "nombre": "CORRALON NORMA SUARE",
@@ -2508,6 +2475,17 @@
       "cupoMes": 174449.4433333334,
       "ultOperacion": "26/12/2026"
     },
+    "60230": {
+      "nombre": "CORRALON BETO",
+      "numero_cuenta": "60230",
+      "vendedor": "JG",
+      "pgProm3M": 87000.0,
+      "comproMes": 254897.15,
+      "saldoTotal": 289937.62,
+      "pagoMes": 180000.0,
+      "cupoMes": -167897.15,
+      "ultOperacion": "29/12/2026"
+    },
     "954": {
       "nombre": "VILLALBA FERRETERIA",
       "numero_cuenta": "954",
@@ -2518,6 +2496,17 @@
       "pagoMes": 450000.0,
       "cupoMes": 216962.5933333334,
       "ultOperacion": "21/12/2026"
+    },
+    "20106": {
+      "nombre": "LA PAZ CORRALON MAT.",
+      "numero_cuenta": "20106",
+      "vendedor": "JG",
+      "pgProm3M": 487610.0,
+      "comproMes": 630195.0800000001,
+      "saldoTotal": 288871.28,
+      "pagoMes": 728569.0,
+      "cupoMes": -142585.0800000001,
+      "ultOperacion": "29/12/2026"
     },
     "1051": {
       "nombre": "FERRETERIA OROÑO",
@@ -2574,6 +2563,17 @@
       "cupoMes": -284431.33,
       "ultOperacion": "28/12/2026"
     },
+    "60137": {
+      "nombre": "FERRETERIA CARRIZO",
+      "numero_cuenta": "60137",
+      "vendedor": "JG",
+      "pgProm3M": 526000.0,
+      "comproMes": 648039.17,
+      "saldoTotal": 276499.68,
+      "pagoMes": 741000.0,
+      "cupoMes": -122039.17,
+      "ultOperacion": "29/12/2026"
+    },
     "60125": {
       "nombre": "HERRERA GABRIEL FERR",
       "numero_cuenta": "60125",
@@ -2617,6 +2617,17 @@
       "pagoMes": 241000.0,
       "cupoMes": -325959.4266666667,
       "ultOperacion": "23/12/2026"
+    },
+    "40144": {
+      "nombre": "J.D ADRIANA FERRETER",
+      "numero_cuenta": "40144",
+      "vendedor": "RF",
+      "pgProm3M": 130000.0,
+      "comproMes": 130286.17,
+      "saldoTotal": 268458.81,
+      "pagoMes": 208900.0,
+      "cupoMes": -286.1700000000128,
+      "ultOperacion": "29/12/2026"
     },
     "1013": {
       "nombre": "FERRETERIA BICENTENA",
@@ -2662,17 +2673,6 @@
       "cupoMes": 132174.6466666667,
       "ultOperacion": "23/12/2026"
     },
-    "40127": {
-      "nombre": "SAN JOSE FERRETERIA",
-      "numero_cuenta": "40127",
-      "vendedor": "RF",
-      "pgProm3M": 206666.6666666667,
-      "comproMes": 346690.75,
-      "saldoTotal": 246535.29,
-      "pagoMes": 247000.0,
-      "cupoMes": -140024.0833333333,
-      "ultOperacion": "23/12/2026"
-    },
     "1005": {
       "nombre": "COR.CORRADO AGUSTINA",
       "numero_cuenta": "1005",
@@ -2693,7 +2693,7 @@
       "saldoTotal": 243497.17,
       "pagoMes": 130300.0,
       "cupoMes": 146922.2066666667,
-      "ultOperacion": "17/12/2026"
+      "ultOperacion": "28/12/2026"
     },
     "70109": {
       "nombre": "FATIMA GUALY FERRETE",
@@ -2717,6 +2717,17 @@
       "cupoMes": -16537.68333333335,
       "ultOperacion": "21/12/2026"
     },
+    "90509": {
+      "nombre": "JUAN DIAZ",
+      "numero_cuenta": "90509",
+      "vendedor": "RF",
+      "pgProm3M": 155057.3333333333,
+      "comproMes": 382165.92,
+      "saldoTotal": 239969.94,
+      "pagoMes": 298900.0,
+      "cupoMes": -227108.5866666667,
+      "ultOperacion": "29/12/2026"
+    },
     "70116": {
       "nombre": "FERRETERIA NEXO",
       "numero_cuenta": "70116",
@@ -2728,27 +2739,16 @@
       "cupoMes": 580000.0,
       "ultOperacion": "09/11/2026"
     },
-    "40129": {
-      "nombre": "MARCONI FERRETERIA",
-      "numero_cuenta": "40129",
-      "vendedor": "RF",
-      "pgProm3M": 213666.6666666667,
-      "comproMes": 288242.86,
-      "saldoTotal": 238875.92,
-      "pagoMes": 310000.0,
-      "cupoMes": -74576.19333333333,
-      "ultOperacion": "22/12/2026"
-    },
     "1036": {
       "nombre": "FERRETERIA ALBERTO",
       "numero_cuenta": "1036",
       "vendedor": "CS",
       "pgProm3M": 602063.3333333334,
-      "comproMes": 635059.7000000001,
+      "comproMes": 635059.7,
       "saldoTotal": 237903.43,
       "pagoMes": 884712.0,
-      "cupoMes": -32996.3666666667,
-      "ultOperacion": "24/12/2026"
+      "cupoMes": -32996.36666666658,
+      "ultOperacion": "28/12/2026"
     },
     "40140": {
       "nombre": "CASTELLANO FERRETERI",
@@ -2805,6 +2805,17 @@
       "cupoMes": -47571.44333333334,
       "ultOperacion": "17/12/2026"
     },
+    "20333": {
+      "nombre": "LINA FERRETERIA",
+      "numero_cuenta": "20333",
+      "vendedor": "JG",
+      "pgProm3M": 563333.3333333334,
+      "comproMes": 655481.9299999999,
+      "saldoTotal": 226612.77,
+      "pagoMes": 900000.0,
+      "cupoMes": -92148.59666666656,
+      "ultOperacion": "29/12/2026"
+    },
     "50824": {
       "nombre": "FERRETERIA LA CAROSI",
       "numero_cuenta": "50824",
@@ -2826,17 +2837,6 @@
       "pagoMes": 250000.0,
       "cupoMes": 211377.2033333333,
       "ultOperacion": "15/12/2026"
-    },
-    "60216": {
-      "nombre": "UNIMOK (MANOLO)",
-      "numero_cuenta": "60216",
-      "vendedor": "CS",
-      "pgProm3M": 1019890.666666667,
-      "comproMes": 863999.28,
-      "saldoTotal": 209615.92,
-      "pagoMes": 850000.0,
-      "cupoMes": 155891.3866666666,
-      "ultOperacion": "21/12/2026"
     },
     "1042": {
       "nombre": "FERRETERIA 25 DE MAY",
@@ -2904,6 +2904,17 @@
       "cupoMes": 390874.9,
       "ultOperacion": "18/12/2026"
     },
+    "990": {
+      "nombre": "FERRETERIA BEDINI",
+      "numero_cuenta": "990",
+      "vendedor": "RF",
+      "pgProm3M": 733333.3333333334,
+      "comproMes": 1050027.22,
+      "saldoTotal": 196371.37,
+      "pagoMes": 1240000.0,
+      "cupoMes": -316693.8866666666,
+      "ultOperacion": "29/12/2026"
+    },
     "50812": {
       "nombre": "CORRALON RH",
       "numero_cuenta": "50812",
@@ -2914,17 +2925,6 @@
       "pagoMes": 346000.0,
       "cupoMes": 88051.5,
       "ultOperacion": "28/12/2026"
-    },
-    "10107": {
-      "nombre": "GONZALEZ FERRETERIA",
-      "numero_cuenta": "10107",
-      "vendedor": "RF",
-      "pgProm3M": 17333.33333333333,
-      "comproMes": 287538.45,
-      "saldoTotal": 193562.86,
-      "pagoMes": 195600.0,
-      "cupoMes": -270205.1166666667,
-      "ultOperacion": "21/12/2026"
     },
     "20138": {
       "nombre": "TITO FERRETERIA",
@@ -2948,17 +2948,6 @@
       "cupoMes": -449166.46,
       "ultOperacion": "26/12/2026"
     },
-    "40147": {
-      "nombre": "ATR FERRETERIA",
-      "numero_cuenta": "40147",
-      "vendedor": "RF",
-      "pgProm3M": 281700.0,
-      "comproMes": 301547.79,
-      "saldoTotal": 190529.49,
-      "pagoMes": 250000.0,
-      "cupoMes": -19847.78999999998,
-      "ultOperacion": "23/12/2026"
-    },
     "60215": {
       "nombre": "FERRETERIA COLON",
       "numero_cuenta": "60215",
@@ -2979,17 +2968,6 @@
       "saldoTotal": 187174.58,
       "pagoMes": 260000.0,
       "cupoMes": 4363.716666666674,
-      "ultOperacion": "23/12/2026"
-    },
-    "20129": {
-      "nombre": "LUCIA FERRETERIA",
-      "numero_cuenta": "20129",
-      "vendedor": "RF",
-      "pgProm3M": 446266.6666666667,
-      "comproMes": 563332.97,
-      "saldoTotal": 186124.28,
-      "pagoMes": 513500.0,
-      "cupoMes": -117066.3033333333,
       "ultOperacion": "23/12/2026"
     },
     "60178": {
@@ -3014,16 +2992,27 @@
       "cupoMes": -58060.65666666668,
       "ultOperacion": "22/12/2026"
     },
-    "60230": {
-      "nombre": "CORRALON BETO",
-      "numero_cuenta": "60230",
-      "vendedor": "JG",
-      "pgProm3M": 87000.0,
-      "comproMes": 83930.85,
-      "saldoTotal": 178971.32,
-      "pagoMes": 120000.0,
-      "cupoMes": 3069.149999999994,
-      "ultOperacion": "15/12/2026"
+    "60190": {
+      "nombre": "LA TORRE FERRETERIA",
+      "numero_cuenta": "60190",
+      "vendedor": "CS",
+      "pgProm3M": 644969.0,
+      "comproMes": 944278.77,
+      "saldoTotal": 183325.84,
+      "pagoMes": 1455755.0,
+      "cupoMes": -299309.77,
+      "ultOperacion": "29/12/2026"
+    },
+    "60260": {
+      "nombre": "FERRETERIA JUAN",
+      "numero_cuenta": "60260",
+      "vendedor": "CS",
+      "pgProm3M": 67665.0,
+      "comproMes": 634051.41,
+      "saldoTotal": 179297.85,
+      "pagoMes": 400000.0,
+      "cupoMes": -566386.41,
+      "ultOperacion": "28/12/2026"
     },
     "10168": {
       "nombre": "FERRETERIA UNIVERSO",
@@ -3035,17 +3024,6 @@
       "pagoMes": 592537.0,
       "cupoMes": -324706.5366666667,
       "ultOperacion": "24/12/2026"
-    },
-    "40150": {
-      "nombre": "KIOSCO MARCELO MENDE",
-      "numero_cuenta": "40150",
-      "vendedor": "RF",
-      "pgProm3M": 48400.0,
-      "comproMes": 30274.78,
-      "saldoTotal": 174328.35,
-      "pagoMes": 0.0,
-      "cupoMes": 18125.22,
-      "ultOperacion": "16/12/2026"
     },
     "50827": {
       "nombre": "FERRETERIA LA PALOMA",
@@ -3068,6 +3046,17 @@
       "pagoMes": 130000.0,
       "cupoMes": 85539.96666666666,
       "ultOperacion": "18/12/2026"
+    },
+    "40129": {
+      "nombre": "MARCONI FERRETERIA",
+      "numero_cuenta": "40129",
+      "vendedor": "RF",
+      "pgProm3M": 213666.6666666667,
+      "comproMes": 288242.86,
+      "saldoTotal": 168875.92,
+      "pagoMes": 380000.0,
+      "cupoMes": -74576.19333333333,
+      "ultOperacion": "29/12/2026"
     },
     "60242": {
       "nombre": "FERRETERIA DOBLE C",
@@ -3146,16 +3135,16 @@
       "cupoMes": -158903.27,
       "ultOperacion": "23/12/2026"
     },
-    "20299": {
-      "nombre": "CORRALON EL OVALO",
-      "numero_cuenta": "20299",
-      "vendedor": "RF",
-      "pgProm3M": 396666.6666666667,
-      "comproMes": 591549.52,
-      "saldoTotal": 158270.19,
-      "pagoMes": 780000.0,
-      "cupoMes": -194882.8533333333,
-      "ultOperacion": "23/12/2026"
+    "60276": {
+      "nombre": "FERRETERIA SAVIC",
+      "numero_cuenta": "60276",
+      "vendedor": "JG",
+      "pgProm3M": 780983.0,
+      "comproMes": 384731.75,
+      "saldoTotal": 158530.71,
+      "pagoMes": 572315.0,
+      "cupoMes": 396251.25,
+      "ultOperacion": "29/12/2026"
     },
     "20146": {
       "nombre": "EL CABURE-I CORRALON",
@@ -3167,28 +3156,6 @@
       "pagoMes": 166200.0,
       "cupoMes": 179471.78,
       "ultOperacion": "24/12/2026"
-    },
-    "60240": {
-      "nombre": "FERRETERIA FACU",
-      "numero_cuenta": "60240",
-      "vendedor": "JG",
-      "pgProm3M": 129544.0,
-      "comproMes": 257013.8,
-      "saldoTotal": 156961.66,
-      "pagoMes": 100000.0,
-      "cupoMes": -127469.8,
-      "ultOperacion": "28/12/2026"
-    },
-    "60201": {
-      "nombre": "BULONERA WORO",
-      "numero_cuenta": "60201",
-      "vendedor": "JG",
-      "pgProm3M": 592000.0,
-      "comproMes": 286784.17,
-      "saldoTotal": 156828.14,
-      "pagoMes": 197600.0,
-      "cupoMes": 305215.83,
-      "ultOperacion": "15/12/2026"
     },
     "20337": {
       "nombre": "FERRETERIA LAS MELLI",
@@ -3288,6 +3255,28 @@
       "pagoMes": 650000.0,
       "cupoMes": 373513.3133333334,
       "ultOperacion": "24/12/2026"
+    },
+    "60162": {
+      "nombre": "JON-LUC FERRETERIA",
+      "numero_cuenta": "60162",
+      "vendedor": "CS",
+      "pgProm3M": 601517.6666666666,
+      "comproMes": 718477.2399999999,
+      "saldoTotal": 139962.74,
+      "pagoMes": 744400.0,
+      "cupoMes": -116959.5733333332,
+      "ultOperacion": "29/12/2026"
+    },
+    "60279": {
+      "nombre": "FERRETERIA KJOCHALO",
+      "numero_cuenta": "60279",
+      "vendedor": "JG",
+      "pgProm3M": 1128896.526666667,
+      "comproMes": 675420.9600000001,
+      "saldoTotal": 139767.38,
+      "pagoMes": 782264.4299999999,
+      "cupoMes": 453475.5666666665,
+      "ultOperacion": "29/12/2026"
     },
     "60142": {
       "nombre": "ML FERRETERIA",
@@ -3476,6 +3465,17 @@
       "cupoMes": 85566.66666666667,
       "ultOperacion": "18/11/2026"
     },
+    "1020": {
+      "nombre": "FERRETERIA LAS CHICA",
+      "numero_cuenta": "1020",
+      "vendedor": "CS",
+      "pgProm3M": 553461.0,
+      "comproMes": 518540.6800000001,
+      "saldoTotal": 100568.55,
+      "pagoMes": 658360.0,
+      "cupoMes": 34920.31999999995,
+      "ultOperacion": "28/12/2026"
+    },
     "1041": {
       "nombre": "CORRALON 1003",
       "numero_cuenta": "1041",
@@ -3531,6 +3531,17 @@
       "cupoMes": 68170.27333333332,
       "ultOperacion": "28/12/2026"
     },
+    "10107": {
+      "nombre": "GONZALEZ FERRETERIA",
+      "numero_cuenta": "10107",
+      "vendedor": "RF",
+      "pgProm3M": 17333.33333333333,
+      "comproMes": 287538.45,
+      "saldoTotal": 93562.86,
+      "pagoMes": 295600.0,
+      "cupoMes": -270205.1166666667,
+      "ultOperacion": "29/12/2026"
+    },
     "50810": {
       "nombre": "LAS NENAS FERRETERIA",
       "numero_cuenta": "50810",
@@ -3575,17 +3586,6 @@
       "cupoMes": 510000.0,
       "ultOperacion": "28/12/2026"
     },
-    "61009": {
-      "nombre": "MARAN FERRETERIA",
-      "numero_cuenta": "61009",
-      "vendedor": "RF",
-      "pgProm3M": 337666.6666666667,
-      "comproMes": 180628.97,
-      "saldoTotal": 81334.64,
-      "pagoMes": 336000.0,
-      "cupoMes": 157037.6966666667,
-      "ultOperacion": "22/12/2026"
-    },
     "1029": {
       "nombre": "FERRETERIA LA BROCA",
       "numero_cuenta": "1029",
@@ -3607,6 +3607,17 @@
       "pagoMes": 0.0,
       "cupoMes": 0.0,
       "ultOperacion": "06/08/2026"
+    },
+    "958": {
+      "nombre": "FORRAJERIA MARTIN",
+      "numero_cuenta": "958",
+      "vendedor": "RF",
+      "pgProm3M": 7852676.333333333,
+      "comproMes": 5251152.17,
+      "saldoTotal": 76368.18,
+      "pagoMes": 8100000.0,
+      "cupoMes": 2601524.163333333,
+      "ultOperacion": "28/12/2026"
     },
     "20351": {
       "nombre": "GARDUÑO FERRETERIA",
@@ -3652,17 +3663,6 @@
       "cupoMes": 69472.66333333333,
       "ultOperacion": "21/12/2026"
     },
-    "951": {
-      "nombre": "GOMEZ OSCAR FERRETER",
-      "numero_cuenta": "951",
-      "vendedor": "CS",
-      "pgProm3M": 472000.0,
-      "comproMes": 652890.65,
-      "saldoTotal": 64942.89,
-      "pagoMes": 1193000.0,
-      "cupoMes": -180890.65,
-      "ultOperacion": "28/12/2026"
-    },
     "20121": {
       "nombre": "GOITEA FERRETERIA",
       "numero_cuenta": "20121",
@@ -3695,6 +3695,28 @@
       "pagoMes": 0.0,
       "cupoMes": 0.0,
       "ultOperacion": "21/04/2026"
+    },
+    "20299": {
+      "nombre": "CORRALON EL OVALO",
+      "numero_cuenta": "20299",
+      "vendedor": "RF",
+      "pgProm3M": 396666.6666666667,
+      "comproMes": 591549.52,
+      "saldoTotal": 58270.19,
+      "pagoMes": 880000.0,
+      "cupoMes": -194882.8533333333,
+      "ultOperacion": "29/12/2026"
+    },
+    "50818": {
+      "nombre": "EL URU FERRETERIA",
+      "numero_cuenta": "50818",
+      "vendedor": "RF",
+      "pgProm3M": 990000.0,
+      "comproMes": 1024631.36,
+      "saldoTotal": 56501.66,
+      "pagoMes": 1520000.0,
+      "cupoMes": -34631.35999999999,
+      "ultOperacion": "29/12/2026"
     },
     "50206": {
       "nombre": "CORRALON MARIA Y TAN",
@@ -3806,6 +3828,17 @@
       "cupoMes": -16160.03333333333,
       "ultOperacion": "14/12/2026"
     },
+    "40147": {
+      "nombre": "ATR FERRETERIA",
+      "numero_cuenta": "40147",
+      "vendedor": "RF",
+      "pgProm3M": 281700.0,
+      "comproMes": 301547.79,
+      "saldoTotal": 30529.49,
+      "pagoMes": 410000.0,
+      "cupoMes": -19847.78999999998,
+      "ultOperacion": "29/12/2026"
+    },
     "1052": {
       "nombre": "FERRETERIA RAMASOLI",
       "numero_cuenta": "1052",
@@ -3816,6 +3849,17 @@
       "pagoMes": 221300.0,
       "cupoMes": -192430.7833333333,
       "ultOperacion": "26/12/2026"
+    },
+    "938": {
+      "nombre": "QUIROGA FERRETERIA",
+      "numero_cuenta": "938",
+      "vendedor": "JG",
+      "pgProm3M": 224933.3333333333,
+      "comproMes": 25574.37,
+      "saldoTotal": 25583.73,
+      "pagoMes": 24200.0,
+      "cupoMes": 199358.9633333333,
+      "ultOperacion": "28/12/2026"
     },
     "20398": {
       "nombre": "FERRETERIA JULIAN",
@@ -3971,6 +4015,17 @@
       "cupoMes": 39666.66666666666,
       "ultOperacion": "14/09/2026"
     },
+    "61009": {
+      "nombre": "MARAN FERRETERIA",
+      "numero_cuenta": "61009",
+      "vendedor": "RF",
+      "pgProm3M": 337666.6666666667,
+      "comproMes": 180628.97,
+      "saldoTotal": 334.64,
+      "pagoMes": 417000.0,
+      "cupoMes": 157037.6966666667,
+      "ultOperacion": "29/12/2026"
+    },
     "20094": {
       "nombre": "CORRALON EL ATALAYA",
       "numero_cuenta": "20094",
@@ -4103,39 +4158,6 @@
       "cupoMes": -35165.06,
       "ultOperacion": "04/12/2026"
     },
-    "938": {
-      "nombre": "QUIROGA FERRETERIA",
-      "numero_cuenta": "938",
-      "vendedor": "JG",
-      "pgProm3M": 224933.3333333333,
-      "comproMes": 0.0,
-      "saldoTotal": 9.36,
-      "pagoMes": 24200.0,
-      "cupoMes": 224933.3333333333,
-      "ultOperacion": "02/12/2026"
-    },
-    "60308": {
-      "nombre": "FERRETERIA RyV",
-      "numero_cuenta": "60308",
-      "vendedor": "CS",
-      "pgProm3M": 1136494.0,
-      "comproMes": 4297121.29,
-      "saldoTotal": 1.05,
-      "pagoMes": 4692865.0,
-      "cupoMes": -3160627.29,
-      "ultOperacion": "23/12/2026"
-    },
-    "60192": {
-      "nombre": "SANTA LUCIA FERRETER",
-      "numero_cuenta": "60192",
-      "vendedor": "JG",
-      "pgProm3M": 581100.0,
-      "comproMes": 917388.9500000001,
-      "saldoTotal": 0.98,
-      "pagoMes": 917041.0,
-      "cupoMes": -336288.9500000001,
-      "ultOperacion": "26/12/2026"
-    },
     "61007": {
       "nombre": "LOS PRIMOS FERRETERI",
       "numero_cuenta": "61007",
@@ -4213,6 +4235,28 @@
       "cupoMes": 409715.0,
       "ultOperacion": "22/12/2026"
     },
+    "40150": {
+      "nombre": "KIOSCO MARCELO MENDE",
+      "numero_cuenta": "40150",
+      "vendedor": "RF",
+      "pgProm3M": 48400.0,
+      "comproMes": 30274.78,
+      "saldoTotal": 0.35,
+      "pagoMes": 174328.0,
+      "cupoMes": 18125.22,
+      "ultOperacion": "29/12/2026"
+    },
+    "40127": {
+      "nombre": "SAN JOSE FERRETERIA",
+      "numero_cuenta": "40127",
+      "vendedor": "RF",
+      "pgProm3M": 206666.6666666667,
+      "comproMes": 346690.75,
+      "saldoTotal": 0.29,
+      "pagoMes": 493535.0,
+      "cupoMes": -140024.0833333333,
+      "ultOperacion": "29/12/2026"
+    },
     "60312": {
       "nombre": "MEDEL FERRETERIA",
       "numero_cuenta": "60312",
@@ -4235,17 +4279,6 @@
       "cupoMes": 1199532.95,
       "ultOperacion": "28/12/2026"
     },
-    "20192": {
-      "nombre": "FERRETERIA CLAY",
-      "numero_cuenta": "20192",
-      "vendedor": "CS",
-      "pgProm3M": 143964.3333333333,
-      "comproMes": 138991.66,
-      "saldoTotal": 0.06,
-      "pagoMes": 762193.0,
-      "cupoMes": 4972.67333333334,
-      "ultOperacion": "23/12/2026"
-    },
     "1034": {
       "nombre": "FERRETERIA VARELA LU",
       "numero_cuenta": "1034",
@@ -4257,75 +4290,20 @@
       "cupoMes": 123263.3333333333,
       "ultOperacion": "30/10/2026"
     },
-    "1008": {
-      "nombre": "CLEYPOLEY FERRETERIA",
-      "numero_cuenta": "1008",
+    "157": {
+      "nombre": "NUEVO CLIENTE RF",
+      "numero_cuenta": "157",
       "vendedor": "RF",
       "pgProm3M": 0.0,
       "comproMes": 0.0,
       "saldoTotal": 0.0,
       "pagoMes": 0.0,
       "cupoMes": 0.0,
-      "ultOperacion": "03/06/2026"
+      "ultOperacion": "10/11/2026"
     },
-    "50630": {
-      "nombre": "FERRETERIA BENJAMIN",
-      "numero_cuenta": "50630",
-      "vendedor": "CS",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "03/06/2026"
-    },
-    "60255": {
-      "nombre": "GUSTAVO DOMINICO FER",
-      "numero_cuenta": "60255",
-      "vendedor": "JG",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "03/06/2026"
-    },
-    "935": {
-      "nombre": "FERRETERIA MARIO",
-      "numero_cuenta": "935",
-      "vendedor": "JG",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "03/06/2026"
-    },
-    "20161": {
-      "nombre": "TONY FERRETERIA",
-      "numero_cuenta": "20161",
-      "vendedor": "RF",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "03/06/2026"
-    },
-    "90698": {
-      "nombre": "ELI STRAK DISTRIBUCI",
-      "numero_cuenta": "90698",
-      "vendedor": "RF",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "03/06/2026"
-    },
-    "61204": {
-      "nombre": "CORRALON EL 10",
-      "numero_cuenta": "61204",
+    "988": {
+      "nombre": "LUCKY FERRETERIA",
+      "numero_cuenta": "988",
       "vendedor": "RF",
       "pgProm3M": 0.0,
       "comproMes": 0.0,
@@ -4345,53 +4323,9 @@
       "cupoMes": 0.0,
       "ultOperacion": "03/06/2026"
     },
-    "251": {
-      "nombre": "EL PITUTO FERRETERIA",
-      "numero_cuenta": "251",
-      "vendedor": "JG",
-      "pgProm3M": 1662476.226666667,
-      "comproMes": 671570.21,
-      "saldoTotal": 0.0,
-      "pagoMes": 1128532.84,
-      "cupoMes": 990906.0166666666,
-      "ultOperacion": "22/12/2026"
-    },
-    "158": {
-      "nombre": "NUEVO CLIENTE JG",
-      "numero_cuenta": "158",
-      "vendedor": "JG",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "10/11/2026"
-    },
-    "20108": {
-      "nombre": "EL TANO FERRETERIA",
-      "numero_cuenta": "20108",
-      "vendedor": "JG",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "03/06/2026"
-    },
-    "20158": {
-      "nombre": "CORRALON EVITA 2",
-      "numero_cuenta": "20158",
-      "vendedor": "JG",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "03/06/2026"
-    },
-    "20250": {
-      "nombre": "S Y S FERRETERIA",
-      "numero_cuenta": "20250",
+    "50822": {
+      "nombre": "FERRETERIA VIKINGO M",
+      "numero_cuenta": "50822",
       "vendedor": "RF",
       "pgProm3M": 0.0,
       "comproMes": 0.0,
@@ -4400,9 +4334,20 @@
       "cupoMes": 0.0,
       "ultOperacion": "03/06/2026"
     },
-    "90701": {
-      "nombre": "JUAN DISTRIBUIDORA J",
-      "numero_cuenta": "90701",
+    "60274": {
+      "nombre": "ELECTRICA LOLY",
+      "numero_cuenta": "60274",
+      "vendedor": "RF",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "15/08/2026"
+    },
+    "90698": {
+      "nombre": "ELI STRAK DISTRIBUCI",
+      "numero_cuenta": "90698",
       "vendedor": "RF",
       "pgProm3M": 0.0,
       "comproMes": 0.0,
@@ -4411,64 +4356,20 @@
       "cupoMes": 0.0,
       "ultOperacion": "03/06/2026"
     },
-    "60157": {
-      "nombre": "COOPERATIVA R.J.R.T",
-      "numero_cuenta": "60157",
-      "vendedor": "RF",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "17/03/2026"
-    },
-    "90663": {
-      "nombre": "LA SALVADORA FERRETE",
-      "numero_cuenta": "90663",
-      "vendedor": "RF",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "03/06/2026"
-    },
-    "988": {
-      "nombre": "LUCKY FERRETERIA",
-      "numero_cuenta": "988",
-      "vendedor": "RF",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "03/06/2026"
-    },
-    "10161": {
-      "nombre": "COOP.de TRABAJO MI P",
-      "numero_cuenta": "10161",
+    "104": {
+      "nombre": "ACUARIO 1º AÑO 2018/",
+      "numero_cuenta": "104",
       "vendedor": "IC",
       "pgProm3M": 0.0,
       "comproMes": 0.0,
       "saldoTotal": 0.0,
       "pagoMes": 0.0,
       "cupoMes": 0.0,
-      "ultOperacion": "03/06/2026"
+      "ultOperacion": "04/12/2026"
     },
-    "60176": {
-      "nombre": "SAN JAVIER FERRETERI",
-      "numero_cuenta": "60176",
-      "vendedor": "JG",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "03/06/2026"
-    },
-    "20253": {
-      "nombre": "FERRETERIA 17 SEPTIE",
-      "numero_cuenta": "20253",
+    "935": {
+      "nombre": "FERRETERIA MARIO",
+      "numero_cuenta": "935",
       "vendedor": "JG",
       "pgProm3M": 0.0,
       "comproMes": 0.0,
@@ -4488,9 +4389,9 @@
       "cupoMes": 0.0,
       "ultOperacion": "03/06/2026"
     },
-    "20171": {
-      "nombre": "MYL FERRETERIA",
-      "numero_cuenta": "20171",
+    "60255": {
+      "nombre": "GUSTAVO DOMINICO FER",
+      "numero_cuenta": "60255",
       "vendedor": "JG",
       "pgProm3M": 0.0,
       "comproMes": 0.0,
@@ -4499,10 +4400,32 @@
       "cupoMes": 0.0,
       "ultOperacion": "03/06/2026"
     },
-    "50822": {
-      "nombre": "FERRETERIA VIKINGO M",
-      "numero_cuenta": "50822",
+    "60157": {
+      "nombre": "COOPERATIVA R.J.R.T",
+      "numero_cuenta": "60157",
       "vendedor": "RF",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "17/03/2026"
+    },
+    "7": {
+      "nombre": "CLIENTE PRUEBA-NO FA",
+      "numero_cuenta": "7",
+      "vendedor": "IC",
+      "pgProm3M": 185822.3866666667,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 185822.3866666667,
+      "ultOperacion": "08/12/2026"
+    },
+    "10161": {
+      "nombre": "COOP.de TRABAJO MI P",
+      "numero_cuenta": "10161",
+      "vendedor": "IC",
       "pgProm3M": 0.0,
       "comproMes": 0.0,
       "saldoTotal": 0.0,
@@ -4510,10 +4433,10 @@
       "cupoMes": 0.0,
       "ultOperacion": "03/06/2026"
     },
-    "157": {
-      "nombre": "NUEVO CLIENTE RF",
-      "numero_cuenta": "157",
-      "vendedor": "RF",
+    "158": {
+      "nombre": "NUEVO CLIENTE JG",
+      "numero_cuenta": "158",
+      "vendedor": "JG",
       "pgProm3M": 0.0,
       "comproMes": 0.0,
       "saldoTotal": 0.0,
@@ -4521,54 +4444,10 @@
       "cupoMes": 0.0,
       "ultOperacion": "10/11/2026"
     },
-    "947": {
-      "nombre": "EL 47 CORRALON DE MA",
-      "numero_cuenta": "947",
-      "vendedor": "RF",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "03/06/2026"
-    },
-    "60256": {
-      "nombre": "FERRE-LIBERTAD",
-      "numero_cuenta": "60256",
+    "20091": {
+      "nombre": "EL POLACO FERRETERIA",
+      "numero_cuenta": "20091",
       "vendedor": "JG",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "03/06/2026"
-    },
-    "984": {
-      "nombre": "SUCURSAL LINCH",
-      "numero_cuenta": "984",
-      "vendedor": "RF",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "03/06/2026"
-    },
-    "50811": {
-      "nombre": "EL COSITO DEL COSO F",
-      "numero_cuenta": "50811",
-      "vendedor": "RF",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "03/06/2026"
-    },
-    "50618": {
-      "nombre": "GUSTAVO",
-      "numero_cuenta": "50618",
-      "vendedor": "RF",
       "pgProm3M": 0.0,
       "comproMes": 0.0,
       "saldoTotal": 0.0,
@@ -4587,207 +4466,9 @@
       "cupoMes": 0.0,
       "ultOperacion": "03/06/2026"
     },
-    "90713": {
-      "nombre": "SANTO DOMINGO",
-      "numero_cuenta": "90713",
-      "vendedor": "IC",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "19/05/2026"
-    },
-    "60274": {
-      "nombre": "ELECTRICA LOLY",
-      "numero_cuenta": "60274",
-      "vendedor": "RF",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "15/08/2026"
-    },
-    "20091": {
-      "nombre": "EL POLACO FERRETERIA",
-      "numero_cuenta": "20091",
-      "vendedor": "JG",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "03/06/2026"
-    },
-    "1025": {
-      "nombre": "MADERERA SERGIO",
-      "numero_cuenta": "1025",
-      "vendedor": "CS",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "03/06/2026"
-    },
-    "90669": {
-      "nombre": "CONDICION: CONTADO",
-      "numero_cuenta": "90669",
-      "vendedor": "IC",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "03/06/2026"
-    },
-    "104": {
-      "nombre": "ACUARIO 1º AÑO 2018/",
-      "numero_cuenta": "104",
-      "vendedor": "IC",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "04/12/2026"
-    },
-    "60266": {
-      "nombre": "FERRETERIA EL PUENTE",
-      "numero_cuenta": "60266",
-      "vendedor": "CS",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "18/05/2026"
-    },
-    "159": {
-      "nombre": "NUEVO CLIENTE CS",
-      "numero_cuenta": "159",
-      "vendedor": "CS",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "10/11/2026"
-    },
-    "934": {
-      "nombre": "CORRALON JP",
-      "numero_cuenta": "934",
-      "vendedor": "RF",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "18/03/2026"
-    },
-    "60185": {
-      "nombre": "CORRALON P.H.B",
-      "numero_cuenta": "60185",
-      "vendedor": "JG",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "03/06/2026"
-    },
-    "956": {
-      "nombre": "LOS POZOS FERRETERIA",
-      "numero_cuenta": "956",
-      "vendedor": "RF",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "03/06/2026"
-    },
-    "60309": {
-      "nombre": "FERRETERIA VIZCA",
-      "numero_cuenta": "60309",
-      "vendedor": "CS",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "29/10/2026"
-    },
-    "90665": {
-      "nombre": "EL FONDO FERRETERIA",
-      "numero_cuenta": "90665",
-      "vendedor": "IC",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "03/06/2026"
-    },
-    "60147": {
-      "nombre": "FERRETERIA ZENGARO(E",
-      "numero_cuenta": "60147",
-      "vendedor": "RF",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "03/06/2026"
-    },
-    "90680": {
-      "nombre": "DELGADO SEBASTIAN",
-      "numero_cuenta": "90680",
-      "vendedor": "IC",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "03/06/2026"
-    },
-    "20099": {
-      "nombre": "O.S. FERRETERIA",
-      "numero_cuenta": "20099",
-      "vendedor": "JG",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "03/06/2026"
-    },
-    "7": {
-      "nombre": "CLIENTE PRUEBA-NO FA",
-      "numero_cuenta": "7",
-      "vendedor": "IC",
-      "pgProm3M": 185822.3866666667,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 185822.3866666667,
-      "ultOperacion": "08/12/2026"
-    },
-    "1004": {
-      "nombre": "FERRETERIA SAN JUAN",
-      "numero_cuenta": "1004",
-      "vendedor": "RF",
-      "pgProm3M": 0.0,
-      "comproMes": 0.0,
-      "saldoTotal": 0.0,
-      "pagoMes": 0.0,
-      "cupoMes": 0.0,
-      "ultOperacion": "03/06/2026"
-    },
-    "60131": {
-      "nombre": "ELELOS FERRETERIA",
-      "numero_cuenta": "60131",
+    "984": {
+      "nombre": "SUCURSAL LINCH",
+      "numero_cuenta": "984",
       "vendedor": "RF",
       "pgProm3M": 0.0,
       "comproMes": 0.0,
@@ -4807,10 +4488,98 @@
       "cupoMes": 0.0,
       "ultOperacion": "03/06/2026"
     },
-    "90682": {
-      "nombre": "MR CONSTRUCCIONES",
-      "numero_cuenta": "90682",
+    "50630": {
+      "nombre": "FERRETERIA BENJAMIN",
+      "numero_cuenta": "50630",
+      "vendedor": "CS",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "03/06/2026"
+    },
+    "20099": {
+      "nombre": "O.S. FERRETERIA",
+      "numero_cuenta": "20099",
+      "vendedor": "JG",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "03/06/2026"
+    },
+    "90669": {
+      "nombre": "CONDICION: CONTADO",
+      "numero_cuenta": "90669",
       "vendedor": "IC",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "03/06/2026"
+    },
+    "159": {
+      "nombre": "NUEVO CLIENTE CS",
+      "numero_cuenta": "159",
+      "vendedor": "CS",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "10/11/2026"
+    },
+    "1025": {
+      "nombre": "MADERERA SERGIO",
+      "numero_cuenta": "1025",
+      "vendedor": "CS",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "03/06/2026"
+    },
+    "60266": {
+      "nombre": "FERRETERIA EL PUENTE",
+      "numero_cuenta": "60266",
+      "vendedor": "CS",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "18/05/2026"
+    },
+    "60185": {
+      "nombre": "CORRALON P.H.B",
+      "numero_cuenta": "60185",
+      "vendedor": "JG",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "03/06/2026"
+    },
+    "20253": {
+      "nombre": "FERRETERIA 17 SEPTIE",
+      "numero_cuenta": "20253",
+      "vendedor": "JG",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "03/06/2026"
+    },
+    "90663": {
+      "nombre": "LA SALVADORA FERRETE",
+      "numero_cuenta": "90663",
+      "vendedor": "RF",
       "pgProm3M": 0.0,
       "comproMes": 0.0,
       "saldoTotal": 0.0,
@@ -4829,6 +4598,270 @@
       "cupoMes": 0.0,
       "ultOperacion": "03/06/2026"
     },
+    "90665": {
+      "nombre": "EL FONDO FERRETERIA",
+      "numero_cuenta": "90665",
+      "vendedor": "IC",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "03/06/2026"
+    },
+    "50618": {
+      "nombre": "GUSTAVO",
+      "numero_cuenta": "50618",
+      "vendedor": "RF",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "03/06/2026"
+    },
+    "1008": {
+      "nombre": "CLEYPOLEY FERRETERIA",
+      "numero_cuenta": "1008",
+      "vendedor": "RF",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "03/06/2026"
+    },
+    "947": {
+      "nombre": "EL 47 CORRALON DE MA",
+      "numero_cuenta": "947",
+      "vendedor": "RF",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "03/06/2026"
+    },
+    "20108": {
+      "nombre": "EL TANO FERRETERIA",
+      "numero_cuenta": "20108",
+      "vendedor": "JG",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "03/06/2026"
+    },
+    "90713": {
+      "nombre": "SANTO DOMINGO",
+      "numero_cuenta": "90713",
+      "vendedor": "IC",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "19/05/2026"
+    },
+    "251": {
+      "nombre": "EL PITUTO FERRETERIA",
+      "numero_cuenta": "251",
+      "vendedor": "JG",
+      "pgProm3M": 1662476.226666667,
+      "comproMes": 671570.21,
+      "saldoTotal": 0.0,
+      "pagoMes": 1128532.84,
+      "cupoMes": 990906.0166666666,
+      "ultOperacion": "22/12/2026"
+    },
+    "60256": {
+      "nombre": "FERRE-LIBERTAD",
+      "numero_cuenta": "60256",
+      "vendedor": "JG",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "03/06/2026"
+    },
+    "20171": {
+      "nombre": "MYL FERRETERIA",
+      "numero_cuenta": "20171",
+      "vendedor": "JG",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "03/06/2026"
+    },
+    "61204": {
+      "nombre": "CORRALON EL 10",
+      "numero_cuenta": "61204",
+      "vendedor": "RF",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "03/06/2026"
+    },
+    "60176": {
+      "nombre": "SAN JAVIER FERRETERI",
+      "numero_cuenta": "60176",
+      "vendedor": "JG",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "03/06/2026"
+    },
+    "90680": {
+      "nombre": "DELGADO SEBASTIAN",
+      "numero_cuenta": "90680",
+      "vendedor": "IC",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "03/06/2026"
+    },
+    "956": {
+      "nombre": "LOS POZOS FERRETERIA",
+      "numero_cuenta": "956",
+      "vendedor": "RF",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "03/06/2026"
+    },
+    "90701": {
+      "nombre": "JUAN DISTRIBUIDORA J",
+      "numero_cuenta": "90701",
+      "vendedor": "RF",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "03/06/2026"
+    },
+    "20161": {
+      "nombre": "TONY FERRETERIA",
+      "numero_cuenta": "20161",
+      "vendedor": "RF",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "03/06/2026"
+    },
+    "60147": {
+      "nombre": "FERRETERIA ZENGARO(E",
+      "numero_cuenta": "60147",
+      "vendedor": "RF",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "03/06/2026"
+    },
+    "20250": {
+      "nombre": "S Y S FERRETERIA",
+      "numero_cuenta": "20250",
+      "vendedor": "RF",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "03/06/2026"
+    },
+    "1004": {
+      "nombre": "FERRETERIA SAN JUAN",
+      "numero_cuenta": "1004",
+      "vendedor": "RF",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "03/06/2026"
+    },
+    "50811": {
+      "nombre": "EL COSITO DEL COSO F",
+      "numero_cuenta": "50811",
+      "vendedor": "RF",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "03/06/2026"
+    },
+    "90682": {
+      "nombre": "MR CONSTRUCCIONES",
+      "numero_cuenta": "90682",
+      "vendedor": "IC",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "03/06/2026"
+    },
+    "60309": {
+      "nombre": "FERRETERIA VIZCA",
+      "numero_cuenta": "60309",
+      "vendedor": "CS",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "29/10/2026"
+    },
+    "20158": {
+      "nombre": "CORRALON EVITA 2",
+      "numero_cuenta": "20158",
+      "vendedor": "JG",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "03/06/2026"
+    },
+    "60131": {
+      "nombre": "ELELOS FERRETERIA",
+      "numero_cuenta": "60131",
+      "vendedor": "RF",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "03/06/2026"
+    },
+    "934": {
+      "nombre": "CORRALON JP",
+      "numero_cuenta": "934",
+      "vendedor": "RF",
+      "pgProm3M": 0.0,
+      "comproMes": 0.0,
+      "saldoTotal": 0.0,
+      "pagoMes": 0.0,
+      "cupoMes": 0.0,
+      "ultOperacion": "18/03/2026"
+    },
     "10166": {
       "nombre": "FERRETERIA LA HORMIG",
       "numero_cuenta": "10166",
@@ -4839,17 +4872,6 @@
       "pagoMes": 0.0,
       "cupoMes": 126666.6666666667,
       "ultOperacion": "23/10/2026"
-    },
-    "1020": {
-      "nombre": "FERRETERIA LAS CHICA",
-      "numero_cuenta": "1020",
-      "vendedor": "CS",
-      "pgProm3M": 553461.0,
-      "comproMes": 417972.04,
-      "saldoTotal": -0.09,
-      "pagoMes": 658360.0,
-      "cupoMes": 135488.96,
-      "ultOperacion": "18/12/2026"
     },
     "1040": {
       "nombre": "FERRETERIA ORION",
@@ -4928,17 +4950,6 @@
       "cupoMes": 0.0,
       "ultOperacion": "05/05/2026"
     },
-    "60276": {
-      "nombre": "FERRETERIA SAVIC",
-      "numero_cuenta": "60276",
-      "vendedor": "JG",
-      "pgProm3M": 780983.0,
-      "comproMes": 226196.58,
-      "saldoTotal": -4.46,
-      "pagoMes": 572315.0,
-      "cupoMes": 554786.42,
-      "ultOperacion": "28/12/2026"
-    },
     "60243": {
       "nombre": "FERRETERIA GRACIELA",
       "numero_cuenta": "60243",
@@ -4961,16 +4972,16 @@
       "cupoMes": -188112.3533333333,
       "ultOperacion": "07/12/2026"
     },
-    "60162": {
-      "nombre": "JON-LUC FERRETERIA",
-      "numero_cuenta": "60162",
-      "vendedor": "CS",
-      "pgProm3M": 601517.6666666666,
-      "comproMes": 578499.3899999999,
-      "saldoTotal": -15.11,
-      "pagoMes": 744400.0,
-      "cupoMes": 23018.27666666673,
-      "ultOperacion": "23/12/2026"
+    "50102": {
+      "nombre": "LA ESPERANZA",
+      "numero_cuenta": "50102",
+      "vendedor": "RF",
+      "pgProm3M": 797533.3333333334,
+      "comproMes": 627782.3,
+      "saldoTotal": -13.36,
+      "pagoMes": 627750.0,
+      "cupoMes": 169751.0333333333,
+      "ultOperacion": "29/12/2026"
     },
     "60304": {
       "nombre": "EL RESERO CORRALON",
@@ -5015,6 +5026,17 @@
       "pagoMes": 702550.0,
       "cupoMes": 0.0,
       "ultOperacion": "03/12/2026"
+    },
+    "60240": {
+      "nombre": "FERRETERIA FACU",
+      "numero_cuenta": "60240",
+      "vendedor": "JG",
+      "pgProm3M": 129544.0,
+      "comproMes": 257013.8,
+      "saldoTotal": -38.34,
+      "pagoMes": 257000.0,
+      "cupoMes": -127469.8,
+      "ultOperacion": "29/12/2026"
     },
     "999": {
       "nombre": "MS LIBERTAD FERRETER",
@@ -5081,17 +5103,6 @@
       "pagoMes": 0.0,
       "cupoMes": 37316.66666666666,
       "ultOperacion": "02/10/2026"
-    },
-    "60190": {
-      "nombre": "LA TORRE FERRETERIA",
-      "numero_cuenta": "60190",
-      "vendedor": "CS",
-      "pgProm3M": 644969.0,
-      "comproMes": 760843.8,
-      "saldoTotal": -109.13,
-      "pagoMes": 1455755.0,
-      "cupoMes": -115874.8,
-      "ultOperacion": "26/12/2026"
     },
     "60134": {
       "nombre": "EL FARO FERRETERIA",
@@ -5400,17 +5411,6 @@
       "pagoMes": 77000.0,
       "cupoMes": 375713.6666666667,
       "ultOperacion": "17/12/2026"
-    },
-    "60260": {
-      "nombre": "FERRETERIA JUAN",
-      "numero_cuenta": "60260",
-      "vendedor": "CS",
-      "pgProm3M": 67665.0,
-      "comproMes": 347125.65,
-      "saldoTotal": -107627.91,
-      "pagoMes": 400000.0,
-      "cupoMes": -279460.65,
-      "ultOperacion": "28/12/2026"
     },
     "70110": {
       "nombre": "DG FERRETERIA",
