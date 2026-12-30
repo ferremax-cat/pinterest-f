@@ -279,7 +279,50 @@ export function quitar(sku, cliente) {
   // (a la vista, con Deshacer): nunca sin estado. Si no estaba en el carrito
   // (el campo de cantidad en 0 sobre uno por decidir) no se decide nada
   if (lineas && estaba) anotarDecision(codigo, 0, cliente);
+  // Tanda 15: si con esto el carrito quedo vacio, suelta su pedido de origen
+  if (lineas) avisarOrigenSoltado(soltarOrigenSiVacio(cliente), cliente);
   return lineas || leer(cliente);
+}
+
+// ---------- el origen de un carrito vacio (tanda 15) ----------
+// Un carrito de revision vaciado de a un articulo (la X, o la cantidad en 0)
+// conservaba su pedido de origen: la caja vacia no lo muestra, no vence (la
+// limpieza de los 7 dias solo ve carritos con algo) y semanas despues el primer
+// articulo que se le cargaba a ese cliente quedaba atado al pedido viejo; al
+// confirmar, el servidor lo rechazaba (origen_ya_revisado) y el trabajo se perdia.
+
+/**
+ * El carrito no muestra nada: sin articulos, sin observaciones y sin nada en el
+ * bloque de lo pedido mas de una vez (por decidir o en "No llevar"). El mismo
+ * criterio que la caja vacia del panel y que abiertoConAlgo de revision.js
+ */
+function sinNadaCargado(cliente) {
+  return !leer(cliente).length && !(getAjustePedido(cliente).observaciones || []).length &&
+    !porDecidir(cliente).length;
+}
+
+/**
+ * Un carrito vacio suelta su pedido de origen (como soltarOrigenVacio de
+ * revision.js al descartar): se borran el origen, sus articulos, el detalle de
+ * los pedidos unificados y los otros pedidos (setOrigen vacio). El ajuste y los
+ * datos del cliente nuevo quedan, como en cualquier carrito vaciado con la X.
+ * Con un pedido esperando confirmacion no se toca nada. Devuelve los ids
+ * soltados ([] si no habia nada que soltar)
+ */
+function soltarOrigenSiVacio(cliente) {
+  const origen = getOrigen(cliente);
+  if (!origen || getPendiente(cliente) || !sinNadaCargado(cliente)) return [];
+  const ids = idsDeOrigen(origen);
+  setOrigen('', null, cliente);
+  return ids;
+}
+
+/** El panel avisa que el pedido del cliente volvio a la bandeja (carrito-panel.js) */
+function avisarOrigenSoltado(ids, cliente) {
+  if (!ids.length) return;
+  document.dispatchEvent(new CustomEvent('carrito:origen-soltado', {
+    detail: { cliente: cliente || getClienteDestino(), ids }
+  }));
 }
 
 export function vaciar(cliente) {
@@ -477,7 +520,57 @@ export function descartarViejos() {
     console.log(`[Carrito] Descartados ${viejos.length} carritos sin cambios hace más de ${DIAS_CARRITO_VIGENTE} días:`,
       viejos.map(c => c.cliente).join(', '));
   }
-  return viejos.length;
+  return viejos.length + limpiarOrigenes(limite).revisiones;
+}
+
+const CLAVES_ORIGEN = ['::origen', '::origenSkus', '::origenDetalle', '::otrosPedidos'];
+
+/**
+ * Tanda 15: lo que dejaron las versiones anteriores, que carritosAbiertos no ve
+ * (no tiene articulos ni observaciones). Solo las claves de quien usa la app, y
+ * nunca un carrito con un pedido esperando confirmacion. En silencio (solo la
+ * consola): son restos que el vendedor no ve.
+ * - Carrito vacio con origen: se suelta en el acto (no hay nada que esperar).
+ * - Restos sin origen (::origenSkus, ::origenDetalle, ::otrosPedidos): se borran.
+ * - Revision unificada con solo lo pedido mas de una vez (sin articulos ni
+ *   observaciones), sin cambios hace mas de DIAS_CARRITO_VIGENTE dias: se
+ *   descarta entera, como cualquier carrito viejo. Sin fecha de cambio, empieza
+ *   a contar hoy.
+ */
+function limpiarOrigenes(limite) {
+  const mio = PREFIJO + getOperador() + '::';
+  const clientes = new Set();
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k || !k.startsWith(mio)) continue;
+    const resto = k.slice(mio.length);
+    const aux = CLAVES_ORIGEN.find(a => resto.endsWith(a));
+    if (aux) clientes.add(resto.slice(0, -aux.length));
+  }
+  const res = { soltados: [], restos: [], revisiones: 0 };
+  const revisionesViejas = [];
+  clientes.forEach(cliente => {
+    if (getPendiente(cliente)) return;
+    if (!getOrigen(cliente)) {
+      const sueltas = CLAVES_ORIGEN.slice(1).map(a => claveCarrito(cliente) + a).filter(k => localStorage.getItem(k) !== null);
+      sueltas.forEach(k => localStorage.removeItem(k));
+      if (sueltas.length) res.restos.push(cliente);
+      return;
+    }
+    if (soltarOrigenSiVacio(cliente).length) { res.soltados.push(cliente); return; }
+    if (leer(cliente).length || (getAjustePedido(cliente).observaciones || []).length || !porDecidir(cliente).length) return;
+    const mod = ultimaModificacion(cliente, []);
+    if (!mod) { marcarModificado(cliente); return; }
+    if (mod < limite) revisionesViejas.push(cliente);
+  });
+  revisionesViejas.forEach(cliente => vaciar(cliente));
+  res.revisiones = revisionesViejas.length;
+  if (res.soltados.length || res.restos.length || res.revisiones) {
+    console.log('[Carrito] Revisiones sueltas: origen soltado en ' + (res.soltados.join(', ') || 'ninguno') +
+      '; restos borrados en ' + (res.restos.join(', ') || 'ninguno') +
+      '; revisiones unificadas descartadas: ' + (revisionesViejas.join(', ') || 'ninguna'));
+  }
+  return res;
 }
 
 // ---------- interfaz: icono en la tarjeta ----------
@@ -1061,6 +1154,9 @@ export function setAjustePedido(ajuste, cliente) {
     return;
   }
 
+  // Tanda 15: cuantas observaciones habia, para saber si se fue la ultima
+  const obsAntes = (getAjustePedido(cliente).observaciones || []).length;
+
   // El segundo descuento solo vale con el -7%: con cualquier otro valor se
   // borra, asi que al volver al -7% la casilla aparece desmarcada
   const descuento = Number(ajuste.descuento) || 0;
@@ -1079,6 +1175,10 @@ export function setAjustePedido(ajuste, cliente) {
   document.dispatchEvent(new CustomEvent('carrito:cambio', {
     detail: { cliente: cliente || getClienteDestino() }
   }));
+  // Tanda 15: se fue la ultima observacion de un carrito sin nada mas: suelta su origen
+  if (obsAntes && !(Array.isArray(ajuste.observaciones) && ajuste.observaciones.length)) {
+    avisarOrigenSoltado(soltarOrigenSiVacio(cliente), cliente);
+  }
 }
 
 /**

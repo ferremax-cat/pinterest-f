@@ -1892,6 +1892,38 @@ document.addEventListener('carrito:sin-cliente', () => {
 
 
 // Aviso cuando se intenta modificar un carrito con confirmacion pendiente
+// Tanda 15: el carrito de una revision quedo vacio y solto su pedido de origen
+// (carrito.js, soltarOrigenSiVacio). Afuera del panel, como el aviso de bloqueo:
+// la cantidad en 0 tambien se pone desde la tarjeta, con el panel cerrado, y el
+// panel se redibuja con cada cambio. Los numeros salen de la bandeja; si falta
+// alguno, el texto sin numeros
+export function textoOrigenSoltado(ids) {
+  const nums = window.Revision?.numerosDe ? window.Revision.numerosDe(ids) : null;
+  const varios = ids.length > 1;
+  const quien = nums ? (varios ? `los pedidos N° ${unirConY(nums)} del cliente` : `el pedido N° ${nums[0]} del cliente`)
+    : (varios ? 'los pedidos del cliente' : 'el pedido del cliente');
+  return `El carrito quedó vacío: ${quien} ${varios ? 'volvieron' : 'volvió'} a la bandeja sin revisar. ` +
+    `Para ${varios ? 'revisarlos' : 'revisarlo'}, ${varios ? 'abrilos' : 'abrilo'} de nuevo desde la bandeja.`;
+}
+
+document.addEventListener('carrito:origen-soltado', e => {
+  const ids = Array.isArray(e.detail?.ids) ? e.detail.ids : [];
+  if (!ids.length) return;
+  document.querySelectorAll('.aviso-origen-soltado').forEach(a => a.remove());
+  const av = document.createElement('div');
+  av.className = 'aviso-origen-soltado';
+  av.setAttribute('role', 'status');
+  av.title = 'Tocá para cerrar';
+  av.textContent = textoOrigenSoltado(ids);
+  av.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);' +
+      'bottom:80px;background:#374151;color:#fff;padding:12px 18px;' +
+      'border-radius:8px;font-size:13px;z-index:99999;text-align:center;' +
+      'box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer;max-width:90vw';
+  av.addEventListener('click', () => av.remove());
+  document.body.appendChild(av);
+  setTimeout(() => av.remove(), 8000);
+});
+
 document.addEventListener('carrito:bloqueado', () => {
   document.querySelectorAll('.aviso-bloqueado').forEach(a => a.remove());
   const av = document.createElement('div');

@@ -413,18 +413,19 @@ prepararServidor({ lista: '100,200' });
     C.getOrigen('100') === 'a-1' && detalles() === antes, bloqueo()?.textContent);
   C.borrarPendiente('100');
 
-  // Solo observaciones (sin articulos): tambien es algo cargado
-  C.quitar('P001', '100');
+  // Solo observaciones (sin articulos): tambien es algo cargado. La observacion va
+  // antes de sacar el articulo: un carrito que queda vacio suelta su origen (tanda 15)
   C.setAjustePedido({ observaciones: [{ clave: 'x', items: [] }] }, '100');
+  C.quitar('P001', '100');
   await bandeja();
   fila('a-2')?.click();
   ver('2d sin articulos pero con una observacion: aviso', await esperar(() => !!bloqueo()) &&
     bloqueo()?.dataset.motivo === 'otro' && C.getOrigen('100') === 'a-1');
   C.setAjustePedido({ observaciones: [] }, '100');
 
-  // El hueco: el vendedor quito todo con la X. quitar no borra el origen y la caja
-  // vacia no tiene Vaciar: si la guarda bloqueara, no tendria salida
-  ver('2d (premisa) sin articulos el origen sigue anotado', C.leer('100').length === 0 && C.getOrigen('100') === 'a-1');
+  // Tanda 15: se fue lo ultimo que tenia (antes quedaba el origen anotado en una caja
+  // vacia, sin Vaciar, y no vencia nunca): el carrito suelta su origen
+  ver('2d sin nada cargado el origen se suelta (tanda 15)', C.leer('100').length === 0 && C.getOrigen('100') === '');
   await bandeja();
   fila('a-2')?.click();
   ver('2d con el carrito vacio el CLI-2 abre: se toma el CLI-1 como abandonado',
