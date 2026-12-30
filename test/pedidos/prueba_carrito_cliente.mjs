@@ -21,7 +21,7 @@
 //   siguen andando; jsdom no calcula el layout), y nada se suma, se cambia ni viaja
 //   en el pedido;
 // - "Vaciar" con una revision abierta (2h): dice "Dejar sin revisar", la confirmacion
-//   nombra los pedidos que vuelven a la bandeja (o queda neutra) y la accion es la de hoy.
+//   nombra los pedidos que siguen en la bandeja (o queda neutra) y la accion es la de hoy.
 // - "Ya lo pediste" (tanda 6, con mis-pedidos-cliente.js): el aviso en el campo de cantidad
 //   y la marca en el carrito muestran solo lo que cargo el cliente (no la revision, y un
 //   anulado como cualquiera), el campo con su estilo propio, y despues de guardar se
@@ -1068,8 +1068,8 @@ prepararServidor({ lista: '100', extra: [['avisos_pedidos', 'si']] });
   const foto = () => JSON.stringify([C.getOrigen('100'), C.getOrigenSkus('100'),
     claveOtros() ? localStorage.getItem(claveOtros()) : null, C.leer('100').map(l => [l.sku, l.cantidad]).sort()]);
   // Los textos, escritos aca y no tomados de la app
-  const UNO = q => `${q} vuelve a la bandeja sin revisar. Se borra lo que cargaste en el carrito.`;
-  const VARIOS = q => `${q} vuelven a la bandeja sin revisar. Se borra lo que cargaste en el carrito.`;
+  const UNO = q => `${q} sigue en la bandeja, sin revisar. Se borra lo que cargaste en el carrito.`;
+  const VARIOS = q => `${q} siguen en la bandeja, sin revisar. Se borra lo que cargaste en el carrito.`;
   const conOrigen = (tit, det) => JSON.stringify(confirma()) ===
     JSON.stringify({ tit: '¿Dejar sin revisar?', det, si: 'Dejar sin revisar', no: 'Cancelar' });
 
@@ -1282,7 +1282,7 @@ prepararServidor({ lista: '100,200', extra: [['unificar_pedidos', 'si'], ['aviso
   ver('2i A "Dejar sin revisar" nombra los tres', (() => { p.Q('#carrito-panel .cp-vaciar')?.click();
     const t = p.Q('#carrito-panel .cp-confirma')?.textContent || '';
     p.Q('#carrito-panel .cp-confirma-cancelar')?.click();
-    return t.includes(`Los pedidos N° ${nU1}, ${nU2} y ${nU3} vuelven a la bandeja sin revisar.`); })());
+    return t.includes(`Los pedidos N° ${nU1}, ${nU2} y ${nU3} siguen en la bandeja, sin revisar.`); })());
   await confirmar();
   ver('2i A confirma: una sola revision, con P = la lista de los tres',
     await esperar(() => !!p.Q('#carrito-panel .cp-exito-num'), 8000) && cab().filter(f => col(f, 'id_pedido_origen') === 'u-1,u-2,u-3').length === 1,
@@ -1493,7 +1493,7 @@ prepararServidor({ lista: '100,200', extra: [['unificar_pedidos', 'si'], ['aviso
   p.Q('#carrito-panel .cp-vaciar')?.click();
   await esperar(() => !!p.Q('#carrito-panel .cp-confirma-vaciar'));
   ver('2i "Dejar sin revisar" con dos pedidos los nombra', (p.Q('#carrito-panel .cp-confirma')?.textContent || '')
-    .includes(`Los pedidos N° ${nS1} y ${nS2} vuelven a la bandeja sin revisar.`), p.Q('#carrito-panel .cp-confirma')?.textContent);
+    .includes(`Los pedidos N° ${nS1} y ${nS2} siguen en la bandeja, sin revisar.`), p.Q('#carrito-panel .cp-confirma')?.textContent);
   p.Q('#carrito-panel .cp-confirma-vaciar')?.click();
   ver('2i ... y al aceptar: sin origen, sin detalle, y los dos siguen en la bandeja', await esperar(() => C.getOrigen('200') === '') &&
     localStorage.getItem('carrito::V1::200::origenDetalle') === null && await bandeja() && !!fila('s-1') && !!fila('s-2'));

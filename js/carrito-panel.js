@@ -1360,8 +1360,9 @@ function unirConY(xs) {
 }
 
 /**
- * El detalle de la confirmacion con una revision abierta: que pedidos vuelven
- * a la bandeja. Los numeros salen de la bandeja (Revision.numerosDe, el mismo
+ * El detalle de la confirmacion con una revision abierta: que pedidos siguen en
+ * la bandeja, sin revisar (nunca salieron: la bandeja depende solo del
+ * servidor, y el carrito vive en el navegador). Los numeros salen de la bandeja (Revision.numerosDe, el mismo
  * criterio que la guarda de revision.js): si alguno no esta o llego sin
  * numero, el texto queda neutro. Va con textContent
  */
@@ -1370,7 +1371,7 @@ function textoDejarSinRevisar(ids) {
   const varios = ids.length > 1;
   const quien = nums ? (varios ? `Los pedidos N° ${unirConY(nums)}` : `El pedido N° ${nums[0]}`)
     : (varios ? 'Los pedidos del cliente' : 'El pedido del cliente');
-  return `${quien} ${varios ? 'vuelven' : 'vuelve'} a la bandeja sin revisar. Se borra lo que cargaste en el carrito.`;
+  return `${quien} ${varios ? 'siguen' : 'sigue'} en la bandeja, sin revisar. Se borra lo que cargaste en el carrito.`;
 }
 
 /**
@@ -1378,7 +1379,7 @@ function textoDejarSinRevisar(ids) {
  * la direccion del sitio y rompe el diseño. Cancelar es la opcion segura:
  * tiene el foco y tambien se cancela con Escape o tocando afuera.
  * Con una revision abierta el boton dice "Dejar sin revisar": el pedido del
- * cliente no se borra, vuelve a la bandeja. La accion es la misma
+ * cliente no se borra: sigue en la bandeja, sin revisar. La accion es la misma
  */
 function confirmarVaciar() {
   const caja = document.querySelector('#carrito-panel .cp-caja');
@@ -1895,15 +1896,15 @@ document.addEventListener('carrito:sin-cliente', () => {
 // Tanda 15: el carrito de una revision quedo vacio y solto su pedido de origen
 // (carrito.js, soltarOrigenSiVacio). Afuera del panel, como el aviso de bloqueo:
 // la cantidad en 0 tambien se pone desde la tarjeta, con el panel cerrado, y el
-// panel se redibuja con cada cambio. Los numeros salen de la bandeja; si falta
-// alguno, el texto sin numeros
+// panel se redibuja con cada cambio. Corto: el cartel dura 8 s. El pedido no
+// "vuelve" a la bandeja: nunca salio (la bandeja depende solo del servidor). Los
+// numeros salen de la bandeja; si falta alguno, el texto sin numeros
 export function textoOrigenSoltado(ids) {
   const nums = window.Revision?.numerosDe ? window.Revision.numerosDe(ids) : null;
   const varios = ids.length > 1;
-  const quien = nums ? (varios ? `los pedidos N° ${unirConY(nums)} del cliente` : `el pedido N° ${nums[0]} del cliente`)
-    : (varios ? 'los pedidos del cliente' : 'el pedido del cliente');
-  return `El carrito quedó vacío: ${quien} ${varios ? 'volvieron' : 'volvió'} a la bandeja sin revisar. ` +
-    `Para ${varios ? 'revisarlos' : 'revisarlo'}, ${varios ? 'abrilos' : 'abrilo'} de nuevo desde la bandeja.`;
+  const quien = nums ? (varios ? `Los pedidos N° ${unirConY(nums)}` : `El pedido N° ${nums[0]}`)
+    : (varios ? 'Los pedidos del cliente' : 'El pedido del cliente');
+  return `El carrito quedó vacío. ${quien} ${varios ? 'siguen' : 'sigue'} en la bandeja, sin revisar.`;
 }
 
 document.addEventListener('carrito:origen-soltado', e => {
