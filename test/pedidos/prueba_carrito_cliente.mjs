@@ -444,16 +444,20 @@ prepararServidor({ lista: '100,200' });
     C.cantidadDe('P001', '100') === 2) && !bloqueo());
 
   // La lista se actualizo con el panel abierto: el CLI-2 ya se reviso en otra parte y
-  // su fila quedo vieja. La guarda se aplica con la cuenta del detalle
+  // su fila quedo vieja. Antes la guarda avisaba con la cuenta del detalle ("ya estas
+  // revisando otro"); desde la tanda 16 (servidor v59) pedido_detalle lo rechaza antes
+  // (ya_revisado) y el aviso dice lo que paso. El carrito no se toca en ningun caso
   await bandeja();
   const tV = sessionStorage.getItem('authToken');
   srv.post({ accion: 'guardar_pedido', token: tV, pedido: { ...pedCli('rev-a2', '100', [['P002', 1]]), idOrigen: 'a-2', revision: 1 } });
   await p.w.Revision.consultarPendientes();
   ver('2d (premisa) el panel sigue mostrando la fila vieja del CLI-2', !!fila('a-2'));
   fila('a-2')?.click();
-  ver('2d fila vieja: la guarda igual avisa y el origen sigue en el CLI-1', await esperar(() => !!bloqueo()) &&
-    C.getOrigen('100') === 'a-1' && C.cantidadDe('P002', '100') === 0 && fila('a-2')?.textContent === 'Revisar',
-    JSON.stringify([C.getOrigen('100'), bloqueo()?.textContent]));
+  const avisoRev = () => p.Q('#panel-revision .rv-aviso-descarte');
+  ver('2d fila vieja de uno ya revisado: avisa que ya se reviso, la bandeja al dia y el origen sigue en el CLI-1',
+    await esperar(() => avisoRev()?.dataset.tipo === 'error') && /^Este pedido ya se revisó en el N° APP-\d+: salió de la bandeja\.$/.test(avisoRev().textContent) &&
+    C.getOrigen('100') === 'a-1' && C.cantidadDe('P002', '100') === 0 && !fila('a-2') && !bloqueo(),
+    JSON.stringify([C.getOrigen('100'), avisoRev()?.textContent, bloqueo()?.textContent]));
 
   // ---- Volver a las lineas originales del CLI. Antes de la guarda, tocar Revisar otra
   // vez recargaba; ahora no (para no pisar lo cambiado). El camino es Vaciar y Revisar

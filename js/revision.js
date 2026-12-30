@@ -442,6 +442,24 @@ function abrirPanel(opc = {}) {
   cont.querySelectorAll('.rv-descartar').forEach(b => {
     b.addEventListener('click', () => confirmarDescarte(b.dataset.id));
   });
+  // Tanda 16: mientras se busca, la lista es la de antes y puede tener pedidos que
+  // otro ya reviso o descarto: no se toca hasta que llega la nueva (tocarIcono
+  // vuelve a dibujar el panel). Con la lista de antes por una consulta fallida
+  // quedan activos: el servidor ya protege, y si no, no se podria trabajar
+  if (opc.buscando) {
+    cont.querySelectorAll('.rv-abrir, .rv-descartar').forEach(b => {
+      b.disabled = true;
+      b.title = 'Buscando pedidos nuevos…';
+      if (b.classList.contains('rv-descartar')) { b.style.opacity = '0.5'; b.style.cursor = 'wait'; }
+    });
+  }
+}
+
+/** Tanda 16 (servidor v59): el aviso de un pedido que otro ya reviso. d: la respuesta de pedido_detalle */
+export function textoYaRevisado(d) {
+  const n = d?.revision === undefined || d?.revision === null ? '' : String(d.revision).trim();
+  return n ? `Este pedido ya se revisó en el N° ${n}: salió de la bandeja.`
+    : 'Este pedido ya tiene una revisión: salió de la bandeja.';
 }
 
 /**
@@ -678,6 +696,17 @@ async function revisar(id, boton) {
       const ok = await consultarPendientes();
       if (document.getElementById('panel-revision')) {
         abrirPanel({ error: !ok, aviso: { texto: 'Este pedido ya se descartó: salió de la bandeja.', tipo: 'error' } });
+      }
+      return;
+    }
+    // Tanda 16 (servidor v59): otro ya lo reviso (bandeja vieja). No se carga nada
+    // y el carrito no se toca: lo mismo que con uno descartado, con su texto
+    if (!d.ok && d.error === 'ya_revisado') {
+      boton.disabled = false;
+      boton.textContent = 'Revisar';
+      const ok = await consultarPendientes();
+      if (document.getElementById('panel-revision')) {
+        abrirPanel({ error: !ok, aviso: { texto: textoYaRevisado(d), tipo: 'error' } });
       }
       return;
     }
