@@ -890,7 +890,7 @@ function calcularSemaforo(lineas, cupo, totalNeto) {
 
 // "El servicio Hojas de calculo fallo al acceder al documento" y parecidos:
 // se reintenta dentro del mismo bloqueo, con pausas cortas (3 intentos)
-const VERSION_API = 'v58-descartar';
+const VERSION_API = 'v59-bandeja-vieja';
 // Registro de cada guardado (solo se agregan filas). Si la hoja no existe se
 // omite: se crea una vez desde el editor con crearRegistroGuardados()
 const HOJA_REGISTRO = 'registro_guardados';
@@ -3041,6 +3041,20 @@ function accionPedidoDetalle(body) {
   // Tanda 10: un pedido descartado (o anulado a mano) ya no se revisa. Pasa con
   // una bandeja abierta desde antes del descarte
   if (esAnulado(cabecera[14])) return responder({ ok: false, error: 'descartado' });
+
+  // Tanda 16 (v59): un pedido que ya tiene una revision vigente (P de una fila no
+  // anulada, sola o en una lista) no se vuelve a abrir. Pasa con una bandeja vieja
+  // (abierta desde antes de esa revision, o tocada mientras se actualizaba): sin
+  // esto el carrito quedaba atado a un pedido ya revisado, y al confirmar el
+  // servidor lo rechazaba (origen_ya_revisado) con el trabajo del vendedor
+  // perdido. Una revision anulada no cuenta (el pedido vuelve a la bandeja). El
+  // mismo error y los mismos campos que descartar_pedido. Con la cabecera ya
+  // leida: ninguna lectura de mas
+  for (let k = 1; k < cab.length; k++) {
+    if (esAnulado(cab[k][14]) || origenesDe(cab[k][15]).indexOf(id) < 0) continue;
+    return responder({ ok: false, error: 'ya_revisado', numero: etiquetaGuardada(cabecera[COL_NUMERO - 1], iCab),
+      revision: etiquetaGuardada(cab[k][COL_NUMERO - 1], k) });
+  }
 
   let grupo = null;
   if (body.grupo === true && unificarPedidos()) {

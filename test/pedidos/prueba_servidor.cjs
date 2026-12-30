@@ -1160,7 +1160,7 @@ if (!SOLO_CASO_REAL) {
   ver('P6 semaforo: la promocion queda fuera del descuento sobre el total (655 en verde)', fc[C('verde')] === 655 &&
     fc[C('total_neto')] === 655, `${fc[C('verde')]} ${fc[C('total_neto')]}`);
   const regPP = hojas.registro_guardados.slice(1).find(f => f[1] === pp.id);
-  ver('P7 version del servidor: v58-descartar', regPP?.[8] === 'v58-descartar', regPP?.[8]);
+  ver('P7 version del servidor: v59-bandeja-vieja', regPP?.[8] === 'v59-bandeja-vieja', regPP?.[8]);
 
   const bp = ctx.accionPedidosParaImprimir({ token: 'ofi', modo: 'pendientes' });
   const lp = (bp.pedidos.find(x => x.id === pp.id) || {}).lineas || [];
@@ -1782,7 +1782,7 @@ if (!SOLO_CASO_REAL) {
     cb[CB('nombre_nueva')] === 'Cliente 200' && cb[CB('lista_anterior')] === 'D' && cb[CB('lista_nueva')] === 'E' &&
     cb[CB('quien')] === 'V1' && cb[CB('rol')] === 'vendedor_estandar' && cb[CB('estaba_impreso')] === 'NO' &&
     cb[CB('total_anterior')] === 800 && cb[CB('total_nuevo')] === 1010 && cb[CB('lineas_cambiadas')] === 2 &&
-    cb[CB('version')] === 'v58-descartar' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
+    cb[CB('version')] === 'v59-bandeja-vieja' && esFecha(cb[CB('fecha_hora')]), JSON.stringify(cb));
   let det = [];
   try { det = JSON.parse(cb[CB('detalle_lineas')]); } catch (e) {}
   ver('C4 cambios_cuenta: detalle de las lineas que cambiaron (antes -> despues)', det.length === 2 &&
@@ -2441,7 +2441,7 @@ if (!SOLO_CASO_REAL) {
   ver('CC4 y no duplica nada', cabDe(pd.id).length === 1 && lin(pd.id).length === 2);
 
   // CC5. Version
-  ver('CC5 version del servidor: v58-descartar', get({ accion: 'version' }).version === 'v58-descartar');
+  ver('CC5 version del servidor: v59-bandeja-vieja', get({ accion: 'version' }).version === 'v59-bandeja-vieja');
   } catch (e) {
     ver('carrito por cliente: la seccion se corto con un error de JavaScript: ' + String((e && e.message) || e).slice(0, 160), false);
   } finally {
@@ -2959,8 +2959,11 @@ if (!SOLO_CASO_REAL) {
     const r6 = det(a6.id, 'vend', { grupo: true });
     ver('T2 el detalle de un antiguo trae solo ese pedido', r6.ok && igual(idsDe(r6), [a6.id]) && igual(r6.pedidos[0].lineas, ref(a6.id)),
       JSON.stringify(idsDe(r6)));
+    // Tanda 16 (v59): antes lo entregaba (con solo ese pedido) y era el hueco de la
+    // bandeja vieja: el carrito quedaba atado a un pedido ya revisado
     const r4 = det(a4.id, 'vend', { grupo: true });
-    ver('T2 el detalle de uno ya revisado trae solo ese pedido', r4.ok && igual(idsDe(r4), [a4.id]), JSON.stringify(idsDe(r4)));
+    ver('T2 el detalle de uno ya revisado: ya_revisado (tanda 16)', r4.ok === false && r4.error === 'ya_revisado' && !r4.pedidos,
+      JSON.stringify(r4));
 
     // El limite exacto, en la zona de Argentina
     ponerFecha(a2.id, new Date(ctx.medianocheAR(7)));
@@ -3456,9 +3459,11 @@ if (!SOLO_CASO_REAL) {
     r = av(c2.id);
     ver('T2d impresa: impreso true con la fecha de impresion', r.revisadas[0].impreso === true && r.revisadas[0].fechaImpresion === fImp.toISOString(),
       JSON.stringify(r.revisadas[0]));
-    // La revision del mismo pedido que se abre (un CLI ya revisado): tambien viene
+    // Un CLI ya revisado no se abre (tanda 16, v59): antes venia con su propia
+    // revision entre las revisadas, y era el hueco de la bandeja vieja
     r = av(c1.id);
-    ver('T2d el detalle de un CLI ya revisado trae su propia revision', igual(ids(r.revisadas), [rv1.id]), JSON.stringify(ids(r.revisadas)));
+    ver('T2d el detalle de un CLI ya revisado: ya_revisado (tanda 16)', r.ok === false && r.error === 'ya_revisado' && !r.revisadas,
+      JSON.stringify(r));
 
     // ---------- interruptores ----------
     for (const [cfg, conAvisos, conGrupo] of [[{ avisos_pedidos: 'si' }, true, false], [{ unificar_pedidos: 'si' }, false, true],
@@ -3887,8 +3892,8 @@ if (!SOLO_CASO_REAL) {
     filasDespues[0][iC1][C('estado')] = filasAntes[0][iC1][C('estado')];
     ver('T10 ... no cambio ninguna otra celda (cabecera, lineas, observaciones)', igual(filasDespues, filasAntes));
     const rg = hojas.registro_guardados[hojas.registro_guardados.length - 1];
-    ver('T10 ... queda en registro_guardados, con la version v58', hojas.registro_guardados.length === nReg + 1 &&
-      rg[1] === c1.id && rg[2] === 'CLI-1' && rg[7] === 'descartado desde la app por V1' && rg[8] === 'v58-descartar', JSON.stringify(rg));
+    ver('T10 ... queda en registro_guardados, con la version del servidor', hojas.registro_guardados.length === nReg + 1 &&
+      rg[1] === c1.id && rg[2] === 'CLI-1' && rg[7] === 'descartado desde la app por V1' && rg[8] === 'v59-bandeja-vieja', JSON.stringify(rg));
     const iLock = lecturas.findIndex(x => x[0] === '*' && x[1] === 'waitLock');
     const iLee = lecturas.findIndex(x => x[0] === 'pedidos_cabecera' && x[1] === 'getDataRange');
     const iSuelta = lecturas.findIndex(x => x[0] === '*' && x[1] === 'releaseLock');
@@ -4145,6 +4150,121 @@ if (!SOLO_CASO_REAL) {
     ctx.getConfig = configT10;
   }
   console.log(`Casos de la tanda 10: ${ok + fallas - antesT10}`);
+}
+
+// ===================== Tanda 16: pedido_detalle de un pedido ya revisado (v59) =====================
+// Una bandeja vieja (o tocada mientras se actualizaba) abria un pedido que otro ya
+// habia revisado, y el carrito quedaba atado a el. pedido_detalle lo rechaza
+// (ya_revisado, con el numero del pedido y el de la revision), como ya rechazaba un
+// descartado, que sigue ganando. Una revision anulada no cuenta. Todo lo demas
+// responde EXACTAMENTE igual que sin el control nuevo (mismo Codigo.gs sin el bloque)
+{
+  const antesT16 = ok + fallas;
+  const configT16 = ctx.getConfig;
+  const base16 = configT16();
+  const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const conCfg = extra => { ctx.getConfig = () => ({ ...base16, ...extra }); };
+  try {
+    const filaCab = id => hojas.pedidos_cabecera.find(r => r[0] === id);
+    const det = (id, token = 'vend', extra = {}) => ctx.accionPedidoDetalle({ token, id, ...extra });
+    const pendIds = (token = 'vend') => ctx.accionPedidosPendientes({ token }).pedidos.map(x => x.id);
+    const copia = () => JSON.stringify([hojas.pedidos_cabecera, hojas.pedidos_lineas, hojas.pedidos_observaciones, hojas.registro_guardados]);
+
+    reiniciar();
+    conCfg({ clientes_carrito: '100', unificar_pedidos: 'si', avisos_pedidos: 'si' });
+    const c1 = pedido(2), c2 = pedido(1), c3 = pedido(3), c4 = pedido(1);
+    [c1, c2, c3, c4].forEach(x => guardar(x, 'cli'));
+    ver('T16 (premisa) los cuatro en la bandeja', [c1, c2, c3, c4].every(x => pendIds().includes(x.id)));
+    ver('T16 (premisa) sin revision, pedido_detalle abre', det(c1.id).ok === true);
+
+    // Revisado por otro: se rechaza con los dos numeros, sin escribir ni leer de mas
+    const rev1 = pedido(2, { idOrigen: c1.id, revision: 1 });
+    ver('T16 (premisa) otro revisa c1', guardar(rev1).ok === true);
+    let antes = copia();
+    lecturas.length = 0;
+    let r = det(c1.id);
+    ver('T16 ya revisado: ya_revisado con el numero del pedido y el de la revision',
+      igual(r, { ok: false, error: 'ya_revisado', numero: 'CLI-1', revision: 'APP-1' }), JSON.stringify(r));
+    ver('T16 ... no escribe nada', copia() === antes);
+    ver('T16 ... rechaza antes de leer las lineas (ninguna lectura de mas)', lecturas.some(x => x[0] === 'pedidos_cabecera') &&
+      !lecturas.some(x => x[0] === 'pedidos_lineas' || x[0] === 'pedidos_observaciones'), JSON.stringify(lecturas));
+    ver('T16 ... tambien con grupo y avisos (lo que manda la app)', igual(det(c1.id, 'vend', { grupo: true, avisos: true }),
+      { ok: false, error: 'ya_revisado', numero: 'CLI-1', revision: 'APP-1' }));
+    ver('T16 ... tambien para un admin', det(c1.id, 'admin').error === 'ya_revisado');
+
+    // Revisado junto con otro (P con una lista)
+    const rev23 = pedido(3, { idOrigen: c2.id + ', ' + c3.id, revision: 1 });
+    ver('T16 (premisa) otro revisa c2 y c3 juntos', guardar(rev23).ok === true);
+    ver('T16 revisado en una lista: cada uno de los dos se rechaza con esa revision',
+      igual(det(c2.id), { ok: false, error: 'ya_revisado', numero: 'CLI-2', revision: 'APP-2' }) &&
+      igual(det(c3.id), { ok: false, error: 'ya_revisado', numero: 'CLI-3', revision: 'APP-2' }), JSON.stringify([det(c2.id), det(c3.id)]));
+
+    // El grupo de uno pendiente no cambia: los revisados no entran
+    const g = det(c4.id, 'vend', { grupo: true, avisos: true });
+    ver('T16 abrir uno pendiente: abre, y el grupo no trae a los revisados', g.ok === true &&
+      !(g.pedidos || []).some(x => [c1.id, c2.id, c3.id].includes(x.id)), JSON.stringify(g).slice(0, 300));
+
+    // La revision anulada no cuenta: vuelve a la bandeja y se puede abrir
+    filaCab(rev1.id)[C('estado')] = 'Anulado: a mano';
+    ver('T16 con la revision anulada: vuelve a la bandeja y pedido_detalle abre', pendIds().includes(c1.id) && det(c1.id).ok === true);
+    filaCab(rev1.id)[C('estado')] = 'recibido';
+
+    // Descartado sigue ganando (un original revisado y anulado a mano)
+    filaCab(c1.id)[C('estado')] = 'Anulado: a mano';
+    ver('T16 revisado y despues anulado a mano: descartado, como antes', igual(det(c1.id), { ok: false, error: 'descartado' }));
+    filaCab(c1.id)[C('estado')] = 'recibido';
+
+    // Lo que ya rechazaba se rechaza igual, antes del control nuevo
+    ver('T16 sin token: token_invalido', igual(det(c1.id, 'nadie'), { ok: false, error: 'token_invalido' }));
+    ver('T16 el cliente: no_autorizado', igual(det(c1.id, 'cli'), { ok: false, error: 'no_autorizado' }));
+    ver('T16 vendedor de otro cliente: no_autorizado (no le dice que esta revisado)', igual(det(c1.id, 'vend2'), { ok: false, error: 'no_autorizado' }));
+    ver('T16 un id que no esta: no_encontrado', igual(det('no-existe'), { ok: false, error: 'no_encontrado' }));
+
+    // ---------- sin el control nuevo: exactamente igual en todo lo demas ----------
+    const fuente = fs.readFileSync(archivo, 'utf8').replace(/\r\n/g, '\n');
+    const ini = fuente.indexOf('  // Tanda 16 (v59): un pedido que ya tiene una revision vigente');
+    const fin = ini > 0 ? fuente.indexOf('\n  }\n', fuente.indexOf("error: 'ya_revisado'", ini)) + '\n  }\n'.length : -1;
+    ver('T16 (premisa) se encontro el bloque nuevo de pedido_detalle', ini > 0 && fin > ini);
+    const sinBloque = fuente.slice(0, ini) + fuente.slice(fin);
+    const fnSin = sinBloque.slice(sinBloque.indexOf('function accionPedidoDetalle'), sinBloque.indexOf('\nfunction ', sinBloque.indexOf('function accionPedidoDetalle') + 10));
+    ver('T16 (premisa) sin el bloque, pedido_detalle no tiene ya_revisado', fnSin.length > 100 && !fnSin.includes('ya_revisado'));
+    const ctxSin = vm.createContext({ console: ctx.console, Logger: ctx.Logger, SpreadsheetApp: ctx.SpreadsheetApp,
+      LockService: ctx.LockService, PropertiesService: ctx.PropertiesService, Utilities: ctx.Utilities,
+      CacheService: ctx.CacheService, ContentService: ctx.ContentService });
+    vm.runInContext(sinBloque, ctxSin);
+    for (const k of ['verificarToken', 'getFinanzasCliente', 'getConfig', 'buscarUsuario', 'getObservaciones']) ctxSin[k] = ctx[k];
+    ctxSin.getConfig = ctx.getConfig;
+    const casos = [
+      ['pendiente suelto', c4.id, 'vend', {}],
+      ['pendiente con grupo y avisos', c4.id, 'vend', { grupo: true, avisos: true }],
+      ['pendiente, admin', c4.id, 'admin', { grupo: true, avisos: true }],
+      ['descartado', null, 'vend', {}],
+      ['sin token', c4.id, 'nadie', {}],
+      ['el cliente', c4.id, 'cli', {}],
+      ['otro vendedor', c4.id, 'vend2', {}],
+      ['no encontrado', 'no-existe', 'vend', {}],
+    ];
+    const cDesc = pedido(1); guardar(cDesc, 'cli'); filaCab(cDesc.id)[C('estado')] = 'Anulado: a mano';
+    for (const [nombre, id, token, extra] of casos) {
+      const fotos = [ctx, ctxSin].map(c => {
+        lecturas.length = 0;
+        const resp = c.accionPedidoDetalle({ token, id: id || cDesc.id, ...extra });
+        // Las fechas de la hoja son del contexto principal: en el otro, instanceof
+        // Date no las reconoce y salen como texto (como en la comparacion de la T10)
+        return JSON.stringify({ resp, lecturas }).replace(/"fecha":"[^"]*"/g, '"fecha":"FECHA"');
+      });
+      let d = 0; while (d < fotos[0].length && fotos[0][d] === fotos[1][d]) d++;
+      ver(`T16 igual que sin el control nuevo: ${nombre} (respuesta y lecturas)`, fotos[0] === fotos[1],
+        'difiere en ' + d + ': ' + fotos[0].slice(Math.max(0, d - 80), d + 80) + ' | ' + fotos[1].slice(Math.max(0, d - 80), d + 80));
+    }
+    // Y la diferencia es exactamente la esperada: sin el control, el revisado se entregaba
+    ver('T16 (premisa) sin el control, el revisado se entregaba (el hueco)', ctxSin.accionPedidoDetalle({ token: 'vend', id: c1.id }).ok === true);
+  } catch (e) {
+    ver('T16: la seccion se corto con un error de JavaScript: ' + String((e && e.stack) || e).slice(0, 400), false);
+  } finally {
+    ctx.getConfig = configT16;
+  }
+  console.log(`Casos de la tanda 16: ${ok + fallas - antesT16}`);
 }
 
 console.log(`\n${ok}/${ok + fallas} pruebas bien`);
