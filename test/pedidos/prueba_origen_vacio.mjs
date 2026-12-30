@@ -132,9 +132,11 @@ const eventos = [];
 document.addEventListener('carrito:origen-soltado', e => eventos.push(e.detail));
 const quitarEnPanel = sku => { C.leer().length && w.CarritoPanel.abrir();
   Q(`#carrito-panel .cp-quitar[data-sku="${sku}"]`)?.click(); };
-const TEXTO_UNO = n => `El carrito quedó vacío: el pedido N° ${n} del cliente volvió a la bandeja sin revisar. Para revisarlo, abrilo de nuevo desde la bandeja.`;
-const TEXTO_UNO_SIN = 'El carrito quedó vacío: el pedido del cliente volvió a la bandeja sin revisar. Para revisarlo, abrilo de nuevo desde la bandeja.';
-const TEXTO_VARIOS_SIN = 'El carrito quedó vacío: los pedidos del cliente volvieron a la bandeja sin revisar. Para revisarlos, abrilos de nuevo desde la bandeja.';
+// El pedido no "vuelve" a la bandeja: nunca salio (la bandeja depende solo del servidor)
+const TEXTO_UNO = n => `El carrito quedó vacío. El pedido N° ${n} sigue en la bandeja, sin revisar.`;
+const TEXTO_VARIOS = ns => `El carrito quedó vacío. Los pedidos N° ${ns} siguen en la bandeja, sin revisar.`;
+const TEXTO_UNO_SIN = 'El carrito quedó vacío. El pedido del cliente sigue en la bandeja, sin revisar.';
+const TEXTO_VARIOS_SIN = 'El carrito quedó vacío. Los pedidos del cliente siguen en la bandeja, sin revisar.';
 
 // =================== 1. un pedido del cliente, vaciado con la X ===================
 await revisar('a-1');
@@ -159,7 +161,7 @@ ver('... el aviso con el numero, afuera del panel y tocable', aviso()?.textConte
 ver('... el panel muestra la caja vacia, sin "Dejar sin revisar"', !!Q('#carrito-panel .cp-vacio') && !Q('#carrito-panel .cp-vaciar'));
 aviso()?.click();
 ver('tocar el aviso lo cierra', !aviso());
-ver('el pedido del cliente sigue pendiente en el servidor (vuelve a la bandeja)', await bandeja() &&
+ver('el pedido del cliente sigue pendiente en el servidor (sigue en la bandeja)', await bandeja() &&
   !!Q('#panel-revision .rv-abrir[data-id="a-1"], #panel-revision .rv-abrir[data-ids*="a-1"]'));
 Q('#panel-revision')?.remove();
 
@@ -247,6 +249,26 @@ C.setPendiente({ id: 'x-pend', lineas: [] }, '200');
 C.quitar('P003', '200');
 ver('con un pedido esperando: no se saca nada ni se suelta el origen', C.getOrigen('200') === 'p-1' && C.leer('200').length === 1 && !eventos.length);
 C.borrarPendiente('200'); C.vaciar('200');
+w.CarritoPanel.cerrar?.();
+
+// =================== 6b. varios pedidos con numero, sin nada repetido ===================
+// a-2 sigue pendiente (se abrio y se vacio en la seccion 3): con k-1 y k-2 son un
+// grupo de tres sin articulos repetidos (nada por decidir)
+num['k-1'] = delCliente('k-1', '100', [['P003', 1]]);
+num['k-2'] = delCliente('k-2', '100', [['P004', 2]]);
+sacarAviso(); eventos.length = 0;
+await revisar('k-1');
+ver('(premisa) el grupo de tres, sin nada por decidir', await esperar(() => C.getOrigen('100') === 'a-2,k-1,k-2' &&
+  C.leer('100').length === 3 && C.porDecidir('100').length === 0), JSON.stringify([C.getOrigen('100'), claves('100')]));
+C.quitar('P002', '100'); C.quitar('P003', '100');
+ver('saca dos de tres: el origen queda', C.getOrigen('100') === 'a-2,k-1,k-2' && !eventos.length);
+C.quitar('P004', '100');
+ver('saca el ultimo: se suelta, con los tres numeros en el aviso', C.getOrigen('100') === '' &&
+  aviso()?.textContent === TEXTO_VARIOS(`${num['a-2']}, ${num['k-1']} y ${num['k-2']}`), aviso()?.textContent);
+ver('... los tres siguen en la bandeja', await bandeja() && ['a-2', 'k-1', 'k-2'].every(id =>
+  !!Q(`#panel-revision .rv-abrir[data-id="${id}"], #panel-revision .rv-abrir[data-ids*="${id}"]`)));
+Q('#panel-revision')?.remove();
+sacarAviso(); eventos.length = 0;
 w.CarritoPanel.cerrar?.();
 
 // =================== 7. la limpieza del arranque ===================
